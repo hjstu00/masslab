@@ -1,0 +1,40 @@
+/* Tailwind v4 매핑. 앱의 globals.css 에서:
+     @import "tailwindcss";
+     @import "./tokens.css";
+     @import "./tailwind.css";
+   컴포넌트는 bg-surface, text-muted 처럼 역할 이름만 쓰고 hex 를 직접 쓰지 않는다. */
+@theme inline {
+  --color-bg: var(--ml-bg);
+  --color-bg-alt: var(--ml-bg-alt);
+  --color-surface: var(--ml-surface);
+  --color-sunken: var(--ml-surface-sunken);
+  --color-border: var(--ml-border);
+  --color-border-input: var(--ml-border-input);
+  --color-fg: var(--ml-text);
+  --color-muted: var(--ml-text-muted);
+  --color-disabled: var(--ml-text-disabled);
+  --color-accent: var(--ml-accent);
+  --color-accent-strong: var(--ml-accent-strong);
+  --color-on-accent: var(--ml-on-accent);
+  --color-danger: var(--ml-danger);
+  --color-success: var(--ml-success);
+  --color-warning: var(--ml-warning);
+  --color-site: var(--ml-site-boundary);
+
+  --font-sans: var(--ml-font-sans);
+  --font-mono: var(--ml-font-mono);
+
+  --text-xs: 12px;   --text-xs--line-height: 16px;
+  --text-sm: 14px;   --text-sm--line-height: 20px;
+  --text-base: 16px; --text-base--line-height: 24px;
+  --text-lg: 20px;   --text-lg--line-height: 28px;
+  --text-xl: 28px;   --text-xl--line-height: 36px;
+  --text-display: 36px; --text-display--line-height: 44px;
+
+  --radius-sm: var(--ml-radius-sm);
+  --radius-md: var(--ml-radius-md);
+  --radius-lg: var(--ml-radius-lg);
+
+  --shadow-card: var(--ml-shadow-card);
+  --shadow-pop: var(--ml-shadow-pop);
+}

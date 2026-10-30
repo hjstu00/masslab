@@ -1,0 +1,11 @@
+@import "tailwindcss";
+@import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+@import "./tokens.css";
+@import "./theme.css";
+
+body {
+  background: var(--ml-bg);
+  color: var(--ml-text);
+  font-family: var(--ml-font-sans);
+  word-break: keep-all; /* 한글을 어절 단위로 줄바꿈 */
+}

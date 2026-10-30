@@ -1,0 +1,46 @@
+/* MASSLAB 토큰 — tokens.json 에서 옮김. 값만 바꾸고 이름은 유지한다.
+   --ml-* 는 원본 값. Tailwind 테마 이름(--color-* 등)과 겹치지 않게 접두어를 둔다. */
+:root {
+  color-scheme: dark;
+  --ml-bg: #161a24;
+  --ml-bg-alt: #1a1e28;
+  --ml-surface: #232732;
+  --ml-surface-sunken: #0c111b;
+  --ml-border: #333845;
+  --ml-border-input: #6b7385;
+  --ml-text: #e8eaf0;
+  --ml-text-muted: #9aa1b2;
+  --ml-text-disabled: #5c6375;
+  --ml-accent: #8ab4f8;
+  --ml-accent-strong: #5b8def;
+  --ml-on-accent: #0c111b;
+  --ml-danger: #f2777a;
+  --ml-success: #5fd3a0;
+  --ml-warning: #f0b45a;
+  --ml-site-boundary: #e5484d;
+  --ml-mass: #e9eaee;
+  --ml-mass-edge: #7a8090;
+
+  --ml-font-sans: "Pretendard Variable", Pretendard, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif;
+  --ml-font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+
+  --ml-radius-sm: 4px;
+  --ml-radius-md: 6px;
+  --ml-radius-lg: 10px;
+  --ml-radius-pill: 999px;
+
+  --ml-shadow-card: 0 1px 2px rgba(0,0,0,.30);
+  --ml-shadow-pop: 0 12px 32px rgba(0,0,0,.45);
+
+  --ml-motion-fast: 120ms;
+  --ml-motion-base: 200ms;
+  --ml-ease: cubic-bezier(.2,.8,.2,1);
+
+  --ml-header-h: 60px;
+  --ml-content-max: 1200px;
+  --ml-viewer-sidebar-w: 120px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --ml-motion-fast: 0ms; --ml-motion-base: 0ms; }
+}
