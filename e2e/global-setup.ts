@@ -14,8 +14,8 @@ export default async function setup() {
     if (r.status !== 200) throw new Error(`테스트 사용자 생성 실패 ${r.status}`);
     users.push({ id: r.body.id, email, password });
   }
-  const py = path.join(ROOT, "engine", ".venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
-  const worker = spawn(py, ["-X", "utf8", "-u", "worker.py"], { cwd: path.join(ROOT, "engine"), stdio: "ignore", detached: true });
+  const { VENV_PYTHON } = await import("../scripts/python.mjs");
+  const worker = spawn(VENV_PYTHON, ["-X", "utf8", "-u", "worker.py"], { cwd: path.join(ROOT, "engine"), stdio: "ignore", detached: true });
   worker.unref();
   fs.mkdirSync(path.dirname(STATE), { recursive: true });
   fs.writeFileSync(STATE, JSON.stringify({ users, workerPid: worker.pid }));
