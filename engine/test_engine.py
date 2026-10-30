@@ -1,7 +1,7 @@
 """엔진 자체 검사: 법정 한도, 대지 안 배치, 동 간격, 정북일조 근사가 지켜지는지."""
 from shapely.geometry import Polygon
 
-from masslab_engine import plan
+from masslab_engine import from_app, plan
 
 SETTINGS = dict(bcr=60, far=250, max_floors=25, min_floors=5, floor_height=2.8, setback=3,
                 spacing_ratio=0.8, side_gap=8, unit_area=84, units_per_floor=4, north_sunlight=True)
@@ -36,9 +36,26 @@ def test_commercial_skips_north_rule_and_tiny_site_needs_check():
     assert tiny["status"] == "needs_check" and tiny["reason"]
 
 
+def test_from_app_rejects_bad_input():
+    good = {"local": SITE, "zone": "제2종일반주거지역", "settings": {
+        "bcr": 60, "far": 250, "minFloors": 5, "maxFloors": 25, "floorHeight": 2.8, "setback": 3,
+        "spacingRatio": 0.8, "sideGap": 8, "unitArea": 84, "unitsPerFloor": 4, "northSunlight": True}}
+    assert from_app(good)["settings"]["max_floors"] == 25
+    for bad in ({**good, "local": [[0, 0], [1, 1]]},
+                {**good, "settings": {**good["settings"], "far": 99999}},
+                {**good, "settings": {**good["settings"], "minFloors": 30}},
+                {**good, "settings": {**good["settings"], "bcr": True}}):
+        try:
+            from_app(bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"통과하면 안 되는 입력: {bad}")
+
+
 if __name__ == "__main__":
     test_limits_and_geometry()
     test_commercial_skips_north_rule_and_tiny_site_needs_check()
+    test_from_app_rejects_bad_input()
     out = plan({"site": SITE, "zone": "제2종일반주거지역", "settings": SETTINGS})
     for r in out["results"]:
         print(r["idx"], r["angle"], "deg", r["floors"], "F", r["building_count"], "동", r["far"], "%", r["households"], "세대")

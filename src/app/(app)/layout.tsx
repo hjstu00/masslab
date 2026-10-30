@@ -3,11 +3,12 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { AppHeader } from "@/components/app-header";
 import { getUser } from "@/lib/data";
-import { useData } from "@/lib/use-store";
+import { useData, useLiveUpdates } from "@/lib/use-store";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const user = useData(getUser);
+  useLiveUpdates();
   useEffect(() => {
     if (user === null) router.replace("/login");
   }, [user, router]);

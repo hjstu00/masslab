@@ -45,6 +45,34 @@ def pack(area, angle, length, pitch, gap):
     return out
 
 
+LIMITS = {  # 앱 Settings(camelCase) → 엔진 키, 허용 범위
+    "bcr": ("bcr", 1, 100), "far": ("far", 1, 2000), "minFloors": ("min_floors", 1, 80), "maxFloors": ("max_floors", 1, 80),
+    "floorHeight": ("floor_height", 2.4, 6), "setback": ("setback", 0, 30), "spacingRatio": ("spacing_ratio", 0, 2),
+    "sideGap": ("side_gap", 0, 50), "unitArea": ("unit_area", 15, 149), "unitsPerFloor": ("units_per_floor", 2, 8),
+}
+
+
+def from_app(snapshot: dict) -> dict:
+    """사용자가 보낸 실행 입력을 검증해 엔진 입력으로 바꾼다. 잘못되면 ValueError."""
+    local = snapshot.get("local")
+    if not isinstance(local, list) or not 3 <= len(local) <= 2000 or not all(
+            isinstance(p, list) and len(p) == 2 and all(isinstance(v, (int, float)) and math.isfinite(v) for v in p) for p in local):
+        raise ValueError("대지 좌표가 올바르지 않습니다.")
+    app = snapshot.get("settings") or {}
+    s = {}
+    for k, (name, lo, hi) in LIMITS.items():
+        v = app.get(k)
+        if not isinstance(v, (int, float)) or isinstance(v, bool) or not lo <= v <= hi:
+            raise ValueError(f"{k} 값이 허용 범위({lo}~{hi})를 벗어났습니다.")
+        s[name] = v
+    for k in ("min_floors", "max_floors", "units_per_floor"):
+        s[k] = int(s[k])
+    if s["min_floors"] > s["max_floors"]:
+        raise ValueError("최저층수가 최고층수보다 큽니다.")
+    s["north_sunlight"] = bool(app.get("northSunlight"))
+    return {"site": local, "zone": str(snapshot.get("zone", ""))[:40], "settings": s}
+
+
 def plan(req: dict) -> dict:
     s = req["settings"]
     site = Polygon(req["site"]).buffer(0)

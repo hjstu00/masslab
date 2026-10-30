@@ -1,7 +1,9 @@
+import { requireUser } from "@/lib/supabase/server";
 import { getFeatures } from "@/lib/vworld";
 
 // 클릭한 지점의 필지 경계와 용도지역.
 export async function GET(req: Request) {
+  if (!(await requireUser())) return Response.json({ error: "로그인이 필요합니다." }, { status: 401 });
   const q = new URL(req.url).searchParams;
   const lon = Number(q.get("lon")), lat = Number(q.get("lat"));
   if (!(lon > 124 && lon < 132 && lat > 33 && lat < 39)) {

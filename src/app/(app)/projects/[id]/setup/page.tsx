@@ -58,9 +58,14 @@ export default function SetupPage() {
   async function run() {
     if (!site || !s) return;
     setRunning(true);
-    await saveSettings(id, s);
-    startRun(id); // 결과 화면에서 진행 상태를 보여 준다
-    router.push(`/projects/${id}`);
+    try {
+      await saveSettings(id, s);
+      await startRun(id); // 계산은 워커가 한다. 결과 화면이 진행 상태를 보여 준다
+      router.push(`/projects/${id}`);
+    } catch (e) {
+      setMsg((e as Error).message);
+      setRunning(false);
+    }
   }
 
   return (
@@ -77,7 +82,7 @@ export default function SetupPage() {
           <h1 className="text-lg font-semibold">대지와 조건</h1>
           <p className="text-xs text-muted">필지를 고르면 용도지역과 기본 한도가 채워집니다. 값은 모두 고칠 수 있습니다.</p>
         </div>
-        {msg && <Banner kind="warning" title="필지를 가져오지 못했습니다">{msg}</Banner>}
+        {msg && <Banner kind="warning" title="진행하지 못했습니다">{msg}</Banner>}
 
         {site ? (
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-md bg-bg p-3 text-sm">

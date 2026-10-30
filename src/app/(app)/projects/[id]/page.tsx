@@ -43,7 +43,7 @@ export default function ResultPage() {
       {(p.status === "needs_check" || p.status === "failed") && (
         <Banner kind="warning" title={p.status === "failed" ? "계산에 실패했습니다" : "조건을 다시 확인해 주세요"}>
           {p.statusReason}
-          <div className="mt-3"><Button size="sm" variant="secondary" onClick={() => startRun(id)}>다시 계산</Button></div>
+          <div className="mt-3"><Button size="sm" variant="secondary" onClick={() => startRun(id).catch((e) => alert((e as Error).message))}>다시 계산</Button></div>
         </Banner>
       )}
       {p.status === "draft" && <Banner title="아직 계산하지 않았습니다"><Link className="text-accent underline" href={`/projects/${id}/setup`}>대지와 조건을 정하러 가기</Link></Banner>}

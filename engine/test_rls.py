@@ -1,0 +1,96 @@
+"""실제 Supabase 에 대한 통합 검사: 접근 규칙(RLS)과 run 큐 → 워커 → 결과 흐름.
+
+테스트용 사용자 2명을 만들고 끝나면 지운다(프로젝트도 함께 삭제됨).
+    python test_rls.py
+"""
+import json
+import sys
+import urllib.error
+import urllib.request
+import uuid
+
+from db import env
+import worker
+
+E = env()
+URL = E["NEXT_PUBLIC_SUPABASE_URL"].rstrip("/")
+PUB, SECRET = E["NEXT_PUBLIC_SUPABASE_ANON_KEY"], E["SUPABASE_SERVICE_ROLE_KEY"]
+
+
+def call(method, path, body=None, token=None, key=PUB, prefer=None):
+    h = {"apikey": key, "content-type": "application/json"}
+    if token:
+        h["authorization"] = f"Bearer {token}"
+    if prefer:
+        h["prefer"] = prefer
+    req = urllib.request.Request(URL + path, method=method, headers=h, data=json.dumps(body).encode() if body is not None else None)
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            raw = r.read()
+            return r.status, (json.loads(raw) if raw else None)
+    except urllib.error.HTTPError as ex:
+        return ex.code, json.loads(ex.read() or b"null")
+
+
+def make_user():
+    email, pw = f"rls-{uuid.uuid4().hex[:8]}@example.com", uuid.uuid4().hex
+    st, u = call("POST", "/auth/v1/admin/users", {"email": email, "password": pw, "email_confirm": True}, key=SECRET)
+    assert st == 200, (st, u)
+    st, t = call("POST", "/auth/v1/token?grant_type=password", {"email": email, "password": pw})
+    assert st == 200, (st, t)
+    return u["id"], t["access_token"]
+
+
+SQUARE = [[1000000, 1950000], [1000120, 1950000], [1000120, 1950090], [1000000, 1950090]]
+SETTINGS = {"bcr": 60, "far": 250, "minFloors": 5, "maxFloors": 20, "floorHeight": 2.8, "setback": 3,
+            "spacingRatio": 0.8, "sideGap": 8, "unitArea": 84, "unitsPerFloor": 4, "northSunlight": True}
+
+
+def main():
+    ids = []
+    try:
+        a_id, a = make_user(); ids.append(a_id)
+        b_id, b = make_user(); ids.append(b_id)
+
+        st, rows = call("POST", "/rest/v1/projects", {"type": "AI"}, a, prefer="return=representation")
+        assert st == 201 and rows[0]["no"] == 1 and rows[0]["user_id"] == a_id, (st, rows)
+        pid = rows[0]["id"]
+        st, _ = call("POST", "/rest/v1/sites", {"project_id": pid, "pnus": ["test"], "address": "테스트 대지", "zone": "제2종일반주거지역",
+                                                "ring": [[127, 37]] * 4, "local": SQUARE, "area_m2": 10800}, a)
+        assert st == 201, st
+        st, _ = call("POST", "/rest/v1/unit_mixes", {"project_id": pid, "area_m2": 84, "ratio": 100}, a)
+        assert st == 201, st
+
+        # 다른 사용자·비로그인은 아무것도 볼 수 없고, 남의 프로젝트에 run 을 넣을 수 없다
+        assert call("GET", "/rest/v1/projects?select=id", token=b)[1] == []
+        assert call("GET", "/rest/v1/sites?select=id", token=b)[1] == []
+        assert call("GET", "/rest/v1/projects?select=id")[1] == []
+        snap = {"local": SQUARE, "zone": "제2종일반주거지역", "settings": SETTINGS}
+        st, _ = call("POST", "/rest/v1/runs", {"project_id": pid, "settings_snapshot": snap}, b)
+        assert st in (401, 403), f"남의 프로젝트에 run 이 들어갔다: {st}"
+        # 일반 사용자는 워커 함수를 부를 수 없다
+        st, _ = call("POST", "/rest/v1/rpc/claim_run", {}, a)
+        assert st in (401, 403, 404), f"claim_run 이 사용자에게 열려 있다: {st}"
+
+        # 본인 run → 워커 처리 → 결과
+        st, _ = call("POST", "/rest/v1/runs", {"project_id": pid, "settings_snapshot": snap}, a)
+        assert st == 201, st
+        st, _ = call("POST", "/rest/v1/runs", {"project_id": pid, "settings_snapshot": snap}, a)
+        assert st == 409, f"중복 run 이 막히지 않았다: {st}"
+        while worker.handle_one():  # 다른 대기 작업이 있으면 함께 처리된다
+            pass
+        st, res = call("GET", f"/rest/v1/runs?select=status,results(far,bcr)&project_id=eq.{pid}", token=a)
+        assert res[0]["status"] == "done" and 1 <= len(res[0]["results"]) <= 10, res
+        assert all(r["far"] <= 250 and r["bcr"] <= 60 for r in res[0]["results"])
+        assert call("GET", "/rest/v1/results?select=id", token=b)[1] == []
+        st, notes = call("GET", "/rest/v1/notifications?select=kind", token=a)
+        assert [n["kind"] for n in notes] == ["run_done"], notes
+        print(f"ok: RLS 격리, 중복 실행 방지, 워커 결과 {len(res[0]['results'])}개, 알림")
+    finally:
+        for i in ids:
+            call("DELETE", f"/auth/v1/admin/users/{i}", key=SECRET)
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    main()

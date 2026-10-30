@@ -1,7 +1,9 @@
+import { requireUser } from "@/lib/supabase/server";
 import { vworldUrl } from "@/lib/vworld";
 
 // 지적도 오버레이. 지도 라이브러리가 보내는 값 중 필요한 것만 받아 전달한다.
 export async function GET(req: Request) {
+  if (!(await requireUser())) return new Response("login required", { status: 401 });
   const q = new URL(req.url).searchParams;
   const bbox = q.get("BBOX") ?? "";
   const w = Number(q.get("WIDTH")), h = Number(q.get("HEIGHT"));
