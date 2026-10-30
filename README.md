@@ -3,37 +3,38 @@
 필지를 고르면 법규 범위 안에서 공동주택 배치안 10개를 계산하고 3D로 보여 주는 웹앱.
 프로젝트 전체 설명과 진행 상황은 상위 폴더의 `../HANDOFF.md`.
 
-## 새 기기에서 처음 한 번
+## 구조: 소스는 OneDrive, 실행은 기기 로컬
+
+이 폴더(OneDrive)에는 **소스만** 둔다(코드·문서·`.env.local`·git, 약 1MB).
+기기·운영체제마다 달라야 하는 것은 실행기가 기기 로컬에 만든다.
+
+| | Windows | macOS |
+|---|---|---|
+| 런타임(소스 사본 + `node_modules` + `.next`) | `%LOCALAPPDATA%\masslab\runtime` | `~/.local/share/masslab/runtime` |
+| 엔진 Python 가상환경 | `%LOCALAPPDATA%\masslab\venv` | `~/.local/share/masslab/venv` |
+
+실행기 `scripts/runtime.mjs`가 실행할 때마다 소스를 런타임으로 맞추고(바뀐 파일만), 실행 중에 고친 파일도 몇 초 안에 옮긴다.
+패키지는 `package-lock.json`이 바뀌었을 때만 다시 설치한다. 위치를 바꾸려면 환경변수 `MASSLAB_DATA`.
 
 필요한 것: Node.js 24, Python 3.11 이상, Chrome(자동 테스트용), git
 
-```
-npm run setup
-```
+## 실행
 
-- `node_modules`가 없으면 설치한다
-- 엔진용 Python 가상환경을 **기기 로컬**에 만든다. OneDrive 로 동기화하면 기기마다 경로가 달라 깨지기 때문이다
-  - Windows: `%LOCALAPPDATA%\masslab\venv`
-  - macOS: `~/.local/share/masslab/venv`
-  - 다른 곳에 두려면 환경변수 `MASSLAB_VENV`
-- `.env.local`에 필요한 키가 있는지 이름만 확인한다(값은 출력하지 않는다)
+상위 폴더의 **`MASSLAB 실행 (Windows).cmd`** 또는 **`MASSLAB 실행 (Mac).command`**를 더블클릭한다.
+웹과 계산 워커가 함께 뜨고 브라우저가 열린다. 처음 한 번은 패키지 설치 때문에 몇 분 걸린다.
 
-## 실행 (창 두 개)
+- Mac 에서 더블클릭이 안 되면(OneDrive 가 실행 권한을 지우는 경우): 터미널에서 `bash "MASSLAB 실행 (Mac).command"`
+- 직접 실행: 이 폴더에서 `node scripts/runtime.mjs start`
+
+## 개발용 명령 (이 폴더에서)
 
 ```
-npm run dev       # 웹 http://localhost:3000
-npm run worker    # 계산 워커. 꺼져 있으면 계산이 '분석중'에서 멈춘다
+node scripts/runtime.mjs check      # 타입 검사 + lint + 엔진 검사
+node scripts/runtime.mjs test       # 브라우저 자동 테스트 16개
+node scripts/runtime.mjs test-rls   # 실제 Supabase 접근 규칙·계산 큐 검사
+node scripts/runtime.mjs migrate    # DB 마이그레이션 (supabase/migrations/ 에 새 파일 추가 후)
+node scripts/runtime.mjs where      # 런타임·가상환경 위치
 ```
 
-## 검사
-
-```
-npm run test:engine   # 엔진 단위 검사
-npm run test:rls      # 실제 Supabase 접근 규칙·계산 큐 검사 (임시 사용자 생성 후 삭제)
-npm run test:e2e      # 브라우저 자동 테스트 16개 (개발 서버·워커를 알아서 띄움)
-npx tsc --noEmit && npm run lint
-```
-
-## DB 변경
-
-`supabase/migrations/`에 새 파일(`0002_...sql`)을 추가하고 `npm run migrate`. 이미 적용한 파일은 다시 실행하지 않는다.
+이 폴더에는 `node_modules`가 없으므로 `npm run ...`이나 `npx ...`는 여기서 직접 쓰지 않는다(런타임에서 실행기가 부른다).
+편집기에서 타입 오류 표시가 필요하면 편집기로 런타임 폴더를 열지 말고, 위 `check`로 확인한다.

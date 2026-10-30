@@ -1,0 +1,177 @@
+// MASSLAB 실행기 (Windows·macOS 공통, Node 만 있으면 된다).
+//
+// 소스는 OneDrive 의 이 폴더에 두고, 기기·운영체제마다 달라야 하는 것(node_modules, .next, Python 가상환경)은
+// 기기 로컬 '런타임' 폴더에 둔다. 실행할 때 소스를 런타임으로 맞추고, 실행 중 고친 파일도 바로 옮긴다.
+//
+//   node scripts/runtime.mjs start     웹 + 계산 워커 실행, 브라우저 열기 (Ctrl+C 로 종료)
+//   node scripts/runtime.mjs test      브라우저 자동 테스트
+//   node scripts/runtime.mjs check     타입 검사 + lint + 엔진 검사
+//   node scripts/runtime.mjs migrate   DB 마이그레이션 적용
+//   node scripts/runtime.mjs where     런타임 위치 출력
+import { spawn, spawnSync } from "node:child_process";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { basePython, DATA_DIR, VENV, VENV_PYTHON } from "./python.mjs";
+
+const SRC = path.resolve(import.meta.dirname, "..");
+const RT = process.env.MASSLAB_RUNTIME ?? path.join(DATA_DIR, "runtime");
+const SKIP = new Set(["node_modules", ".next", ".git", "test-results", "playwright-report", "__pycache__", ".venv", ".DS_Store"]);
+const win = process.platform === "win32";
+const URL = "http://localhost:3000";
+
+const log = (m) => console.log(`[masslab] ${m}`);
+function run(cmd, args, cwd, { allowFail = false } = {}) {
+  // Windows 에서 npm·npx 는 .cmd 라 셸이 필요하다
+  const r = spawnSync(cmd, args, { cwd, stdio: "inherit", shell: win && /^(npm|npx)$/.test(cmd) });
+  if (r.status !== 0 && !allowFail) throw new Error(`실패: ${cmd} ${args.join(" ")}`);
+  return r.status ?? 1;
+}
+const sha = (file) => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+
+/** SRC → RT 동기화. 바뀐 파일만 복사하고, 소스에서 지운 파일은 런타임에서도 지운다. 바뀐 개수를 돌려준다. */
+function mirror(src = SRC, dst = RT) {
+  fs.mkdirSync(dst, { recursive: true });
+  let n = 0;
+  const keep = new Set();
+  for (const e of fs.readdirSync(src, { withFileTypes: true })) {
+    if (SKIP.has(e.name)) continue;
+    keep.add(e.name);
+    const s = path.join(src, e.name), d = path.join(dst, e.name);
+    if (e.isDirectory()) {
+      n += mirror(s, d);
+    } else if (e.isFile()) {
+      const ss = fs.statSync(s);
+      const ds = fs.existsSync(d) ? fs.statSync(d) : null;
+      if (!ds || ds.size !== ss.size || Math.abs(ds.mtimeMs - ss.mtimeMs) > 1) {
+        fs.copyFileSync(s, d);
+        fs.utimesSync(d, ss.atime, ss.mtime);
+        n++;
+      }
+    }
+  }
+  for (const e of fs.readdirSync(dst, { withFileTypes: true })) {
+    if (SKIP.has(e.name) || keep.has(e.name)) continue;
+    fs.rmSync(path.join(dst, e.name), { recursive: true, force: true });
+    n++;
+  }
+  return n;
+}
+
+/** package-lock.json 이 바뀌었을 때만 npm ci */
+function installNode() {
+  const mark = path.join(RT, "node_modules", ".masslab-lock");
+  const hash = sha(path.join(RT, "package-lock.json"));
+  if (fs.existsSync(mark) && fs.readFileSync(mark, "utf8") === hash) return;
+  log("패키지 설치 (npm ci) — 처음이나 패키지가 바뀌었을 때만");
+  run("npm", ["ci"], RT);
+  fs.writeFileSync(mark, hash);
+}
+
+/** 가상환경이 없으면 만들고, requirements.txt 가 바뀌었을 때만 pip install */
+function installPython() {
+  if (!fs.existsSync(VENV_PYTHON)) {
+    const py = basePython();
+    if (!py) throw new Error("Python 3.11 이상을 찾지 못했습니다. 설치하거나 MASSLAB_BASE_PYTHON 에 경로를 지정하세요.");
+    log(`엔진 가상환경 만들기: ${VENV}`);
+    run(py[0], [...py.slice(1), "-m", "venv", VENV]);
+  }
+  const req = path.join(RT, "engine", "requirements.txt");
+  const mark = path.join(VENV, ".masslab-req");
+  const hash = sha(req);
+  if (fs.existsSync(mark) && fs.readFileSync(mark, "utf8") === hash) return;
+  log("엔진 패키지 설치");
+  run(VENV_PYTHON, ["-m", "pip", "install", "-q", "-r", req]);
+  fs.writeFileSync(mark, hash);
+}
+
+function checkEnv() {
+  const need = ["VWORLD_API_KEY", "VWORLD_DOMAIN", "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_DB_PASSWORD"];
+  const f = path.join(RT, ".env.local");
+  const text = fs.existsSync(f) ? fs.readFileSync(f, "utf8") : "";
+  const missing = need.filter((k) => !new RegExp(`^\\s*${k}\\s*=\\s*\\S`, "m").test(text));
+  if (missing.length) throw new Error(`.env.local 에 없는 값: ${missing.join(", ")} (.env.example 참고)`);
+}
+
+function prepare({ node = true, python = true } = {}) {
+  log(`소스: ${SRC}`);
+  log(`런타임: ${RT}`);
+  log(`동기화: 파일 ${mirror()}개 갱신`);
+  checkEnv();
+  if (node) installNode();
+  if (python) installPython();
+}
+
+/** 소스 폴더를 지켜보다가 바뀌면 런타임으로 옮긴다(개발 서버가 바로 반영). */
+function watch() {
+  let t;
+  return fs.watch(SRC, { recursive: true }, (_, rel) => {
+    if (!rel || String(rel).split(/[\\/]/).some((p) => SKIP.has(p))) return;
+    clearTimeout(t);
+    t = setTimeout(() => {
+      try {
+        const n = mirror();
+        if (n) log(`변경 반영: ${n}개`);
+      } catch (e) {
+        log(`동기화 실패(다시 시도함): ${e.message}`);
+      }
+    }, 300);
+  });
+}
+
+function killTree(p) {
+  if (!p || p.exitCode !== null) return;
+  if (win) spawnSync("taskkill", ["/pid", String(p.pid), "/T", "/F"], { stdio: "ignore" });
+  else p.kill("SIGTERM");
+}
+
+function openBrowser() {
+  const cmd = win ? ["cmd", ["/c", "start", "", URL]] : process.platform === "darwin" ? ["open", [URL]] : ["xdg-open", [URL]];
+  spawn(cmd[0], cmd[1], { stdio: "ignore", detached: true }).unref();
+}
+
+async function start() {
+  prepare();
+  const web = spawn(win ? "npm.cmd" : "npm", ["run", "dev", "--", "-p", "3000"], { cwd: RT, stdio: "inherit", shell: win });
+  const worker = spawn(VENV_PYTHON, ["-X", "utf8", "-u", "worker.py"], { cwd: path.join(RT, "engine"), stdio: "inherit" });
+  const watcher = watch();
+  const stop = () => {
+    watcher.close();
+    killTree(worker);
+    killTree(web);
+    process.exit(0);
+  };
+  process.on("SIGINT", stop);
+  process.on("SIGTERM", stop);
+  web.on("exit", stop);
+  for (let i = 0; i < 120; i++) {
+    try {
+      if ((await fetch(`${URL}/login`)).ok) break;
+    } catch {
+      // 아직 준비 중
+    }
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  log(`준비됨: ${URL}  (끝내려면 Ctrl+C)`);
+  openBrowser();
+}
+
+const cmd = process.argv[2] ?? "start";
+try {
+  if (cmd === "start") await start();
+  else if (cmd === "test") { prepare(); process.exit(run("npx", ["playwright", "test", ...process.argv.slice(3)], RT, { allowFail: true })); }
+  else if (cmd === "check") {
+    prepare();
+    const codes = [run("npx", ["tsc", "--noEmit"], RT, { allowFail: true }), run("npm", ["run", "lint"], RT, { allowFail: true }),
+      run(VENV_PYTHON, ["-X", "utf8", "test_engine.py"], path.join(RT, "engine"), { allowFail: true })];
+    process.exit(codes.some((c) => c !== 0) ? 1 : 0);
+  }
+  else if (cmd === "migrate") { prepare({ node: false }); run(VENV_PYTHON, ["-X", "utf8", "migrate.py"], path.join(RT, "engine")); }
+  else if (cmd === "test-rls") { prepare({ node: false }); run(VENV_PYTHON, ["-X", "utf8", "test_rls.py"], path.join(RT, "engine")); }
+  else if (cmd === "sync") { prepare(); }
+  else if (cmd === "where") { console.log(`소스   ${SRC}\n런타임 ${RT}\n가상환경 ${VENV}`); }
+  else { console.error(`모르는 명령: ${cmd}`); process.exit(2); }
+} catch (e) {
+  console.error(`[masslab] ${e.message}`);
+  process.exit(1);
+}
