@@ -1,9 +1,9 @@
 "use client";
-import { Bell, Building2, LogOut, Menu, Plus } from "lucide-react";
+import { Bell, Building2, Menu, Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Popover } from "radix-ui";
-import { createProject, signOut } from "@/lib/data";
+import { createProject } from "@/lib/data";
 import type { ProjectType } from "@/lib/types";
 import { Button } from "./ui/button";
 
@@ -47,9 +47,8 @@ const NAV = [
   { href: "/downloads", label: "다운로드" },
 ];
 
-export function AppHeader({ email }: { email: string }) {
+export function AppHeader() {
   const path = usePathname();
-  const router = useRouter();
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-surface">
       <div className="mx-auto flex h-[var(--ml-header-h)] max-w-[1440px] items-center gap-3 px-4 sm:gap-6">
@@ -76,15 +75,10 @@ export function AppHeader({ email }: { email: string }) {
                             className="block rounded px-3 py-2.5 text-sm text-fg hover:bg-bg-alt focus-visible:outline-2 focus-visible:outline-accent">{n.label}</Link>
                     </Popover.Close>
                   ))}
-                  <p className="mt-1 truncate border-t border-border px-3 pt-2 text-xs text-muted">{email}</p>
                 </nav>
               </Popover.Content>
             </Popover.Portal>
           </Popover.Root>
-          <span className="hidden max-w-48 truncate text-sm text-muted sm:inline">{email}</span>
-          <Button size="sm" variant="ghost" aria-label="로그아웃" onClick={async () => { await signOut(); router.replace("/login"); }}>
-            <LogOut className="size-4 sm:hidden" aria-hidden /><span className="hidden sm:inline">로그아웃</span>
-          </Button>
           <Button size="icon" variant="ghost" aria-label="알림 0건"><Bell className="size-4" aria-hidden /></Button>
           <NewProjectButton />
         </div>

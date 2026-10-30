@@ -23,6 +23,9 @@
 상위 폴더의 **`MASSLAB 실행 (Windows).cmd`** 또는 **`MASSLAB 실행 (Mac).command`**를 더블클릭한다.
 웹과 계산 워커가 함께 뜨고 브라우저가 열린다. 처음 한 번은 패키지 설치 때문에 몇 분 걸린다.
 
+**로그인 없음(개인용):** 처음 실행할 때 실행기가 Supabase 에 소유자 계정 하나를 만들고 비밀번호를 `.env.local`(`MASSLAB_OWNER_*`)에 적는다. 앱을 열면 그 계정으로 자동 로그인된다. 대신 개발 서버는 이 PC(`127.0.0.1`)에서만 열리고, 자동 로그인 API 도 이 PC 주소로 온 요청만 받는다. 다른 PC 에서는 접속할 수 없다.
+`/login`은 자동 테스트가 다른 계정으로 들어갈 때만 쓴다.
+
 - Mac 에서 더블클릭이 안 되면(OneDrive 가 실행 권한을 지우는 경우): 터미널에서 `bash "MASSLAB 실행 (Mac).command"`
 - 직접 실행: 이 폴더에서 `node scripts/runtime.mjs start`
 

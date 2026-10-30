@@ -1,37 +1,26 @@
-import { expect, expectNoA11yViolations, login, state, test } from "./helpers";
+import { expect, expectNoA11yViolations, state, test } from "./helpers";
 
-test.describe("F03 로그인·계정", () => {
-  test("F03-E1 로그인하지 않으면 로그인 화면으로", async ({ page }) => {
+test.describe("F03 개인용 자동 로그인", () => {
+  test("F03-H1 로그인 없이 바로 쓴다 (소유자 계정 자동 로그인)", async ({ page }) => {
     await page.goto("/projects");
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByRole("heading", { name: "프로젝트", exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/projects$/);
+    await expect(page.getByRole("button", { name: "로그아웃" })).toHaveCount(0);
     await expectNoA11yViolations(page);
   });
 
-  test("F03-N1 틀린 비밀번호", async ({ page }) => {
+  test("F03-N1 다른 계정 로그인 화면: 틀린 비밀번호", async ({ page }) => {
     await page.goto("/login");
     await page.getByLabel("이메일").fill(state().users[0].email);
     await page.getByLabel("비밀번호").fill("wrong-password-123");
     await page.getByRole("button", { name: "로그인", exact: true }).click();
     await expect(page.getByText("이메일 또는 비밀번호가 맞지 않습니다.")).toBeVisible();
+    await expectNoA11yViolations(page);
   });
 
-  test("F03-N2 짧은 비밀번호로 가입하면 요청 전에 막는다", async ({ page }) => {
-    let signupCalled = false;
-    page.on("request", (r) => r.url().includes("/auth/v1/signup") && (signupCalled = true));
-    await page.goto("/login");
-    await page.getByRole("button", { name: "계정 만들기" }).click();
-    await page.getByLabel("이메일").fill("short@example.com");
-    await page.getByLabel("비밀번호").fill("1234");
-    await page.getByRole("button", { name: "계정 만들기" }).last().click();
-    await expect(page.getByText("비밀번호는 8자 이상이어야 합니다.")).toBeVisible();
-    expect(signupCalled).toBe(false);
-  });
-
-  test("F03-H1·H2 로그인 → 로그아웃 → 보호 화면 차단", async ({ page }) => {
-    await login(page, state().users[0]);
-    await page.getByRole("button", { name: "로그아웃" }).click();
-    await expect(page).toHaveURL(/\/login$/);
-    await page.goto("/");
-    await expect(page).toHaveURL(/\/login$/);
+  test("F03-N2 자동 로그인 API 는 외부 주소로 부르면 거부한다", async ({ request }) => {
+    // 서버가 127.0.0.1 에만 열려 있어 실제 외부 접속은 불가. Host 를 바꿔 코드의 2차 방어도 확인한다.
+    const r = await request.post("/api/auto-login", { headers: { host: "masslab.example.com" } });
+    expect(r.status()).toBe(403);
   });
 });

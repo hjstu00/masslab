@@ -20,21 +20,6 @@ export async function signIn(email: string, password: string) {
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) throw new Error(error.message === "Invalid login credentials" ? "이메일 또는 비밀번호가 맞지 않습니다." : error.message);
 }
-export async function signUp(email: string, password: string) {
-  const { error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${location.origin}/login` } });
-  if (error) throw new Error(error.message);
-}
-export async function requestPasswordReset(email: string) {
-  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/auth/reset` });
-  if (error) throw new Error(error.message);
-}
-export async function updatePassword(password: string) {
-  const { error } = await supabase.auth.updateUser({ password });
-  if (error) throw new Error(error.message);
-}
-export async function signOut() {
-  await supabase.auth.signOut({ scope: "global" }); // 모든 기기에서 로그아웃
-}
 
 // ---------- 프로젝트 ----------
 const PROJECT_COLS = `id,no,type,status,name,memo,created_at,updated_at,

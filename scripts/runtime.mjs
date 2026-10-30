@@ -18,7 +18,7 @@ const SRC = path.resolve(import.meta.dirname, "..");
 const RT = process.env.MASSLAB_RUNTIME ?? path.join(DATA_DIR, "runtime");
 const SKIP = new Set(["node_modules", ".next", ".git", "test-results", "playwright-report", "__pycache__", ".venv", ".DS_Store"]);
 const win = process.platform === "win32";
-const URL = "http://localhost:3000";
+const URL = "http://127.0.0.1:3000"; // 개발 서버는 이 PC(127.0.0.1)에만 열린다
 
 const log = (m) => console.log(`[masslab] ${m}`);
 function run(cmd, args, cwd, { allowFail = false } = {}) {
@@ -85,15 +85,40 @@ function installPython() {
   fs.writeFileSync(mark, hash);
 }
 
+/** 개인용 자동 로그인에 쓸 소유자 계정. 없으면 Supabase 에 만들고 비밀번호를 소스의 .env.local 에 적는다. */
+async function ensureOwner() {
+  const f = path.join(SRC, ".env.local");
+  const text = fs.existsSync(f) ? fs.readFileSync(f, "utf8") : "";
+  const get = (k) => text.match(new RegExp(`^\\s*${k}\\s*=\\s*(\\S+)`, "m"))?.[1];
+  if (get("MASSLAB_OWNER_EMAIL") && get("MASSLAB_OWNER_PASSWORD")) return;
+  const url = get("NEXT_PUBLIC_SUPABASE_URL")?.replace(/\/$/, ""), key = get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !key) return; // checkEnv 가 알려 준다
+  const email = "masslab-owner@example.com";
+  const password = crypto.randomBytes(24).toString("base64url");
+  const api = (p, method, body) => fetch(`${url}/auth/v1/admin${p}`, { method, headers: { apikey: key, "content-type": "application/json" }, body: body && JSON.stringify(body) });
+  let r = await api("/users", "POST", { email, password, email_confirm: true });
+  if (r.status === 422) { // 이미 있으면 비밀번호만 새로 정한다
+    const users = (await (await api("/users?per_page=1000", "GET")).json()).users ?? [];
+    const u = users.find((x) => x.email === email);
+    if (!u) throw new Error("소유자 계정을 찾지 못했습니다.");
+    r = await api(`/users/${u.id}`, "PUT", { password });
+  }
+  if (!r.ok) throw new Error(`소유자 계정 준비 실패: ${r.status}`);
+  const sep = !text || text.endsWith("\n") ? "" : "\n";
+  fs.appendFileSync(f, `${sep}MASSLAB_OWNER_EMAIL=${email}\nMASSLAB_OWNER_PASSWORD=${password}\n`);
+  log("개인용 소유자 계정을 만들었습니다(로그인 없이 자동 사용)");
+}
+
 function checkEnv() {
-  const need = ["VWORLD_API_KEY", "VWORLD_DOMAIN", "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_DB_PASSWORD"];
+  const need = ["VWORLD_API_KEY", "VWORLD_DOMAIN", "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_DB_PASSWORD", "MASSLAB_OWNER_EMAIL", "MASSLAB_OWNER_PASSWORD"];
   const f = path.join(RT, ".env.local");
   const text = fs.existsSync(f) ? fs.readFileSync(f, "utf8") : "";
   const missing = need.filter((k) => !new RegExp(`^\\s*${k}\\s*=\\s*\\S`, "m").test(text));
   if (missing.length) throw new Error(`.env.local 에 없는 값: ${missing.join(", ")} (.env.example 참고)`);
 }
 
-function prepare({ node = true, python = true } = {}) {
+async function prepare({ node = true, python = true } = {}) {
+  await ensureOwner();
   log(`소스: ${SRC}`);
   log(`런타임: ${RT}`);
   log(`동기화: 파일 ${mirror()}개 갱신`);
@@ -131,7 +156,7 @@ function openBrowser() {
 }
 
 async function start() {
-  prepare();
+  await prepare();
   const web = spawn(win ? "npm.cmd" : "npm", ["run", "dev", "--", "-p", "3000"], { cwd: RT, stdio: "inherit", shell: win });
   const worker = spawn(VENV_PYTHON, ["-X", "utf8", "-u", "worker.py"], { cwd: path.join(RT, "engine"), stdio: "inherit" });
   const watcher = watch();
@@ -159,16 +184,17 @@ async function start() {
 const cmd = process.argv[2] ?? "start";
 try {
   if (cmd === "start") await start();
-  else if (cmd === "test") { prepare(); process.exit(run("npx", ["playwright", "test", ...process.argv.slice(3)], RT, { allowFail: true })); }
+  else if (cmd === "test") { await prepare(); process.exit(run("npx", ["playwright", "test", ...process.argv.slice(3)], RT, { allowFail: true })); }
   else if (cmd === "check") {
-    prepare();
+    await prepare();
+    fs.rmSync(path.join(RT, ".next", "types"), { recursive: true, force: true }); // 지운 화면을 가리키는 오래된 타입 캐시 제거
     const codes = [run("npx", ["tsc", "--noEmit"], RT, { allowFail: true }), run("npm", ["run", "lint"], RT, { allowFail: true }),
       run(VENV_PYTHON, ["-X", "utf8", "test_engine.py"], path.join(RT, "engine"), { allowFail: true })];
     process.exit(codes.some((c) => c !== 0) ? 1 : 0);
   }
-  else if (cmd === "migrate") { prepare({ node: false }); run(VENV_PYTHON, ["-X", "utf8", "migrate.py"], path.join(RT, "engine")); }
-  else if (cmd === "test-rls") { prepare({ node: false }); run(VENV_PYTHON, ["-X", "utf8", "test_rls.py"], path.join(RT, "engine")); }
-  else if (cmd === "sync") { prepare(); }
+  else if (cmd === "migrate") { await prepare({ node: false }); run(VENV_PYTHON, ["-X", "utf8", "migrate.py"], path.join(RT, "engine")); }
+  else if (cmd === "test-rls") { await prepare({ node: false }); run(VENV_PYTHON, ["-X", "utf8", "test_rls.py"], path.join(RT, "engine")); }
+  else if (cmd === "sync") { await prepare(); }
   else if (cmd === "where") { console.log(`소스   ${SRC}\n런타임 ${RT}\n가상환경 ${VENV}`); }
   else { console.error(`모르는 명령: ${cmd}`); process.exit(2); }
 } catch (e) {

@@ -7,7 +7,7 @@ export default defineConfig({
   workers: 1, // 같은 테스트 계정과 DB 를 쓰므로 순서대로
   reporter: [["list"]],
   use: {
-    baseURL: "http://localhost:3000",
+    baseURL: "http://127.0.0.1:3000",
     channel: "chrome", // 설치된 Chrome 사용(브라우저 내려받기 없음)
     viewport: { width: 1440, height: 900 },
     locale: "ko-KR",
@@ -16,5 +16,5 @@ export default defineConfig({
   },
   globalSetup: "./e2e/global-setup.ts",
   globalTeardown: "./e2e/global-teardown.ts",
-  webServer: { command: "npm run dev -- -p 3000", url: "http://localhost:3000/login", reuseExistingServer: true, timeout: 180_000 },
+  webServer: { command: "npm run dev -- -p 3000", url: "http://127.0.0.1:3000/login", reuseExistingServer: true, timeout: 180_000 },
 });
