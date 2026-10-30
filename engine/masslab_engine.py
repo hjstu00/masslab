@@ -120,14 +120,13 @@ def plan(req: dict) -> dict:
     if not cands:
         return {"status": "needs_check", "reason": "조건을 만족하는 배치가 없습니다. 이격거리·인동거리를 줄여 보세요.", "results": []}
 
-    # 용적률 높은 순으로 고르되, 같은 회전각에서 층수가 3층 미만으로 차이 나는 안은 건너뛴다(비슷한 안 제외).
-    cands.sort(key=lambda r: (-r["far"], r["building_count"]))
-    picked = []
+    # 동수·층수 조합마다 용적률이 가장 높은 방향 하나만 남긴다. 방향만 다른 같은 안이 여러 개 나오지 않게 한다.
+    best = {}
     for r in cands:
-        if all(r["angle"] != q["angle"] or abs(r["floors"] - q["floors"]) >= 3 for q in picked):
-            picked.append(r)
-        if len(picked) == 10:
-            break
+        k = (r["building_count"], r["floors"])
+        if k not in best or r["far"] > best[k]["far"]:
+            best[k] = r
+    picked = sorted(best.values(), key=lambda r: (-r["far"], r["building_count"]))[:10]
     for i, r in enumerate(picked, 1):
         r["idx"] = i
     return {"status": "done", "site_area_m2": round(site_area, 2), "results": picked}

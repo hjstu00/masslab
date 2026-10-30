@@ -11,6 +11,8 @@ SITE = [[0, 0], [120, 0], [120, 90], [0, 90]]
 def test_limits_and_geometry():
     out = plan({"site": SITE, "zone": "제2종일반주거지역", "settings": SETTINGS})
     assert out["status"] == "done" and 1 <= len(out["results"]) <= 10
+    combos = [(r["building_count"], r["floors"]) for r in out["results"]]
+    assert len(combos) == len(set(combos)), f"동수·층수가 같은 안이 중복됨: {combos}"
     site = Polygon(SITE)
     inner = site.buffer(-SETTINGS["setback"] + 1e-6, join_style="mitre")
     for r in out["results"]:

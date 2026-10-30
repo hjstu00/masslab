@@ -1,5 +1,5 @@
 "use client";
-import { Bell, Building2, LogOut, Plus } from "lucide-react";
+import { Bell, Building2, LogOut, Menu, Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Popover } from "radix-ui";
@@ -63,6 +63,24 @@ export function AppHeader({ email }: { email: string }) {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-2">
+          <Popover.Root>
+            <Popover.Trigger asChild>
+              <Button size="icon" variant="ghost" aria-label="메뉴" className="md:hidden"><Menu className="size-5" aria-hidden /></Button>
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Content align="end" sideOffset={8} className="z-50 w-56 rounded-lg border border-border bg-surface p-2 shadow-pop">
+                <nav aria-label="주 메뉴">
+                  {NAV.map((n) => (
+                    <Popover.Close asChild key={n.href}>
+                      <Link href={n.href} aria-current={path.startsWith(n.href) ? "page" : undefined}
+                            className="block rounded px-3 py-2.5 text-sm text-fg hover:bg-bg-alt focus-visible:outline-2 focus-visible:outline-accent">{n.label}</Link>
+                    </Popover.Close>
+                  ))}
+                  <p className="mt-1 truncate border-t border-border px-3 pt-2 text-xs text-muted">{email}</p>
+                </nav>
+              </Popover.Content>
+            </Popover.Portal>
+          </Popover.Root>
           <span className="hidden max-w-48 truncate text-sm text-muted sm:inline">{email}</span>
           <Button size="sm" variant="ghost" aria-label="로그아웃" onClick={async () => { await signOut(); router.replace("/login"); }}>
             <LogOut className="size-4 sm:hidden" aria-hidden /><span className="hidden sm:inline">로그아웃</span>

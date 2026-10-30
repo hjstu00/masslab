@@ -83,6 +83,43 @@ test.describe("F01 AI 배치안 만들기", () => {
     await expect(page.getByRole("button", { name: "배치안 계산" })).toBeEnabled();
   });
 
+  test("F01-H4 키보드만으로 주소 검색해 대지를 고른다 (BUG-004)", async ({ page }) => {
+    await login(page, state().users[0]);
+    await page.goto("/");
+    await page.getByRole("banner").getByRole("button", { name: "새 프로젝트" }).click();
+    await page.getByRole("button", { name: "시작", exact: true }).click();
+    await page.waitForURL(/\/setup$/);
+    await page.getByRole("textbox", { name: "주소 검색" }).fill("태평로1가 31");
+    await page.keyboard.press("Enter");
+    const first = page.getByRole("list", { name: "검색 결과" }).getByRole("button").first();
+    await expect(first).toContainText("태평로1가 31");
+    await first.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("서울특별시 중구 태평로1가 31").first()).toBeVisible();
+    await expect(page.getByLabel("용도지역")).toHaveValue("일반상업지역");
+  });
+
+  test("F01-H5 결과 10안의 동수·층수 조합이 모두 다르다", async ({ page }) => {
+    await login(page, state().users[0]);
+    const id = await newProjectWithSite(page);
+    await page.getByRole("button", { name: "배치안 계산" }).click();
+    await page.waitForURL(new RegExp(`/projects/${id}$`));
+    await expect(page.getByRole("heading", { name: /배치안 \d+개/ })).toBeVisible({ timeout: 60_000 });
+    const combos = await page.locator("article dd").filter({ hasText: /\d+동 · \d+층/ }).allTextContents();
+    expect(combos.length).toBeGreaterThan(1);
+    expect(new Set(combos).size).toBe(combos.length);
+  });
+
+  test("F01-E5 좁은 화면에서도 메뉴 버튼으로 주 메뉴에 간다 (BUG-003)", async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await ctx.newPage();
+    await login(page, state().users[0]);
+    await page.getByRole("button", { name: "메뉴" }).click();
+    await page.getByRole("navigation", { name: "주 메뉴" }).getByRole("link", { name: "프로젝트" }).click();
+    await expect(page).toHaveURL(/\/projects$/);
+    await ctx.close();
+  });
+
   test("F01-N3 로그인 없이 필지 API 는 401", async ({ request }) => {
     const r = await request.get("/api/geo/parcel-at?lon=126.9779&lat=37.5663");
     expect(r.status()).toBe(401);

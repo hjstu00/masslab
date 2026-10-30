@@ -2,6 +2,7 @@
 import dynamic from "next/dynamic";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { AddressSearch } from "@/components/address-search";
 import { Button } from "@/components/ui/button";
 import { NumberField } from "@/components/ui/field";
 import { Banner } from "@/components/ui/status";
@@ -101,6 +102,7 @@ export default function SetupPage() {
           <h1 className="text-lg font-semibold">대지와 조건</h1>
           <p className="text-xs text-muted">필지를 고르면 용도지역과 기본 한도가 채워집니다. 값은 모두 고칠 수 있습니다.</p>
         </div>
+        <AddressSearch onPick={pick} />
         {msg && <Banner kind="warning" title="진행하지 못했습니다">{msg}</Banner>}
 
         {site ? (
