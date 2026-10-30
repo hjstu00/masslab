@@ -67,7 +67,9 @@ def main():
         assert call("GET", "/rest/v1/projects?select=id")[1] == []
         snap = {"local": SQUARE, "zone": "제2종일반주거지역", "settings": SETTINGS}
         st, _ = call("POST", "/rest/v1/runs", {"project_id": pid, "settings_snapshot": snap}, b)
-        assert st in (401, 403), f"남의 프로젝트에 run 이 들어갔다: {st}"
+        # 트리거(세대 비율 검사)가 RLS 보다 먼저 막을 수도 있으니 응답 코드 대신 실제로 들어갔는지 관리자 권한으로 본다
+        assert 400 <= st < 500 and call("GET", f"/rest/v1/runs?select=id&project_id=eq.{pid}", key=SECRET, token=None)[1] == [], \
+            f"남의 프로젝트에 run 이 들어갔다: {st}"
         # 일반 사용자는 워커 함수를 부를 수 없다
         st, _ = call("POST", "/rest/v1/rpc/claim_run", {}, a)
         assert st in (401, 403, 404), f"claim_run 이 사용자에게 열려 있다: {st}"
