@@ -43,3 +43,7 @@ next-env.d.ts
 engine/.venv/
 __pycache__/
 !.env.example
+
+/test-results/
+/playwright-report/
+/e2e/.auth/

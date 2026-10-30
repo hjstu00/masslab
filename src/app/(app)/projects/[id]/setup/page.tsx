@@ -55,6 +55,25 @@ export default function SetupPage() {
   const set = <K extends keyof Settings>(k: K) => (v: Settings[K]) => setS((x) => (x ? { ...x, [k]: v } : x));
   const zoneLimit = site ? ZONES[site.zone] : undefined;
 
+  // 입력칸 표시와 계산 버튼 비활성에 같은 범위를 쓴다(DB 제약·워커 검증과 같은 값).
+  type NumKey = Exclude<keyof Settings, "northSunlight">;
+  const R: Record<NumKey, { label: string; unit: string; min: number; max: number; step?: number; hint?: string }> | null = s && {
+    bcr: { label: "건폐율", unit: "%", min: 1, max: zoneLimit?.bcr ?? 100 },
+    far: { label: "용적률", unit: "%", min: 1, max: zoneLimit?.far ?? 2000, step: 10 },
+    minFloors: { label: "최저층수", unit: "층", min: 1, max: s.maxFloors },
+    maxFloors: { label: "최고층수", unit: "층", min: 1, max: 80 },
+    floorHeight: { label: "층고", unit: "m", min: 2.4, max: 6, step: 0.1 },
+    setback: { label: "대지안의 공지", unit: "m", min: 0, max: 30, step: 0.5 },
+    unitArea: { label: "세대 전용면적", unit: "㎡", min: 15, max: 149 },
+    unitsPerFloor: { label: "층당 세대수", unit: "세대", min: 2, max: 8 },
+    spacingRatio: { label: "인동거리 계수", unit: "×H", min: 0, max: 2, step: 0.1, hint: "앞뒤 동 간격 = 계수 × 높이" },
+    sideGap: { label: "옆 동 간격", unit: "m", min: 0, max: 50 },
+  };
+  const invalid = !!(s && R && (Object.keys(R) as NumKey[]).some((k) => !(s[k] >= R[k].min && s[k] <= R[k].max)));
+  const field = (k: NumKey) => s && R && (
+    <NumberField key={k} label={R[k].label} unit={R[k].unit} value={s[k]} onChange={set(k)} min={R[k].min} max={R[k].max} step={R[k].step} hint={R[k].hint} />
+  );
+
   async function run() {
     if (!site || !s) return;
     setRunning(true);
@@ -105,29 +124,22 @@ export default function SetupPage() {
           <Tabs defaultValue="limits" className="flex flex-col gap-4">
             <TabsList label="상세 조건" items={[{ value: "limits", label: "건축 한도" }, { value: "layout", label: "동·세대" }]} />
             <TabsContent value="limits" className="grid grid-cols-2 gap-3">
-              <NumberField label="건폐율" unit="%" value={s.bcr} onChange={set("bcr")} min={1} max={zoneLimit?.bcr ?? 100} />
-              <NumberField label="용적률" unit="%" value={s.far} onChange={set("far")} min={1} max={zoneLimit?.far ?? 2000} step={10} />
-              <NumberField label="최저층수" unit="층" value={s.minFloors} onChange={set("minFloors")} min={1} max={s.maxFloors} />
-              <NumberField label="최고층수" unit="층" value={s.maxFloors} onChange={set("maxFloors")} min={1} max={80} />
-              <NumberField label="층고" unit="m" value={s.floorHeight} onChange={set("floorHeight")} min={2.4} max={6} step={0.1} />
-              <NumberField label="대지안의 공지" unit="m" value={s.setback} onChange={set("setback")} min={0} max={30} step={0.5} />
+              {(["bcr", "far", "minFloors", "maxFloors", "floorHeight", "setback"] as const).map(field)}
               <label className="col-span-2 flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={s.northSunlight} onChange={(e) => set("northSunlight")(e.target.checked)} className="size-4 accent-[var(--ml-accent)]" />
                 정북 방향 일조 이격 적용 (주거지역)
               </label>
             </TabsContent>
             <TabsContent value="layout" className="grid grid-cols-2 gap-3">
-              <NumberField label="세대 전용면적" unit="㎡" value={s.unitArea} onChange={set("unitArea")} min={15} max={149} />
-              <NumberField label="층당 세대수" unit="세대" value={s.unitsPerFloor} onChange={set("unitsPerFloor")} min={2} max={8} />
-              <NumberField label="인동거리 계수" unit="×H" value={s.spacingRatio} onChange={set("spacingRatio")} min={0} max={2} step={0.1} hint="앞뒤 동 간격 = 계수 × 높이" />
-              <NumberField label="옆 동 간격" unit="m" value={s.sideGap} onChange={set("sideGap")} min={0} max={50} />
+              {(["unitArea", "unitsPerFloor", "spacingRatio", "sideGap"] as const).map(field)}
               <p className="col-span-2 text-xs text-muted">이번 단계에서는 판상 일자형 동만 배치합니다.</p>
             </TabsContent>
           </Tabs>
         )}
 
         <div className="mt-auto space-y-2">
-          <Button className="w-full" size="lg" disabled={!site || !s} loading={running} onClick={run}>배치안 계산</Button>
+          {invalid && <p className="text-xs text-danger" role="alert">범위를 벗어난 값을 고쳐야 계산할 수 있습니다.</p>}
+          <Button className="w-full" size="lg" disabled={!site || !s || invalid} loading={running} onClick={run}>배치안 계산</Button>
           <Button className="w-full" variant="ghost" onClick={() => router.push("/projects")}>나중에 하기</Button>
         </div>
       </aside>
