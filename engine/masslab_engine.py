@@ -96,12 +96,17 @@ def parking(kind: str, mix: list, gfa: float) -> int:
     return math.ceil(max(by_area, by_unit))
 
 
-def sunlight(buildings: list, upf: int, floor_height: float, lat: float) -> dict:
+def sunlight(buildings: list, upf: int, floor_height: float, lat: float, neighbors: list = ()) -> dict:
     """동지 일조(진태양시 08~16시, 10분 간격). 세대마다 동의 가장 남쪽을 향한 벽에 창 하나를 두고,
-    다른 동에 가리는지 본다. 대지 밖 건물·지형과 자기 동이 만드는 그림자는 보지 않는다(L·T·Y형은 근사).
-    반환: 평균 일조시간(08~16시 합계)과 09~15시 연속 2시간 미만 세대 비율(%)."""
+    다른 동과 주변 기존 건물(neighbors: [{coords, height}])에 가리는지 본다. 지형과 자기 동이 만드는 그림자는 보지 않는다(L·T·Y형은 근사).
+    반환: 평균 일조시간(08~16시 합계), 09~15시 연속 2시간 미만 세대 비율(%), 세대별 [동, 층, 호, 합계 시간, 최장 연속 시간]."""
     pts, z, own, nrm = [], [], [], []
     ea, eb, eh, eid = [], [], [], []
+    for j, nb in enumerate(neighbors):  # 주변 건물: 장애물만. id 는 음수라 어느 세대의 '자기 동'과도 같지 않다
+        ring = nb["coords"]
+        for k, a in enumerate(ring):
+            ea.append(a), eb.append(ring[(k + 1) % len(ring)]), eh.append(nb["height"]), eid.append(-1 - j)
+    units = []
     for i, b in enumerate(buildings):
         ring = b["coords"]
         poly = Polygon(ring)
@@ -122,7 +127,7 @@ def sunlight(buildings: list, upf: int, floor_height: float, lat: float) -> dict
             f = (k + 0.5) / upf
             for fl in range(b["floors"]):
                 pts.append((a[0] + dx * f + nx * 0.1, a[1] + dy * f + ny * 0.1)), z.append((fl + 0.5) * floor_height)
-                own.append(i), nrm.append((nx, ny))
+                own.append(i), nrm.append((nx, ny)), units.append((i + 1, fl + 1, k + 1))
     P, Z, OWN, NRM = np.array(pts), np.array(z), np.array(own), np.array(nrm)
     A, B, H, ID = np.array(ea), np.array(eb), np.array(eh), np.array(eid)
     E = B - A
@@ -152,7 +157,8 @@ def sunlight(buildings: list, upf: int, floor_height: float, lat: float) -> dict
     for row in win:
         run = np.where(row, run + 1, 0)
         best_run = np.maximum(best_run, run)
-    return {"sun_avg_h": round(float(hours.mean()), 2), "sun_lt2_pct": round(float((best_run < 12).mean() * 100), 1)}
+    return {"sun_avg_h": round(float(hours.mean()), 2), "sun_lt2_pct": round(float((best_run < 12).mean() * 100), 1),
+            "sun_units": [[*u, round(float(h), 2), round(float(r) / 6, 2)] for u, h, r in zip(units, hours, best_run)]}
 
 
 def num(v, lo, hi):
@@ -172,6 +178,11 @@ def from_app(snapshot: dict) -> dict:
     if not isinstance(local, list) or not 3 <= len(local) <= 2000 or not all(
             isinstance(p, list) and len(p) == 2 and all(num(v, -1e8, 1e8) for v in p) for p in local):
         raise ValueError("대지 좌표가 올바르지 않습니다.")
+    neighbors = snapshot.get("neighbors") or []
+    if not isinstance(neighbors, list) or len(neighbors) > 2000 or not all(
+            isinstance(n, dict) and num(n.get("height"), 0, 600) and isinstance(n.get("coords"), list) and 3 <= len(n["coords"]) <= 500
+            and all(isinstance(p, list) and len(p) == 2 and all(num(v, -1e8, 1e8) for v in p) for p in n["coords"]) for n in neighbors):
+        raise ValueError("주변 건물 자료가 올바르지 않습니다.")
     restricted = snapshot.get("restricted") or []
     if not isinstance(restricted, list) or len(restricted) > 20 or not all(
             isinstance(r, list) and 3 <= len(r) <= 500 and all(isinstance(p, list) and len(p) == 2 and all(num(v, -1e8, 1e8) for v in p) for p in r)
@@ -206,7 +217,7 @@ def from_app(snapshot: dict) -> dict:
             or len({m["area"] for m in mix}) != len(mix) or abs(sum(m["ratio"] for m in mix) - 100) > 0.01:
         raise ValueError("세대타입 면적(15~149㎡)과 비율(합계 100%)을 확인하세요.")
     s["mix"] = [{"area": m["area"], "ratio": m["ratio"]} for m in mix]
-    return {"site": local, "roads": roads, "restricted": restricted, "zone": str(snapshot.get("zone", ""))[:40], "settings": s}
+    return {"site": local, "roads": roads, "restricted": restricted, "neighbors": neighbors, "zone": str(snapshot.get("zone", ""))[:40], "settings": s}
 
 
 def kind_for(want: str, floors: int, gfa_one: float):
@@ -363,7 +374,7 @@ def plan(req: dict) -> dict:
     lat = min(39.0, max(33.0, 38 + (site.centroid.y - 2_000_000) / 110_950))
     for i, r in enumerate(picked, 1):
         r["idx"] = i
-        r["metrics"].update(sunlight(r["buildings"], r["metrics"]["units_per_floor"], s["floor_height"], lat))
+        r["metrics"].update(sunlight(r["buildings"], r["metrics"]["units_per_floor"], s["floor_height"], lat, req.get("neighbors") or []))
     return {"status": "done", "site_area_m2": round(site_area, 2), "results": picked}
 
 

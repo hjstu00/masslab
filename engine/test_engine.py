@@ -95,6 +95,10 @@ def test_sunlight():
     # 바로 앞(남쪽 5m)에 30층 동이 있으면 뒤 동 아래층은 가린다
     shaded = sunlight([slab(0, 30), slab(16, 10)], 4, 2.8, 37.5)
     assert shaded["sun_avg_h"] < alone["sun_avg_h"] and shaded["sun_lt2_pct"] > 0, shaded
+    # 단지 밖 기존 건물(남쪽 5m, 높이 84m)도 같은 그림자를 만든다
+    nb = sunlight([slab(16, 10)], 4, 2.8, 37.5, [{"coords": slab(0, 30)["coords"], "height": 84}])
+    assert abs(nb["sun_avg_h"] - sunlight([slab(16, 10)], 4, 2.8, 37.5)["sun_avg_h"]) > 1, nb["sun_avg_h"]
+    assert len(alone["sun_units"]) == 40 and alone["sun_units"][0][:3] == [1, 1, 1]  # 4세대 × 10층
     for r in plan({"site": SITE, "zone": "제2종일반주거지역", "settings": SETTINGS})["results"]:
         assert 0 <= r["metrics"]["sun_avg_h"] <= 8 and 0 <= r["metrics"]["sun_lt2_pct"] <= 100
 
@@ -109,6 +113,7 @@ def test_from_app_rejects_bad_input():
     for bad in ({**good, "local": [[0, 0], [1, 1]]},
                 {**good, "roads": [1, 2]},
                 {**good, "restricted": [[[0, 0], [1, 1]]]},
+                {**good, "neighbors": [{"coords": SITE, "height": -1}]},
                 {**good, "settings": {**st, "far": 99999}},
                 {**good, "settings": {**st, "minFloors": 30}},
                 {**good, "settings": {**st, "bcr": True}},

@@ -10,7 +10,9 @@ export type Site = {
   zone: string;
   roads: number[]; // 변 i(local[i]→local[i+1])에 붙은 도로 폭(m). 0 = 도로 아님
   restricted: [number, number][][]; // 배치제한영역 외곽선들(EPSG:5179)
+  neighbors: Neighbor[]; // 주변 기존 건물(계산할 때 브이월드에서 받아 둔다)
 };
+export type Neighbor = { coords: [number, number][]; height: number };
 
 export const SHAPES = {
   slab_I: "판상 I형", slab_L: "판상 L형", tower_T: "타워 T형", tower_Y: "타워 Y형", corridor_I: "복도식 I형", corridor_L: "복도식 L형",
@@ -51,6 +53,7 @@ export type Metrics = {
 };
 
 export type Result = {
+  id: string;
   idx: number;
   shape?: Shape;
   building_type: Exclude<BuildingKind, "auto">;

@@ -1,4 +1,25 @@
+import ORD from "./ordinances.json";
 import type { Settings } from "./types";
+
+type Limit = { v: number; apt?: number; note?: string };
+type Ordinance = { name: string; seq: string; effective: string; bcr_article?: string; far_article?: string;
+  bcr: Record<string, Limit>; far: Record<string, Limit> };
+
+/** 주소에 맞는 지자체 도시계획 조례의 한도(서울·부산·경기 31개 시군, scripts/fetch_ordinances.py 로 원문에서 만든 표).
+ *  공동주택 값이 따로 있으면 그 값을 쓴다. 표에 없는 지역·용도지역은 null(시행령 상한을 쓴다). */
+export function ordinanceLimit(address: string, zone: string) {
+  const key = Object.keys(ORD).find((k) => address.startsWith(k + " "));
+  if (!key) return null;
+  const o = (ORD as Record<string, Ordinance>)[key];
+  const b = o.bcr[zone], f = o.far[zone];
+  if (!b && !f) return null;
+  return {
+    bcr: b ? (b.apt ?? b.v) : undefined, far: f ? (f.apt ?? f.v) : undefined,
+    source: `${o.name} ${[b && o.bcr_article, f && o.far_article].filter(Boolean).join("·")} (${o.effective} 시행)`,
+    notes: [b?.note && `건폐율: ${b.note}`, f?.note && `용적률: ${f.note}`].filter((x): x is string => !!x),
+    url: `https://www.law.go.kr/ordinInfoP.do?ordinSeq=${o.seq}`,
+  };
+}
 
 // 국토계획법 시행령 제84·85조 상한(%). 실제 한도는 지자체 조례가 더 낮을 수 있어 사용자가 고칠 수 있게 둔다.
 // 키는 브이월드 용도지역(LT_C_UQ111) uname 값과 같다.
@@ -21,11 +42,12 @@ export const ZONES: Record<string, { bcr: number; far: number }> = {
   자연녹지지역: { bcr: 20, far: 100 },
 };
 
-export function defaultSettings(zone: string): Settings {
+export function defaultSettings(zone: string, address = ""): Settings {
   const z = ZONES[zone] ?? ZONES["제2종일반주거지역"];
+  const o = ordinanceLimit(address, zone);
   return {
-    bcr: z.bcr,
-    far: z.far,
+    bcr: o?.bcr ?? z.bcr,
+    far: o?.far ?? z.far,
     minFloors: 5,
     maxFloors: 25,
     floorHeight: 2.8,

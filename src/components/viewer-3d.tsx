@@ -3,15 +3,15 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { Camera, Navigation } from "lucide-react";
 import { useEffect, useRef } from "react";
-import type { Building } from "@/lib/types";
+import type { Building, Neighbor } from "@/lib/types";
 
 /** 분할 화면끼리 시점을 맞추는 묶음. 같은 묶음의 뷰어는 하나를 돌리면 함께 돈다. */
 export type ViewLink = Set<{ apply: (pos: THREE.Vector3, target: THREE.Vector3) => void }>;
 let syncing = false; // 맞추는 동안 생기는 change 이벤트가 다시 퍼지지 않게
 
 // 대지(5179 좌표)와 동을 층 단위로 쌓아 그린다. 화면 중심은 대지 중심. +y(북) → three 의 -z.
-export function Viewer3D({ site, buildings, floorHeight, label, name, link }: {
-  site: [number, number][]; buildings: Building[]; floorHeight: number; label: string; name: string; link?: ViewLink;
+export function Viewer3D({ site, buildings, floorHeight, label, name, link, neighbors = [] }: {
+  site: [number, number][]; buildings: Building[]; floorHeight: number; label: string; name: string; link?: ViewLink; neighbors?: Neighbor[];
 }) {
   const el = useRef<HTMLDivElement>(null);
   const north = useRef<HTMLDivElement>(null);
@@ -72,6 +72,30 @@ export function Viewer3D({ site, buildings, floorHeight, label, name, link }: {
       }
     }
 
+    // 주변 기존 건물: 반투명 회색 덩어리
+    const nbMat = new THREE.MeshLambertMaterial({ color: color("--ml-mass-edge"), transparent: true, opacity: 0.55 });
+    for (const nb of neighbors) {
+      const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shape(nb.coords), { depth: nb.height, bevelEnabled: false }), nbMat);
+      m.rotation.x = -Math.PI / 2;
+      scene.add(m);
+    }
+    // 동 번호: 지붕 위 글자(DXF·세대별 일조표와 같은 번호)
+    buildings.forEach((b, i) => {
+      const c = document.createElement("canvas");
+      c.width = c.height = 64;
+      const g = c.getContext("2d")!;
+      g.fillStyle = css.getPropertyValue("--ml-accent").trim();
+      g.beginPath(); g.arc(32, 32, 28, 0, Math.PI * 2); g.fill();
+      g.fillStyle = css.getPropertyValue("--ml-on-accent").trim();
+      g.font = "bold 30px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(String(i + 1), 32, 34);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+      const [mx, my] = [b.coords.reduce((a, p) => a + p[0], 0) / b.coords.length, b.coords.reduce((a, p) => a + p[1], 0) / b.coords.length];
+      sp.position.set(mx - cx, b.floors * floorHeight + span * 0.03, -(my - cy));
+      sp.scale.setScalar(span * 0.05);
+      scene.add(sp);
+    });
+
     const ctl = new OrbitControls(cam, r.domElement);
     ctl.target.set(0, top / 3, 0);
     // 방위표: 카메라 방위각만큼 시계 방향으로 돌리면 화면에서 북쪽(-z)을 가리킨다. 아이콘은 원래 45° 기울어 있어 그만큼 뺀다.
@@ -104,7 +128,7 @@ export function Viewer3D({ site, buildings, floorHeight, label, name, link }: {
       r.dispose();
       host.removeChild(r.domElement);
     };
-  }, [site, buildings, floorHeight, link]);
+  }, [site, buildings, floorHeight, link, neighbors]);
 
   const save = () => {
     const a = document.createElement("a");

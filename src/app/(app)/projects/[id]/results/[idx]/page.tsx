@@ -7,7 +7,7 @@ import { MixDonut } from "@/components/result-charts";
 import { Button } from "@/components/ui/button";
 import { Banner } from "@/components/ui/status";
 import { getProject } from "@/lib/data";
-import { dxf } from "@/lib/dxf";
+import { downloadDxf, downloadSunUnits } from "@/lib/report";
 import { KINDS, SHAPES } from "@/lib/types";
 import { useData } from "@/lib/use-store";
 
@@ -56,15 +56,12 @@ export default function ResultDetailPage() {
           <Button className="w-full" onClick={() => window.open(`/viewer/${id}?r=${r.idx}`, "_blank", "noopener")}>
             <Box className="size-4" aria-hidden />3D로 보기
           </Button>
-          <Button className="w-full" variant="secondary" onClick={() => {
-            const a = document.createElement("a");
-            a.href = URL.createObjectURL(new Blob([dxf(p.site!, r)], { type: "application/dxf" }));
-            a.download = `MASSLAB_${p.no}_${r.idx}안_배치도.dxf`;
-            a.click();
-            URL.revokeObjectURL(a.href);
-          }}>
-            <Download className="size-4" aria-hidden />배치도 DXF
-          </Button>
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="secondary" onClick={() => downloadDxf(p, r)}><Download className="size-4" aria-hidden />배치도 DXF</Button>
+            <Button variant="secondary" disabled={m?.sun_avg_h === undefined} onClick={() => downloadSunUnits(p, r)}>
+              <Download className="size-4" aria-hidden />세대별 일조
+            </Button>
+          </div>
         </section>
         <section aria-labelledby="summary">
           <h1 id="summary" className="mb-3 text-lg font-semibold">{r.idx}안 건축 개요</h1>

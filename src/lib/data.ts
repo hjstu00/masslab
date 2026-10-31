@@ -23,10 +23,11 @@ export async function signIn(email: string, password: string) {
 
 // ---------- 프로젝트 ----------
 const PROJECT_COLS = `id,no,type,status,name,memo,favorite,deleted_at,created_at,updated_at,
-  sites(pnus,address,zone,ring,local,area_m2,roads,restricted),
+  sites(pnus,address,zone,ring,local,area_m2,roads,restricted,neighbors),
   design_settings(bcr,far,min_floors,max_floors,floor_height_m,site_setback_m,building_spacing,side_gap_m,north_sunlight,building_kind),
   building_types(shape,units_per_floor), unit_mixes(area_m2,ratio),
-  runs(status,error,started_at,finished_at,created_at,results(*))`;
+  runs(status,error,started_at,finished_at,created_at,
+    results(id,idx,building_type,shape,far,bcr,far_gfa_m2,footprint_m2,households,building_count,max_floors,max_height_m,layout,metrics))`;
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -34,7 +35,7 @@ function toProject(p: Row): Project {
   const s = one(p.sites), d = one(p.design_settings);
   const run = [...(p.runs ?? [])].sort((a: Row, b: Row) => b.created_at.localeCompare(a.created_at))[0];
   const site: Site | null = s ? { pnus: s.pnus, address: s.address, zone: s.zone, ring: s.ring, local: s.local, areaM2: Number(s.area_m2),
-    roads: s.roads?.length === s.local.length ? s.roads.map(Number) : s.local.map(() => 0), restricted: s.restricted ?? [] } : null;
+    roads: s.roads?.length === s.local.length ? s.roads.map(Number) : s.local.map(() => 0), restricted: s.restricted ?? [], neighbors: s.neighbors ?? [] } : null;
   const settings: Settings | null = d ? {
     bcr: Number(d.bcr), far: Number(d.far), minFloors: d.min_floors, maxFloors: d.max_floors,
     floorHeight: Number(d.floor_height_m), setback: Number(d.site_setback_m), spacingRatio: Number(d.building_spacing),
@@ -43,7 +44,7 @@ function toProject(p: Row): Project {
     unitMix: (p.unit_mixes ?? []).map((m: Row) => ({ area: Number(m.area_m2), ratio: Number(m.ratio) })).sort((a: { area: number }, b: { area: number }) => a.area - b.area),
   } : null;
   const results: Result[] = (run?.results ?? []).map((r: Row) => ({
-    idx: r.idx, shape: r.shape ?? undefined, building_type: r.building_type, metrics: r.metrics?.mix ? r.metrics : undefined, angle: r.layout.angle, floors: r.max_floors, height: Number(r.max_height_m), building_count: r.building_count,
+    id: r.id, idx: r.idx, shape: r.shape ?? undefined, building_type: r.building_type, metrics: r.metrics?.mix ? r.metrics : undefined, angle: r.layout.angle, floors: r.max_floors, height: Number(r.max_height_m), building_count: r.building_count,
     footprint_m2: Number(r.footprint_m2), gfa_m2: Number(r.far_gfa_m2), far: Number(r.far), bcr: Number(r.bcr),
     households: r.households ?? 0, buildings: r.layout.buildings,
   })).sort((a: Result, b: Result) => a.idx - b.idx);
@@ -83,7 +84,7 @@ export async function copyProject(p: Project) {
 }
 export async function saveSite(id: string, site: Site) {
   must(await supabase.from("sites").upsert({
-    project_id: id, pnus: site.pnus, address: site.address, zone: site.zone, ring: site.ring, local: site.local, area_m2: site.areaM2, roads: site.roads, restricted: site.restricted,
+    project_id: id, pnus: site.pnus, address: site.address, zone: site.zone, ring: site.ring, local: site.local, area_m2: site.areaM2, roads: site.roads, restricted: site.restricted, neighbors: site.neighbors,
   }, { onConflict: "project_id" }));
   must(await supabase.from("projects").update({ name: site.address }).eq("id", id).eq("name", "새 프로젝트"));
   emit();
@@ -115,6 +116,12 @@ export async function markNotificationsRead() {
   emit();
 }
 
+// 세대별 일조 [동, 층, 호, 합계 시간, 최장 연속 시간]. 크기가 커서 목록에서는 읽지 않고 내려받을 때만 읽는다.
+export async function getSunUnits(resultId: string) {
+  const row = must(await supabase.from("results").select("sun_units").eq("id", resultId).single()) as Row;
+  return (row.sun_units ?? []) as number[][];
+}
+
 // 합필: 서버(PostGIS)에서 외곽선을 합친다. 떨어진 필지면 오류.
 export async function mergeParcels(rings: [number, number][][]) {
   return must(await supabase.rpc("merge_parcels", { p_rings: rings })) as [number, number][];
@@ -127,7 +134,7 @@ export async function startRun(id: string) {
   // 상태를 먼저 바꾼다. run 을 먼저 넣으면 워커가 끝낸 '완료'를 여기서 '분석중'으로 덮어쓸 수 있다.
   must(await supabase.from("projects").update({ status: "analyzing" }).eq("id", id));
   const { error } = await supabase.from("runs").insert({
-    project_id: id, settings_snapshot: { local: p.site.local, roads: p.site.roads, restricted: p.site.restricted, zone: p.site.zone, settings: p.settings },
+    project_id: id, settings_snapshot: { local: p.site.local, roads: p.site.roads, restricted: p.site.restricted, neighbors: p.site.neighbors, zone: p.site.zone, settings: p.settings },
   });
   if (error) {
     if (error.code !== "23505") await supabase.from("projects").update({ status: p.status }).eq("id", id);

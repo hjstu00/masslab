@@ -1,0 +1,46 @@
+"use client";
+import { getSunUnits } from "./data";
+import { dxf } from "./dxf";
+import { KINDS, SHAPES, type Project, type Result } from "./types";
+import { xlsx } from "./xlsx";
+
+// 결과 파일 내려받기(결과 화면·파일 화면에서 같이 쓴다). 모두 브라우저에서 만든다.
+function save(blob: Blob, name: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// 건축개요 보고서: 입력 조건과 배치안별 지표를 한 시트에 담는다.
+export function downloadReport(p: Project) {
+  const s = p.site!, st = p.settings!;
+  const rows: (string | number)[][] = [
+    ["MASSLAB 건축개요 보고서"], ["프로젝트", p.name], ["대지위치", s.address], ["용도지역", s.zone], ["대지면적(㎡)", s.areaM2],
+    ["건폐율·용적률 한도(%)", `${st.bcr} · ${st.far}`], ["층수", `${st.minFloors}~${st.maxFloors}`], ["건물종류", KINDS[st.buildingKind]],
+    ["세대타입", st.unitMix.map((m) => `${m.area}㎡ ${m.ratio}%`).join(", ")], [],
+    ["안", "건물종류", "동타입", "용적률(%)", "건폐율(%)", "용적률산정용연면적(㎡)", "건축면적(㎡)", "건물수", "최고층수", "최고높이(m)",
+     "총 세대수", "총 주차대수", "추정공사비(천원)", "실사용대지면적(㎡)", "평균 일조시간(동지)", "일조 2시간 미만(%)", "세대 구성"],
+    ...p.results.map((r) => [r.idx, KINDS[r.building_type] ?? "아파트", r.shape ? SHAPES[r.shape] : "판상 I형", r.far, r.bcr, r.gfa_m2, r.footprint_m2,
+      r.building_count, r.floors, r.height, r.households, r.metrics?.parking ?? "", r.metrics?.cost_kkrw ?? "", r.metrics?.net_site_area_m2 ?? "", r.metrics?.sun_avg_h ?? "", r.metrics?.sun_lt2_pct ?? "",
+      r.metrics?.mix.map((m) => `${m.area}㎡ ${m.count}`).join(", ") ?? ""]),
+    [], ["공공데이터와 일반 법규로 계산한 참고 자료입니다. 건폐율·용적률 한도는 입력값(기본값: 지자체 도시계획 조례)이며, 지구단위계획은 반영하지 않았습니다."],
+  ];
+  save(xlsx(rows, "건축개요"), `MASSLAB_${p.no}_건축개요.xlsx`);
+}
+
+export function downloadDxf(p: Project, r: Result) {
+  save(new Blob([dxf(p.site!, r)], { type: "application/dxf" }), `MASSLAB_${p.no}_${r.idx}안_배치도.dxf`);
+}
+
+// 세대별 일조: 동지 08~16시 합계와 09~15시 최장 연속 시간. 동 번호는 3D·DXF 와 같다.
+export async function downloadSunUnits(p: Project, r: Result) {
+  const units = await getSunUnits(r.id);
+  save(xlsx([
+    [`${p.name} ${r.idx}안 세대별 일조 (동지, 진태양시)`], [],
+    ["동", "층", "호(남향 벽 왼쪽부터)", "08~16시 합계(시간)", "09~15시 최장 연속(시간)", "연속 2시간 이상"],
+    ...units.map(([b, f, u, h, run]) => [b, f, u, h, run, run >= 2 ? "O" : "X"]),
+    [], ["대지 밖 기존 건물은 지상층수 × 3.3m 높이로 반영했습니다. 지형은 반영하지 않았습니다."],
+  ], "세대별 일조"), `MASSLAB_${p.no}_${r.idx}안_세대별일조.xlsx`);
+}

@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs";
 import { getProject, mergeParcels, saveSettings, saveSite, startRun } from "@/lib/data";
 import { ringArea, siteEdges, toLocal, toLonLat } from "@/lib/geo";
 import { KINDS, SHAPES, type BuildingKind, type Settings, type Shape, type Site } from "@/lib/types";
-import { defaultSettings, ZONES } from "@/lib/zones";
+import { defaultSettings, ordinanceLimit, ZONES } from "@/lib/zones";
 
 const SiteMap = dynamic(() => import("@/components/site-map").then((m) => m.SiteMap), {
   ssr: false,
@@ -39,7 +39,7 @@ export default function SetupPage() {
     getProject(id).then((p) => {
       if (!p) return router.replace("/projects");
       setSite(p.site);
-      setS(p.settings ?? (p.site ? defaultSettings(p.site.zone) : null));
+      setS(p.settings ?? (p.site ? defaultSettings(p.site.zone, p.site.address) : null));
     });
   }, [id, router]);
 
@@ -61,8 +61,8 @@ export default function SetupPage() {
         if (j.zone && j.zone !== site.zone) setNote(`용도지역이 다른 필지(${j.zone})가 섞였습니다. 첫 필지의 용도지역(${site.zone})으로 계산합니다.`);
       } else {
         const local = toLocal(j.ring);
-        next = { pnus: [j.pnu], address: j.address, ring: j.ring, local, areaM2: ringArea(local), zone: j.zone || "제2종일반주거지역", roads: local.map(() => 0), restricted: [] };
-        setS(defaultSettings(next.zone));
+        next = { pnus: [j.pnu], address: j.address, ring: j.ring, local, areaM2: ringArea(local), zone: j.zone || "제2종일반주거지역", roads: local.map(() => 0), restricted: [], neighbors: [] };
+        setS(defaultSettings(next.zone, next.address));
       }
       setSite(next);
       await saveSite(id, next);
@@ -86,7 +86,7 @@ export default function SetupPage() {
     }
     const [lon, lat] = [ring.reduce((a, p) => a + p[0], 0) / ring.length, ring.reduce((a, p) => a + p[1], 0) / ring.length];
     const zone = await fetch(`/api/geo/parcel-at?lon=${lon}&lat=${lat}`).then((r) => (r.ok ? r.json() : {})).then((j: { zone?: string }) => j.zone || "제2종일반주거지역");
-    const next: Site = { pnus: [], address: "직접 그린 사업영역", ring, local, areaM2: ringArea(local), zone, roads: local.map(() => 0), restricted: [] };
+    const next: Site = { pnus: [], address: "직접 그린 사업영역", ring, local, areaM2: ringArea(local), zone, roads: local.map(() => 0), restricted: [], neighbors: [] };
     setSite(next);
     setS((x) => ({ ...defaultSettings(zone), ...(x && { buildingKind: x.buildingKind, shapes: x.shapes, unitMix: x.unitMix }) }));
     await saveSite(id, next).catch((e) => setMsg((e as Error).message));
@@ -111,6 +111,7 @@ export default function SetupPage() {
 
   const set = <K extends keyof Settings>(k: K) => (v: Settings[K]) => setS((x) => (x ? { ...x, [k]: v } : x));
   const zoneLimit = site ? ZONES[site.zone] : undefined;
+  const ord = site ? ordinanceLimit(site.address, site.zone) : null;
 
   // 입력칸 표시와 계산 버튼 비활성에 같은 범위를 쓴다(DB 제약·워커 검증과 같은 값).
   type NumKey = "bcr" | "far" | "minFloors" | "maxFloors" | "floorHeight" | "setback" | "spacingRatio" | "sideGap";
@@ -147,7 +148,10 @@ export default function SetupPage() {
     if (!site || !s) return;
     setRunning(true);
     try {
-      await saveSite(id, site); // 도로 폭은 여기서 저장한다
+      // 주변 기존 건물은 계산할 때마다 새로 받는다(일조 장애물). 못 받으면 빼고 계산한다(결과 화면에 반영 동수가 보인다).
+      const nb = await fetch("/api/geo/buildings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ring: site.ring }) })
+        .then((r) => (r.ok ? r.json() : { neighbors: [] })).catch(() => ({ neighbors: [] }));
+      await saveSite(id, { ...site, neighbors: nb.neighbors }); // 도로 폭도 여기서 저장한다
       await saveSettings(id, s);
       await startRun(id); // 계산은 워커가 한다. 결과 화면이 진행 상태를 보여 준다
       router.push(`/projects/${id}`);
@@ -203,10 +207,20 @@ export default function SetupPage() {
             <dt className="text-muted">용도지역</dt>
             <dd>
               <select aria-label="용도지역" value={site.zone}
-                      onChange={(e) => { const z = e.target.value; setSite({ ...site, zone: z }); setS((x) => ({ ...defaultSettings(z), ...(x && { buildingKind: x.buildingKind, shapes: x.shapes, unitMix: x.unitMix }) })); saveSite(id, { ...site, zone: z }); }}
+                      onChange={(e) => { const z = e.target.value; setSite({ ...site, zone: z }); setS((x) => ({ ...defaultSettings(z, site.address), ...(x && { buildingKind: x.buildingKind, shapes: x.shapes, unitMix: x.unitMix }) })); saveSite(id, { ...site, zone: z }); }}
                       className="h-8 w-full rounded border border-border-input bg-sunken px-2 text-sm">
                 {Object.keys(ZONES).map((z) => <option key={z}>{z}</option>)}
               </select>
+            </dd>
+            <dt className="text-muted">한도 근거</dt>
+            <dd className="text-xs">
+              {ord ? (
+                <>
+                  <a href={ord.url} target="_blank" rel="noopener" className="text-accent underline">{ord.source}</a>
+                  {` 건폐율 ${ord.bcr ?? "-"}% · 용적률 ${ord.far ?? "-"}% (공동주택 기준)`}
+                  {ord.notes.map((n) => <span key={n} className="mt-1 block text-muted">{n.length > 140 ? `${n.slice(0, 140)}…` : n}</span>)}
+                </>
+              ) : <span className="text-muted">조례 표에 없는 지역이라 국토계획법 시행령 상한을 넣었습니다. 지자체 조례를 확인하세요.</span>}
             </dd>
           </dl>
         ) : (

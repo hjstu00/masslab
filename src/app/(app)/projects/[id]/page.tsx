@@ -9,33 +9,13 @@ import { Button } from "@/components/ui/button";
 import { ResultCard } from "@/components/ui/result-card";
 import { Banner, StatusChip, TypeBadge } from "@/components/ui/status";
 import { copyProject, getProject, startRun, updateProject } from "@/lib/data";
-import { KINDS, SHAPES, type Project } from "@/lib/types";
-import { xlsx } from "@/lib/xlsx";
+import { KINDS, SHAPES } from "@/lib/types";
+import { downloadReport } from "@/lib/report";
 import { useData } from "@/lib/use-store";
 
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString("ko-KR") : "-");
 const SORTS = { idx: "번호순", far: "용적률 높은 순", households: "세대수 많은 순" } as const;
 
-// 건축개요 보고서: 입력 조건과 배치안별 지표를 한 시트에 담는다.
-function downloadReport(p: Project) {
-  const s = p.site!, st = p.settings!;
-  const rows: (string | number)[][] = [
-    ["MASSLAB 건축개요 보고서"], ["프로젝트", p.name], ["대지위치", s.address], ["용도지역", s.zone], ["대지면적(㎡)", s.areaM2],
-    ["건폐율·용적률 한도(%)", `${st.bcr} · ${st.far}`], ["층수", `${st.minFloors}~${st.maxFloors}`], ["건물종류", KINDS[st.buildingKind]],
-    ["세대타입", st.unitMix.map((m) => `${m.area}㎡ ${m.ratio}%`).join(", ")], [],
-    ["안", "건물종류", "동타입", "용적률(%)", "건폐율(%)", "용적률산정용연면적(㎡)", "건축면적(㎡)", "건물수", "최고층수", "최고높이(m)",
-     "총 세대수", "총 주차대수", "추정공사비(천원)", "실사용대지면적(㎡)", "평균 일조시간(동지)", "일조 2시간 미만(%)", "세대 구성"],
-    ...p.results.map((r) => [r.idx, KINDS[r.building_type] ?? "아파트", r.shape ? SHAPES[r.shape] : "판상 I형", r.far, r.bcr, r.gfa_m2, r.footprint_m2,
-      r.building_count, r.floors, r.height, r.households, r.metrics?.parking ?? "", r.metrics?.cost_kkrw ?? "", r.metrics?.net_site_area_m2 ?? "", r.metrics?.sun_avg_h ?? "", r.metrics?.sun_lt2_pct ?? "",
-      r.metrics?.mix.map((m) => `${m.area}㎡ ${m.count}`).join(", ") ?? ""]),
-    [], ["공공데이터와 일반 법규로 계산한 참고 자료입니다. 지자체 조례·지구단위계획은 반영하지 않았습니다."],
-  ];
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(xlsx(rows, "건축개요"));
-  a.download = `MASSLAB_${p.no}_건축개요.xlsx`;
-  a.click();
-  URL.revokeObjectURL(a.href);
-}
 
 export default function ResultPage() {
   const { id } = useParams<{ id: string }>();
@@ -132,6 +112,7 @@ export default function ResultPage() {
               ["건물종류", KINDS[p.settings.buildingKind]], ["인동거리", `${p.settings.spacingRatio}H`],
               ["동타입", p.settings.shapes.map((t) => `${SHAPES[t.shape]}(${t.unitsPerFloor}세대)`).join(", ")],
               ["세대타입", p.settings.unitMix.map((m) => `${m.area}㎡ ${m.ratio}%`).join(", ")],
+              ["주변 건물(일조)", `${p.site.neighbors.length}동 반영`],
               ["배치제한영역", p.site.restricted.length ? `${p.site.restricted.length}곳` : "없음"],
               ["인접도로", p.site.roads.some((w) => w > 0) ? p.site.roads.map((w, i) => (w > 0 ? `변${i + 1} ${w}m` : "")).filter(Boolean).join(", ") : "지정 안 함"],
             ].map(([k, v]) => (
@@ -163,7 +144,7 @@ export default function ResultPage() {
             ))}
           </div>
           <ResultGraph results={p.results} />
-          <Banner kind="warning" title="참고용 결과입니다">공공데이터와 일반 법규로 계산했습니다. 지자체 조례, 지구단위계획은 반영하지 않았고, 주차대수는 법정 최소 근사입니다.</Banner>
+          <Banner kind="warning" title="참고용 결과입니다">공공데이터와 일반 법규로 계산했습니다. 건폐율·용적률 기본값은 지자체 도시계획 조례(서울·부산·경기) 표에서 가져오며, 지구단위계획은 반영하지 않았습니다. 주차대수는 법정 최소 근사입니다.</Banner>
         </section>
       )}
     </main>
