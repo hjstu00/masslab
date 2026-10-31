@@ -22,10 +22,10 @@ export async function signIn(email: string, password: string) {
 }
 
 // ---------- 프로젝트 ----------
-const PROJECT_COLS = `id,no,type,status,name,memo,created_at,updated_at,
-  sites(pnus,address,zone,ring,local,area_m2),
-  design_settings(bcr,far,min_floors,max_floors,floor_height_m,site_setback_m,building_spacing,side_gap_m,north_sunlight),
-  building_types(units_per_floor), unit_mixes(area_m2),
+const PROJECT_COLS = `id,no,type,status,name,memo,favorite,deleted_at,created_at,updated_at,
+  sites(pnus,address,zone,ring,local,area_m2,roads,restricted),
+  design_settings(bcr,far,min_floors,max_floors,floor_height_m,site_setback_m,building_spacing,side_gap_m,north_sunlight,building_kind),
+  building_types(shape,units_per_floor), unit_mixes(area_m2,ratio),
   runs(status,error,started_at,finished_at,created_at,results(*))`;
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -33,27 +33,30 @@ type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-exp
 function toProject(p: Row): Project {
   const s = one(p.sites), d = one(p.design_settings);
   const run = [...(p.runs ?? [])].sort((a: Row, b: Row) => b.created_at.localeCompare(a.created_at))[0];
-  const site: Site | null = s ? { pnu: s.pnus[0] ?? "", address: s.address, zone: s.zone, ring: s.ring, local: s.local, areaM2: Number(s.area_m2) } : null;
+  const site: Site | null = s ? { pnus: s.pnus, address: s.address, zone: s.zone, ring: s.ring, local: s.local, areaM2: Number(s.area_m2),
+    roads: s.roads?.length === s.local.length ? s.roads.map(Number) : s.local.map(() => 0), restricted: s.restricted ?? [] } : null;
   const settings: Settings | null = d ? {
     bcr: Number(d.bcr), far: Number(d.far), minFloors: d.min_floors, maxFloors: d.max_floors,
     floorHeight: Number(d.floor_height_m), setback: Number(d.site_setback_m), spacingRatio: Number(d.building_spacing),
-    sideGap: Number(d.side_gap_m), northSunlight: d.north_sunlight,
-    unitArea: Number(one<Row>(p.unit_mixes)?.area_m2 ?? 84), unitsPerFloor: one<Row>(p.building_types)?.units_per_floor ?? 4,
+    sideGap: Number(d.side_gap_m), northSunlight: d.north_sunlight, buildingKind: d.building_kind,
+    shapes: (p.building_types ?? []).map((t: Row) => ({ shape: t.shape, unitsPerFloor: t.units_per_floor })),
+    unitMix: (p.unit_mixes ?? []).map((m: Row) => ({ area: Number(m.area_m2), ratio: Number(m.ratio) })).sort((a: { area: number }, b: { area: number }) => a.area - b.area),
   } : null;
   const results: Result[] = (run?.results ?? []).map((r: Row) => ({
-    idx: r.idx, angle: r.layout.angle, floors: r.max_floors, height: Number(r.max_height_m), building_count: r.building_count,
+    idx: r.idx, shape: r.shape ?? undefined, building_type: r.building_type, metrics: r.metrics?.mix ? r.metrics : undefined, angle: r.layout.angle, floors: r.max_floors, height: Number(r.max_height_m), building_count: r.building_count,
     footprint_m2: Number(r.footprint_m2), gfa_m2: Number(r.far_gfa_m2), far: Number(r.far), bcr: Number(r.bcr),
     households: r.households ?? 0, buildings: r.layout.buildings,
   })).sort((a: Result, b: Result) => a.idx - b.idx);
   return {
-    id: p.id, no: p.no, type: p.type, status: p.status, name: p.name, memo: p.memo, site, settings, results,
+    id: p.id, no: p.no, type: p.type, status: p.status, name: p.name, memo: p.memo, favorite: p.favorite, deletedAt: p.deleted_at ?? undefined, site, settings, results,
     statusReason: run?.error ?? undefined, createdAt: p.created_at, updatedAt: p.updated_at,
     analysisStartedAt: run?.started_at ?? undefined, analysisDoneAt: run?.finished_at ?? undefined,
   };
 }
 
-export async function listProjects() {
-  const rows = must(await supabase.from("projects").select(PROJECT_COLS).is("deleted_at", null).order("created_at", { ascending: false }));
+export async function listProjects(trash = false) {
+  const q = supabase.from("projects").select(PROJECT_COLS);
+  const rows = must(await (trash ? q.not("deleted_at", "is", null) : q.is("deleted_at", null)).order("created_at", { ascending: false }));
   return (rows as Row[]).map(toProject);
 }
 export async function getProject(id: string) {
@@ -65,13 +68,22 @@ export async function createProject(type: ProjectType) {
   emit();
   return toProject(row as Row);
 }
-export async function updateProject(id: string, fields: Partial<Pick<Project, "name" | "memo">>) {
+export async function updateProject(id: string, fields: { name?: string; memo?: string; favorite?: boolean; deleted_at?: string | null }) {
   must(await supabase.from("projects").update(fields).eq("id", id));
   emit();
 }
+// 복사: 대지와 설정만 옮긴다(결과는 다시 계산).
+export async function copyProject(p: Project) {
+  const c = await createProject(p.type);
+  if (p.site) await saveSite(c.id, p.site);
+  if (p.settings) await saveSettings(c.id, p.settings);
+  must(await supabase.from("projects").update({ name: `${p.name} 사본`.slice(0, 200), memo: p.memo }).eq("id", c.id));
+  emit();
+  return c.id;
+}
 export async function saveSite(id: string, site: Site) {
   must(await supabase.from("sites").upsert({
-    project_id: id, pnus: [site.pnu], address: site.address, zone: site.zone, ring: site.ring, local: site.local, area_m2: site.areaM2,
+    project_id: id, pnus: site.pnus, address: site.address, zone: site.zone, ring: site.ring, local: site.local, area_m2: site.areaM2, roads: site.roads, restricted: site.restricted,
   }, { onConflict: "project_id" }));
   must(await supabase.from("projects").update({ name: site.address }).eq("id", id).eq("name", "새 프로젝트"));
   emit();
@@ -80,11 +92,32 @@ export async function saveSettings(id: string, s: Settings) {
   must(await supabase.from("design_settings").upsert({
     project_id: id, bcr: s.bcr, far: s.far, min_floors: s.minFloors, max_floors: s.maxFloors, floor_height_m: s.floorHeight,
     site_setback_m: s.setback, building_spacing: s.spacingRatio, side_gap_m: s.sideGap, north_sunlight: s.northSunlight,
+    building_kind: s.buildingKind,
   }, { onConflict: "project_id" }));
-  must(await supabase.from("building_types").upsert({ project_id: id, shape: "slab_I", units_per_floor: s.unitsPerFloor }, { onConflict: "project_id,shape" }));
+  // 동타입·세대타입은 목록 전체를 바꾼다(지우고 다시 넣기). run 트리거가 세대 비율 합계 100%를 다시 검사한다.
+  must(await supabase.from("building_types").delete().eq("project_id", id));
+  must(await supabase.from("building_types").insert(s.shapes.map((t) => ({ project_id: id, shape: t.shape, units_per_floor: t.unitsPerFloor }))));
   must(await supabase.from("unit_mixes").delete().eq("project_id", id));
-  must(await supabase.from("unit_mixes").insert({ project_id: id, area_m2: s.unitArea, ratio: 100 }));
+  must(await supabase.from("unit_mixes").insert(s.unitMix.map((m) => ({ project_id: id, area_m2: m.area, ratio: m.ratio }))));
   emit();
+}
+
+// ---------- 알림 ----------
+export type Notice = { id: string; kind: "run_done" | "run_needs_check" | "run_failed"; read: boolean; createdAt: string; projectId: string; name: string; no: number };
+export async function listNotifications(): Promise<Notice[]> {
+  const rows = must(await supabase.from("notifications").select("id,kind,read_at,created_at,project_id,projects(name,no)")
+    .order("created_at", { ascending: false }).limit(20)) as Row[];
+  return rows.map((r) => ({ id: r.id, kind: r.kind, read: !!r.read_at, createdAt: r.created_at, projectId: r.project_id,
+    name: one<Row>(r.projects)?.name ?? "삭제된 프로젝트", no: one<Row>(r.projects)?.no ?? 0 }));
+}
+export async function markNotificationsRead() {
+  must(await supabase.from("notifications").update({ read_at: new Date().toISOString() }).is("read_at", null));
+  emit();
+}
+
+// 합필: 서버(PostGIS)에서 외곽선을 합친다. 떨어진 필지면 오류.
+export async function mergeParcels(rings: [number, number][][]) {
+  return must(await supabase.rpc("merge_parcels", { p_rings: rings })) as [number, number][];
 }
 
 // 실행 요청만 큐에 넣는다. 계산은 워커가 하고, 끝나면 실시간 알림으로 화면이 바뀐다.
@@ -94,7 +127,7 @@ export async function startRun(id: string) {
   // 상태를 먼저 바꾼다. run 을 먼저 넣으면 워커가 끝낸 '완료'를 여기서 '분석중'으로 덮어쓸 수 있다.
   must(await supabase.from("projects").update({ status: "analyzing" }).eq("id", id));
   const { error } = await supabase.from("runs").insert({
-    project_id: id, settings_snapshot: { local: p.site.local, zone: p.site.zone, settings: p.settings },
+    project_id: id, settings_snapshot: { local: p.site.local, roads: p.site.roads, restricted: p.site.restricted, zone: p.site.zone, settings: p.settings },
   });
   if (error) {
     if (error.code !== "23505") await supabase.from("projects").update({ status: p.status }).eq("id", id);

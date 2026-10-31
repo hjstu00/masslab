@@ -75,6 +75,7 @@ test.describe("F01 AI 배치안 만들기", () => {
   test("F01-N1 범위를 벗어난 값이 있으면 계산을 막고 이유를 보여 준다 (BUG-002)", async ({ page }) => {
     await login(page, state().users[0]);
     await newProjectWithSite(page);
+    await page.getByRole("tab", { name: "건축개요" }).click();
     await page.getByLabel("최저층수").fill("30");
     await expect(page.getByText(/범위로 입력하세요/)).toBeVisible();
     await expect(page.getByRole("button", { name: "배치안 계산" })).toBeDisabled();

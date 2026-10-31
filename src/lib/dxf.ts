@@ -1,0 +1,30 @@
+import type { Result, Site } from "./types";
+
+// 배치도 DXF(R12, ENTITIES 만). 좌표는 EPSG:5179(UTM-K) 미터 그대로라 GIS 자료와 겹쳐 볼 수 있다.
+// 한글은 R12 코드페이지 문제로 깨질 수 있어 글자는 영문·숫자만 쓴다.
+const f = (v: number) => v.toFixed(3);
+
+function poly(layer: string, ring: [number, number][]) {
+  return ["0", "POLYLINE", "8", layer, "66", "1", "70", "1",
+    ...ring.flatMap(([x, y]) => ["0", "VERTEX", "8", layer, "10", f(x), "20", f(y)]), "0", "SEQEND", "8", layer];
+}
+function text(layer: string, [x, y]: [number, number], h: number, s: string) {
+  return ["0", "TEXT", "8", layer, "10", f(x), "20", f(y), "40", f(h), "1", s, "72", "1", "11", f(x), "21", f(y)];
+}
+const mid = (ring: [number, number][]): [number, number] =>
+  [ring.reduce((a, p) => a + p[0], 0) / ring.length, ring.reduce((a, p) => a + p[1], 0) / ring.length];
+
+export function dxf(site: Site, r: Result) {
+  const L = site.local;
+  return ["999", "MASSLAB layout, EPSG:5179 meters", "0", "SECTION", "2", "ENTITIES",
+    ...poly("MASSLAB_SITE", L),
+    ...site.restricted.flatMap((x) => poly("MASSLAB_RESTRICTED", x)),
+    ...site.roads.flatMap((w, i) => {
+      if (!(w > 0)) return [];
+      const [a, b] = [L[i], L[(i + 1) % L.length]];
+      return ["0", "LINE", "8", "MASSLAB_ROAD", "10", f(a[0]), "20", f(a[1]), "11", f(b[0]), "21", f(b[1]),
+        ...text("MASSLAB_ROAD", mid([a, b]), 2, `ROAD ${w}m`)];
+    }),
+    ...r.buildings.flatMap((b, i) => [...poly("MASSLAB_BUILDING", b.coords), ...text("MASSLAB_TEXT", mid(b.coords), 3, `${i + 1} / ${b.floors}F`)]),
+    "0", "ENDSEC", "0", "EOF", ""].join("\r\n");
+}

@@ -17,11 +17,11 @@ export const wmtsUrl = (z: string, y: string, x: string) =>
 
 type Feature = { properties: Record<string, string>; geometry?: { type: string; coordinates: unknown } };
 
-export async function getFeatures(data: string, lon: number, lat: number, geometry: boolean): Promise<Feature[]> {
+export async function getFeatures(data: string, lon: number, lat: number, geometry: boolean, box?: number[], page = 1): Promise<Feature[]> {
   const res = await fetch(
     vworldUrl("https://api.vworld.kr/req/data", {
-      service: "data", request: "GetFeature", data, format: "json", size: "10",
-      geomFilter: `POINT(${lon} ${lat})`, geometry: String(geometry), attribute: "true", crs: "EPSG:4326",
+      service: "data", request: "GetFeature", data, format: "json", size: box ? "1000" : "10", page: String(page),
+      geomFilter: box ? `BOX(${box.join(",")})` : `POINT(${lon} ${lat})`, geometry: String(geometry), attribute: "true", crs: "EPSG:4326",
     }),
     { cache: "no-store" },
   );

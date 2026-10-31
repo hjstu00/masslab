@@ -1,4 +1,4 @@
-"""MASSLAB 배치 엔진 (M1): 판상 I형 동을 줄 단위로 채워 배치안 최대 10개를 만든다.
+"""MASSLAB 배치 엔진 (M2): 동타입 6종을 줄 단위로 채워 배치안 최대 10개를 만든다.
 
 입력·출력은 JSON. 좌표는 EPSG:5179(미터, y = 북쪽).
     python masslab_engine.py < input.json > output.json
@@ -7,48 +7,162 @@ import json
 import math
 import sys
 
+import numpy as np
+import shapely
 from shapely import affinity
-from shapely.geometry import Polygon, box
+from shapely.geometry import LineString, Polygon, box
+from shapely.ops import unary_union
 from shapely.prepared import prep
 
 ANGLES = [0, 15, -15, 30, -30, 45]  # 동 장축 회전각(도). 0 = 정동서 장축(정남향)
-SLAB_DEPTH = 11.0  # 판상 동 깊이(m)
-CORE_WIDTH = 4.5  # 2세대당 코어 1개
+SLAB_DEPTH = 11.0  # 판상·타워 동 깊이(m)
+CORRIDOR_DEPTH = 10.0  # 복도식 동 깊이(m, 복도 포함)
+CORE_WIDTH = 4.5  # 판상: 2세대당 코어 1개, 복도식: 6세대당 1개, 타워: 가운데 1개
 GROSS_FACTOR = 1.35  # 전용면적 → 공용 포함 바닥면적 근사
+SHAPES = ("slab_I", "slab_L", "tower_T", "tower_Y", "corridor_I", "corridor_L")
+KINDS = ("auto", "apartment", "multi_family", "officetel")
+# shortcut: 공사비 단가 고정(천원/㎡, 2026년 공동주택 표준 수준 가정). 지역·등급별 단가가 필요해지면 설정값으로 뺀다.
+COST_PER_M2 = 2_600
 
 
-def slab_length(unit_area: float, units: int) -> float:
-    unit_width = unit_area * GROSS_FACTOR / SLAB_DEPTH
-    return units * unit_width + math.ceil(units / 2) * CORE_WIDTH
+def footprint(shape: str, unit_area: float, n: int) -> Polygon:
+    """동 하나의 평면 외곽(원점 근처, 장축 = x). n = 층당 세대수."""
+    corridor = shape.startswith("corridor")
+    d = CORRIDOR_DEPTH if corridor else SLAB_DEPTH
+    w = unit_area * GROSS_FACTOR / d  # 세대 하나의 폭
+
+    def bar(units):  # 일자형 한 줄 길이
+        return units * w + math.ceil(units / (6 if corridor else 2)) * CORE_WIDTH
+
+    if shape in ("slab_I", "corridor_I"):
+        return box(0, 0, bar(n), d)
+    if shape in ("slab_L", "corridor_L"):
+        a = math.ceil(n / 2)
+        return unary_union([box(0, 0, bar(a) + d, d), box(0, 0, d, d + bar(n - a))])
+    if shape == "tower_T":
+        b = max(1, n // 3)
+        lh, ls = (n - b) * w + CORE_WIDTH, b * w
+        return unary_union([box(-lh / 2, 0, lh / 2, d), box(-d / 2, -ls, d / 2, 0)])
+    # tower_Y: 가운데 코어에서 120°씩 벌어진 날개 셋
+    arms = [n // 3 + (1 if i < n % 3 else 0) for i in range(3)]
+    return unary_union([affinity.rotate(box(-d / 4, -d / 2, max(k, 1) * w + CORE_WIDTH / 2, d / 2), 90 + 120 * i, origin=(0, 0))
+                        for i, k in enumerate(arms)])
 
 
-def pack(area, angle, length, pitch, gap):
-    """area 안에 length×SLAB_DEPTH 직사각형을 줄 간격 pitch, 옆 간격 gap 으로 채운다."""
+def pack(area, angle, tmpl, pitch, gap):
+    """area 안에 tmpl 을 외접 사각형 기준 줄 간격 pitch, 옆 간격 gap 으로 채운다.
+    한 줄의 후보 위치(1m 간격)를 한꺼번에 검사한다. 줄에 하나라도 놓으면 다음 줄은 pitch 위, 못 놓으면 1m 위(좁은 띠도 채우도록)."""
     if area.is_empty:
         return []
     c = area.centroid
     rot = affinity.rotate(area, -angle, origin=c)
-    p = prep(rot)
+    shapely.prepare(rot)
+    tx, ty, tx2, ty2 = tmpl.bounds
+    length, depth = tx2 - tx, ty2 - ty
+    ring = np.asarray(tmpl.exterior.coords) - (tx, ty)
     minx, miny, maxx, maxy = rot.bounds
+    xs = np.arange(minx, maxx - length + 1e-9, 1.0)
     out = []
     y = miny
-    while y + SLAB_DEPTH <= maxy:
-        x = minx
-        while x + length <= maxx:
-            b = box(x, y, x + length, y + SLAB_DEPTH)
-            if p.contains(b):
-                out.append(affinity.rotate(b, angle, origin=c))
-                x += length + gap
-            else:
-                x += 1.0
-        y += pitch
+    while y + depth <= maxy and len(xs):
+        cand = shapely.polygons(ring[None] + np.stack([xs, np.full_like(xs, y)], 1)[:, None])
+        nxt, placed = -math.inf, False
+        for i in np.flatnonzero(shapely.contains(rot, cand)):
+            if xs[i] >= nxt:
+                out.append(affinity.rotate(cand[i], angle, origin=c))
+                nxt, placed = xs[i] + length + gap, True
+        y += pitch if placed else 1.0
     return out
+
+
+def split_mix(total: int, mix: list) -> list:
+    """세대수를 비율대로 나눈다(최대 나머지 방식). 합계가 total 과 같다."""
+    raw = [total * m["ratio"] / 100 for m in mix]
+    cnt = [math.floor(v) for v in raw]
+    for i in sorted(range(len(mix)), key=lambda i: raw[i] - cnt[i], reverse=True)[:total - sum(cnt)]:
+        cnt[i] += 1
+    return [{"area": m["area"], "count": c} for m, c in zip(mix, cnt)]
+
+
+def parking(kind: str, mix: list, gfa: float) -> int:
+    """법정 최소 주차대수 근사.
+    공동주택: 주택건설기준 등에 관한 규정 제27조(특별시 기준) — 전용 85㎡ 이하 75㎡당 1대, 초과 65㎡당 1대,
+    그리고 세대당 1대(전용 60㎡ 이하 0.7대) 중 큰 값. 오피스텔: 시설면적 150㎡당 1대(주차장법 시행령 별표1).
+    지자체 조례가 더 강할 수 있다. 원문 수치 확인 필요."""
+    if kind == "officetel":
+        return math.ceil(gfa / 150)
+    by_area = sum(m["count"] * m["area"] / (75 if m["area"] <= 85 else 65) for m in mix)
+    by_unit = sum(m["count"] * (0.7 if m["area"] <= 60 else 1) for m in mix)
+    return math.ceil(max(by_area, by_unit))
+
+
+def sunlight(buildings: list, upf: int, floor_height: float, lat: float) -> dict:
+    """동지 일조(진태양시 08~16시, 10분 간격). 세대마다 동의 가장 남쪽을 향한 벽에 창 하나를 두고,
+    다른 동에 가리는지 본다. 대지 밖 건물·지형과 자기 동이 만드는 그림자는 보지 않는다(L·T·Y형은 근사).
+    반환: 평균 일조시간(08~16시 합계)과 09~15시 연속 2시간 미만 세대 비율(%)."""
+    pts, z, own, nrm = [], [], [], []
+    ea, eb, eh, eid = [], [], [], []
+    for i, b in enumerate(buildings):
+        ring = b["coords"]
+        poly = Polygon(ring)
+        ccw = poly.exterior.is_ccw
+        best = None
+        for j, a in enumerate(ring):
+            c = ring[(j + 1) % len(ring)]
+            dx, dy = c[0] - a[0], c[1] - a[1]
+            ln = math.hypot(dx, dy)
+            ea.append(a), eb.append(c), eh.append(b["floors"] * floor_height), eid.append(i)
+            if ln < 3:
+                continue
+            nx, ny = (dy / ln, -dx / ln) if ccw else (-dy / ln, dx / ln)  # 바깥쪽 법선
+            if best is None or ny < best[3]:
+                best = (a, (dx, dy), nx, ny)
+        a, (dx, dy), nx, ny = best
+        for k in range(upf):
+            f = (k + 0.5) / upf
+            for fl in range(b["floors"]):
+                pts.append((a[0] + dx * f + nx * 0.1, a[1] + dy * f + ny * 0.1)), z.append((fl + 0.5) * floor_height)
+                own.append(i), nrm.append((nx, ny))
+    P, Z, OWN, NRM = np.array(pts), np.array(z), np.array(own), np.array(nrm)
+    A, B, H, ID = np.array(ea), np.array(eb), np.array(eh), np.array(eid)
+    E = B - A
+    phi, dec = math.radians(lat), math.radians(-23.44)
+    times = np.arange(8 + 1 / 12, 16, 1 / 6)  # 10분 구간의 가운데
+    lit = np.zeros((len(times), len(P)), bool)
+    for ti, t in enumerate(times):
+        h = math.radians(15 * (t - 12))
+        e_, n_ = -math.cos(dec) * math.sin(h), math.cos(phi) * math.sin(dec) - math.sin(phi) * math.cos(dec) * math.cos(h)
+        u_ = math.sin(phi) * math.sin(dec) + math.cos(phi) * math.cos(dec) * math.cos(h)
+        hz = math.hypot(e_, n_)
+        if u_ <= 0:
+            continue
+        d, tan_e = np.array([e_, n_]) / hz, u_ / hz
+        faces = NRM @ d > 0
+        den = d[0] * E[:, 1] - d[1] * E[:, 0]
+        ok = np.abs(den) > 1e-12
+        AP = A[None] - P[:, None]  # (N, E, 2)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            sd = (AP[..., 0] * E[:, 1] - AP[..., 1] * E[:, 0]) / den
+            u = (AP[..., 0] * d[1] - AP[..., 1] * d[0]) / den
+        hit = ok & (sd > 0) & (u >= 0) & (u <= 1) & (OWN[:, None] != ID[None]) & (Z[:, None] + sd * tan_e < H[None])
+        lit[ti] = faces & ~hit.any(1)
+    hours = lit.sum(0) / 6
+    win = lit[(times > 9) & (times < 15)]  # 09~15시
+    run = best_run = np.zeros(len(P), int)
+    for row in win:
+        run = np.where(row, run + 1, 0)
+        best_run = np.maximum(best_run, run)
+    return {"sun_avg_h": round(float(hours.mean()), 2), "sun_lt2_pct": round(float((best_run < 12).mean() * 100), 1)}
+
+
+def num(v, lo, hi):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and lo <= v <= hi
 
 
 LIMITS = {  # 앱 Settings(camelCase) → 엔진 키, 허용 범위
     "bcr": ("bcr", 1, 100), "far": ("far", 1, 2000), "minFloors": ("min_floors", 1, 80), "maxFloors": ("max_floors", 1, 80),
     "floorHeight": ("floor_height", 2.4, 6), "setback": ("setback", 0, 30), "spacingRatio": ("spacing_ratio", 0, 2),
-    "sideGap": ("side_gap", 0, 50), "unitArea": ("unit_area", 15, 149), "unitsPerFloor": ("units_per_floor", 2, 8),
+    "sideGap": ("side_gap", 0, 50),
 }
 
 
@@ -56,79 +170,200 @@ def from_app(snapshot: dict) -> dict:
     """사용자가 보낸 실행 입력을 검증해 엔진 입력으로 바꾼다. 잘못되면 ValueError."""
     local = snapshot.get("local")
     if not isinstance(local, list) or not 3 <= len(local) <= 2000 or not all(
-            isinstance(p, list) and len(p) == 2 and all(isinstance(v, (int, float)) and math.isfinite(v) for v in p) for p in local):
+            isinstance(p, list) and len(p) == 2 and all(num(v, -1e8, 1e8) for v in p) for p in local):
         raise ValueError("대지 좌표가 올바르지 않습니다.")
+    restricted = snapshot.get("restricted") or []
+    if not isinstance(restricted, list) or len(restricted) > 20 or not all(
+            isinstance(r, list) and 3 <= len(r) <= 500 and all(isinstance(p, list) and len(p) == 2 and all(num(v, -1e8, 1e8) for v in p) for p in r)
+            for r in restricted):
+        raise ValueError("배치제한영역이 올바르지 않습니다.")
+    roads = snapshot.get("roads") or []
+    if not isinstance(roads, list) or (roads and len(roads) != len(local)) or not all(num(v, 0, 100) for v in roads):
+        raise ValueError("인접도로 폭이 올바르지 않습니다.")
     app = snapshot.get("settings") or {}
     s = {}
     for k, (name, lo, hi) in LIMITS.items():
-        v = app.get(k)
-        if not isinstance(v, (int, float)) or isinstance(v, bool) or not lo <= v <= hi:
+        if not num(app.get(k), lo, hi):
             raise ValueError(f"{k} 값이 허용 범위({lo}~{hi})를 벗어났습니다.")
-        s[name] = v
-    for k in ("min_floors", "max_floors", "units_per_floor"):
+        s[name] = app[k]
+    for k in ("min_floors", "max_floors"):
         s[k] = int(s[k])
     if s["min_floors"] > s["max_floors"]:
         raise ValueError("최저층수가 최고층수보다 큽니다.")
     s["north_sunlight"] = bool(app.get("northSunlight"))
-    return {"site": local, "zone": str(snapshot.get("zone", ""))[:40], "settings": s}
+    if app.get("buildingKind") not in KINDS:
+        raise ValueError("건물종류가 올바르지 않습니다.")
+    s["kind"] = app["buildingKind"]
+    shapes = app.get("shapes")
+    if not isinstance(shapes, list) or not 1 <= len(shapes) <= len(SHAPES) or not all(
+            isinstance(t, dict) and t.get("shape") in SHAPES and num(t.get("unitsPerFloor"), 2, 8) for t in shapes) \
+            or len({t["shape"] for t in shapes}) != len(shapes):
+        raise ValueError("동타입을 하나 이상, 층당 세대수 2~8로 고르세요.")
+    s["shapes"] = [{"shape": t["shape"], "units_per_floor": int(t["unitsPerFloor"])} for t in shapes]
+    mix = app.get("unitMix")
+    if not isinstance(mix, list) or not 1 <= len(mix) <= 10 or not all(
+            isinstance(m, dict) and num(m.get("area"), 15, 149) and num(m.get("ratio"), 0.01, 100) for m in mix) \
+            or len({m["area"] for m in mix}) != len(mix) or abs(sum(m["ratio"] for m in mix) - 100) > 0.01:
+        raise ValueError("세대타입 면적(15~149㎡)과 비율(합계 100%)을 확인하세요.")
+    s["mix"] = [{"area": m["area"], "ratio": m["ratio"]} for m in mix]
+    return {"site": local, "roads": roads, "restricted": restricted, "zone": str(snapshot.get("zone", ""))[:40], "settings": s}
+
+
+def kind_for(want: str, floors: int, gfa_one: float):
+    """건물종류 판정(건축법 시행령 별표1): 아파트 = 주택 5개 층 이상, 다세대 = 4개 층 이하·동당 660㎡ 이하.
+    맞지 않으면 None(그 안은 버린다)."""
+    multi_ok = floors <= 4 and gfa_one <= 660
+    if want == "auto":
+        return "apartment" if floors >= 5 else "multi_family" if multi_ok else None
+    if want == "apartment":
+        return want if floors >= 5 else None
+    if want == "multi_family":
+        return want if multi_ok else None
+    return want  # 오피스텔: 층수 제한 없음
 
 
 def plan(req: dict) -> dict:
     s = req["settings"]
-    site = Polygon(req["site"]).buffer(0)
+    ring = req["site"]
+    site = Polygon(ring).buffer(0)
     if site.is_empty or site.area < 50:
         return {"status": "needs_check", "reason": "대지 형상이 올바르지 않거나 너무 작습니다.", "results": []}
 
-    site_area = site.area
+    # 인접도로: 변 i = ring[i] → ring[i+1]. 폭 4m 미만이면 건축선을 도로 중심에서 2m 까지 물린다(건축법 제46조).
+    edges = [(LineString([ring[i], ring[(i + 1) % len(ring)]]), w) for i, w in enumerate(req.get("roads") or []) if w > 0]
+    for line, w in edges:
+        if w < 4:
+            site = site.difference(line.buffer((4 - w) / 2, cap_style="flat"))
+    gross_area = Polygon(ring).buffer(0).area
+    site_area = site.area  # 실사용 대지면적(건축선 후퇴 부분 제외). 건폐·용적은 이 면적 기준
+
     residential = "주거" in req.get("zone", "") and "준주거" not in req.get("zone", "")
+    avg_area = sum(m["area"] * m["ratio"] for m in s["mix"]) / 100
     base = site.buffer(-s["setback"], join_style="mitre")
-    length = slab_length(s["unit_area"], s["units_per_floor"])
-    fp_one = length * SLAB_DEPTH
+    if req.get("restricted"):
+        base = base.difference(unary_union([Polygon(r).buffer(0) for r in req["restricted"]]))
+    # 정북일조·채광사선은 도로 건너편(공동주택은 도로 중심선)까지를 대지로 본다(시행령 제86조 제6항, 원문 확인 필요).
+    ext_half = unary_union([site] + [line.buffer(w / 2, cap_style="flat") for line, w in edges])
+    ext_full = unary_union([site] + [line.buffer(w, cap_style="flat") for line, w in edges])
+    zone = req.get("zone", "")
+    # 채광사선: 공동주택은 창 있는 벽면에서 직각으로 인접대지경계선까지 높이의 1/2(근린상업·준주거 1/4) 이상 떨어져야 한다.
+    # 일반·중심상업지역은 제외(시행령 제86조 제3항, 원문 확인 필요). 창은 장축 앞뒤 벽에만 있다고 본다.
+    light_div = None if zone in ("일반상업지역", "중심상업지역") else 4 if zone in ("근린상업지역", "준주거지역") else 2
     max_gfa = site_area * s["far"] / 100
     max_fp = site_area * s["bcr"] / 100
 
+    def buildable(f: int, ang: int, kind: str):
+        """f층 동이 놓일 수 있는 영역: 대지안의 공지·배치제한 + 정북일조 + 채광사선."""
+        key = (f, ang, kind == "officetel")
+        if key not in cache:
+            h = f * s["floor_height"]
+            area = base
+            ext = ext_full if kind == "officetel" else ext_half
+            if residential and s["north_sunlight"]:
+                # 정북일조 근사: 각 점에서 정북으로 H/2(최소 1.5m) 안쪽까지 대지여야 한다. 시행령 제86조 원문 수치 확인 필요.
+                area = area.intersection(affinity.translate(ext, 0, -max(1.5, h / 2)))
+            if light_div and kind != "officetel":
+                d, r = h / light_div, math.radians(ang)
+                nx, ny = -math.sin(r) * d, math.cos(r) * d  # 장축에 직각
+                area = area.intersection(affinity.translate(ext, nx, ny)).intersection(affinity.translate(ext, -nx, -ny))
+            cache[key] = (area, prep(area))
+        return cache[key]
+
+    def spacing_cap(b, slabs, ang):
+        """앞뒤(장축에 직각)로 마주 보는 동과의 간격이 허용하는 최고 층수(인동거리 = 계수 × 높이)."""
+        if s["spacing_ratio"] == 0:
+            return 10 ** 6
+        r = math.radians(ang)
+        nx, ny = -math.sin(r) * 1000, math.cos(r) * 1000
+        sweep = unary_union([b, affinity.translate(b, nx, ny), affinity.translate(b, -nx, -ny)]).convex_hull
+        gaps = [b.distance(o) for o in slabs if o is not b and o.intersects(sweep)]
+        return int(min(gaps) / (s["spacing_ratio"] * s["floor_height"]) + 1e-9) if gaps else 10 ** 6
+
+    cache = {}
     cands = []
-    for floors in range(s["max_floors"], s.get("min_floors", 1) - 1, -1):
-        h = floors * s["floor_height"]
-        area = base
-        if residential and s.get("north_sunlight", True):
-            # 정북일조 근사: 각 점에서 정북으로 H/2(최소 1.5m) 안쪽까지 대지여야 한다. 시행령 제86조 원문 수치 확인 필요.
-            area = area.intersection(affinity.translate(site, 0, -max(1.5, h / 2)))
-        # 인동거리가 0인 지역(일반·중심상업)도 앞뒤 동이 붙지 않게 옆 동 간격만큼은 띄운다.
-        pitch = SLAB_DEPTH + max(s["spacing_ratio"] * h, s["side_gap"])
-        for ang in ANGLES:
-            slabs = pack(area, ang, length, pitch, s["side_gap"])
-            k = min(len(slabs), int(max_gfa // (fp_one * floors)), int(max_fp // fp_one))
-            if k == 0:
+    for t in s["shapes"]:
+        upf = t["units_per_floor"]
+        tmpl = footprint(t["shape"], avg_area, upf)
+        fp_one = tmpl.area
+        depth = tmpl.bounds[3] - tmpl.bounds[1]
+        for floors in range(s["max_floors"], s["min_floors"] - 1, -1):
+            kind = kind_for(s["kind"], floors, fp_one * floors)
+            if not kind:
                 continue
-            slabs = slabs[:k]
-            fp = fp_one * k
-            cands.append({
-                "angle": ang,
-                "floors": floors,
-                "height": round(h, 2),
-                "building_count": k,
-                "footprint_m2": round(fp, 2),
-                "gfa_m2": round(fp * floors, 2),
-                "far": round(fp * floors / site_area * 100, 2),
-                "bcr": round(fp / site_area * 100, 2),
-                "households": k * s["units_per_floor"] * floors,
-                "buildings": [{"coords": [list(map(lambda v: round(v, 3), xy)) for xy in b.exterior.coords[:-1]],
-                               "floors": floors} for b in slabs],
-            })
+            # 다세대주택은 4층·동당 660㎡ 를 넘을 수 없으므로 층을 올릴 때도 이 안에서만 올린다.
+            top = min(4, int(660 // fp_one)) if kind == "multi_family" else s["max_floors"]
+            # 인동거리가 0인 지역(일반·중심상업)도 앞뒤 동이 붙지 않게 옆 동 간격만큼은 띄운다.
+            pitch = depth + max(s["spacing_ratio"] * floors * s["floor_height"], s["side_gap"])
+            for ang in ANGLES:
+                slabs = pack(buildable(floors, ang, kind)[0], ang, tmpl, pitch, s["side_gap"])
+                k = min(len(slabs), int(max_gfa // (fp_one * floors)), int(max_fp // fp_one))
+                if k == 0:
+                    continue
+                slabs = slabs[:k]
+                # 동별 층수: 그 자리에서 정북일조·채광사선·인동거리가 허용하는 만큼(최고층수·용적률 한도 안에서) 한 층씩 고르게 올린다.
+                # 같은 층수 안도 함께 후보로 둔다(올린 안만 두면 대부분 최고층수로 몰려 안이 다양하지 않다).
+                caps = [min(spacing_cap(b, slabs, ang), max(f for f in range(floors, top + 1) if buildable(f, ang, kind)[1].contains(b)))
+                        for b in slabs]
+                raised, gfa = [floors] * k, fp_one * floors * k
+                grew = True
+                while grew:
+                    grew = False
+                    for i in range(k):
+                        if raised[i] < caps[i] and gfa + fp_one <= max_gfa:
+                            raised[i] += 1
+                            gfa += fp_one
+                            grew = True
+                for fl in {(floors,) * k, tuple(raised)}:
+                    gfa = fp_one * sum(fl)
+                    fp = fp_one * k
+                    households = upf * sum(fl)
+                    mix = split_mix(households, s["mix"])
+                    cands.append({
+                        "shape": t["shape"],
+                        "building_type": kind,
+                        "angle": ang,
+                        "floors": max(fl),
+                        "height": round(max(fl) * s["floor_height"], 2),
+                        "building_count": k,
+                        "footprint_m2": round(fp, 2),
+                        "gfa_m2": round(gfa, 2),
+                        "far": round(gfa / site_area * 100, 2),
+                        "bcr": round(fp / site_area * 100, 2),
+                        "households": households,
+                        "metrics": {
+                            "site_area_m2": round(gross_area, 2),
+                            "net_site_area_m2": round(site_area, 2),
+                            "parking": parking(kind, mix, gfa),
+                            "cost_kkrw": round(gfa * COST_PER_M2),
+                            "min_floors": min(fl),
+                            "avg_floors": round(sum(fl) / k, 1),
+                            "floor_height": s["floor_height"],
+                            "units_per_floor": upf,
+                            "mix": mix,
+                        },
+                        "buildings": [{"coords": [list(map(lambda v: round(v, 3), xy)) for xy in b.exterior.coords[:-1]],
+                                       "floors": f, "shape": t["shape"]} for b, f in zip(slabs, fl)],
+                    })
 
     if not cands:
-        return {"status": "needs_check", "reason": "조건을 만족하는 배치가 없습니다. 이격거리·인동거리를 줄여 보세요.", "results": []}
+        return {"status": "needs_check", "reason": "조건을 만족하는 배치가 없습니다. 이격거리·인동거리·건물종류를 바꿔 보세요.", "results": []}
 
-    # 동수·층수 조합마다 용적률이 가장 높은 방향 하나만 남긴다. 방향만 다른 같은 안이 여러 개 나오지 않게 한다.
+    # 동타입·동수·층수 조합마다 용적률이 가장 높은 방향 하나만 남긴다. 방향만 다른 같은 안이 여러 개 나오지 않게 한다.
     best = {}
     for r in cands:
-        k = (r["building_count"], r["floors"])
+        k = (r["shape"], r["building_count"], r["floors"])
         if k not in best or r["far"] > best[k]["far"]:
             best[k] = r
-    picked = sorted(best.values(), key=lambda r: (-r["far"], r["building_count"]))[:10]
+    ranked = sorted(best.values(), key=lambda r: (-r["far"], r["building_count"]))
+    # 고른 동타입마다 가장 좋은 안 하나는 꼭 넣고, 나머지는 용적률 순으로 채운다.
+    picked = list({r["shape"]: r for r in reversed(ranked)}.values())[:10]
+    picked += [r for r in ranked if r not in picked][:10 - len(picked)]
+    picked.sort(key=lambda r: (-r["far"], r["building_count"]))
+    # 위도: EPSG:5179 의 y 로 근사(원점 위도 38°, 1° ≈ 110.95km). 한반도 밖 시험 좌표는 범위로 묶는다.
+    lat = min(39.0, max(33.0, 38 + (site.centroid.y - 2_000_000) / 110_950))
     for i, r in enumerate(picked, 1):
         r["idx"] = i
+        r["metrics"].update(sunlight(r["buildings"], r["metrics"]["units_per_floor"], s["floor_height"], lat))
     return {"status": "done", "site_area_m2": round(site_area, 2), "results": picked}
 
 

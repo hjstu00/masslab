@@ -1,10 +1,11 @@
-"""엔진 자체 검사: 법정 한도, 대지 안 배치, 동 간격, 정북일조 근사가 지켜지는지."""
+"""엔진 자체 검사: 법정 한도, 대지 안 배치, 동 간격, 정북일조 근사, 동타입·세대비율·도로가 지켜지는지."""
 from shapely.geometry import Polygon
 
-from masslab_engine import from_app, plan
+from masslab_engine import SHAPES, footprint, from_app, plan, split_mix
 
-SETTINGS = dict(bcr=60, far=250, max_floors=25, min_floors=5, floor_height=2.8, setback=3,
-                spacing_ratio=0.8, side_gap=8, unit_area=84, units_per_floor=4, north_sunlight=True)
+MIX = [{"area": 59, "ratio": 50}, {"area": 84, "ratio": 50}]
+SETTINGS = dict(bcr=60, far=250, max_floors=25, min_floors=5, floor_height=2.8, setback=3, spacing_ratio=0.8, side_gap=8,
+                north_sunlight=True, kind="auto", shapes=[{"shape": "slab_I", "units_per_floor": 4}], mix=MIX)
 SITE = [[0, 0], [120, 0], [120, 90], [0, 90]]
 
 
@@ -17,10 +18,12 @@ def test_limits_and_geometry():
     inner = site.buffer(-SETTINGS["setback"] + 1e-6, join_style="mitre")
     for r in out["results"]:
         assert r["far"] <= SETTINGS["far"] + 1e-6 and r["bcr"] <= SETTINGS["bcr"] + 1e-6
+        assert sum(m["count"] for m in r["metrics"]["mix"]) == r["households"]
+        assert r["metrics"]["parking"] >= r["households"] * 0.7
         polys = [Polygon(b["coords"]) for b in r["buildings"]]
         assert all(inner.contains(p) for p in polys), "대지안의 공지 위반"
         # 정북일조 근사: 정사각 대지에서는 북쪽 경계까지 H/2 이상
-        assert all(90 - p.bounds[3] >= max(1.5, r["height"] / 2) - 1e-6 for p in polys), "정북일조 위반"
+        assert all(90 - p.bounds[3] >= max(1.5, b["floors"] * 2.8 / 2) - 1e-6 for p, b in zip(polys, r["buildings"])), "정북일조 위반"
         tol = 1e-2  # 출력 좌표를 mm 단위로 반올림하므로
         for i, a in enumerate(polys):
             for b in polys[i + 1:]:
@@ -38,15 +41,81 @@ def test_commercial_skips_north_rule_and_tiny_site_needs_check():
     assert tiny["status"] == "needs_check" and tiny["reason"]
 
 
+def test_shapes_mix_kinds():
+    for sh in SHAPES:  # 6종 모두 한 덩어리 평면이고, 세대수가 늘면 커진다
+        a, b = footprint(sh, 84, 4), footprint(sh, 84, 6)
+        assert a.is_valid and a.geom_type == "Polygon" and b.area > a.area, sh
+    all6 = plan({"site": SITE, "zone": "제2종일반주거지역", "settings": {**SETTINGS, "shapes": [{"shape": s, "units_per_floor": 4} for s in SHAPES]}})
+    assert {r["shape"] for r in all6["results"]} == set(SHAPES), "고른 동타입마다 안이 하나 이상 있어야 한다"
+    assert split_mix(7, MIX) in ([{"area": 59, "count": 4}, {"area": 84, "count": 3}], [{"area": 59, "count": 3}, {"area": 84, "count": 4}])
+    multi = plan({"site": SITE, "zone": "제2종일반주거지역", "settings": {**SETTINGS, "kind": "multi_family", "min_floors": 1,
+                                                                           "mix": [{"area": 30, "ratio": 100}], "shapes": [{"shape": "slab_I", "units_per_floor": 2}]}})
+    assert multi["results"] and all(r["floors"] <= 4 and r["building_type"] == "multi_family" for r in multi["results"])
+    apt = plan({"site": SITE, "zone": "제2종일반주거지역", "settings": {**SETTINGS, "kind": "apartment", "min_floors": 1}})
+    assert all(r["floors"] >= 5 for r in apt["results"])
+
+
+def test_narrow_road_cuts_site_and_north_road_helps():
+    narrow = plan({"site": SITE, "roads": [3, 0, 0, 0], "zone": "제2종일반주거지역", "settings": SETTINGS})
+    assert narrow["results"][0]["metrics"]["net_site_area_m2"] == 120 * 90 - 120 * 0.5  # 3m 도로 → 0.5m 후퇴
+    low = {**SETTINGS, "max_floors": 8, "min_floors": 8, "far": 2000, "bcr": 100}  # 8층: 도로가 없으면 2줄, 북쪽 20m 도로면 3줄
+    no_road = plan({"site": SITE, "zone": "제2종일반주거지역", "settings": low})
+    north = plan({"site": SITE, "roads": [0, 0, 20, 0], "zone": "제2종일반주거지역", "settings": low})  # 변 2 = 북쪽
+    assert north["results"][0]["building_count"] > no_road["results"][0]["building_count"], "북쪽 도로가 있으면 더 북쪽까지 지을 수 있어야 한다"
+
+
+def test_restricted_area_and_daylight_rule():
+    hole = [[0, 0], [120, 0], [120, 45], [0, 45]]  # 남쪽 절반 배치 금지
+    out = plan({"site": SITE, "restricted": [hole], "zone": "제2종일반주거지역", "settings": SETTINGS})
+    assert all(not Polygon(b["coords"]).intersects(Polygon(hole).buffer(-1e-6)) for r in out["results"] for b in r["buildings"]), "배치제한영역 침범"
+    # 채광사선: 정남향 동은 남·북 경계까지 H/2 이상(주거지역)
+    for r in plan({"site": SITE, "zone": "제2종일반주거지역", "settings": {**SETTINGS, "north_sunlight": False}})["results"]:
+        if r["angle"] == 0:
+            assert all(Polygon(b["coords"]).bounds[1] >= b["floors"] * 2.8 / 2 - 1e-2 for b in r["buildings"]), "채광사선 위반"
+
+
+def test_per_building_floors_follow_north_rule():
+    slant = [[0, 0], [160, 0], [160, 50], [0, 110]]  # 북쪽 경계가 기울어 서쪽이 깊다
+    out = plan({"site": slant, "zone": "제2종일반주거지역", "settings": {**SETTINGS, "far": 2000, "bcr": 100}})
+    varied = [r for r in out["results"] if len({b["floors"] for b in r["buildings"]}) > 1]
+    assert varied, "깊은 쪽 동이 더 높게 올라간 안이 있어야 한다"
+    north = lambda x: 110 - 60 * x / 160  # 북쪽 경계의 y
+    for r in out["results"]:
+        assert r["floors"] == max(b["floors"] for b in r["buildings"]) and r["metrics"]["min_floors"] == min(b["floors"] for b in r["buildings"])
+        assert r["households"] == sum(b["floors"] for b in r["buildings"]) * 4
+        for b in r["buildings"]:  # 동마다 자기 높이로 정북일조
+            assert all(north(x) - y >= b["floors"] * 2.8 / 2 - 1e-2 for x, y in b["coords"])
+
+
+def test_sunlight():
+    from masslab_engine import sunlight
+    slab = lambda y, f: {"coords": [[0, y], [40, y], [40, y + 11], [0, y + 11]], "floors": f}
+    alone = sunlight([slab(0, 10)], 4, 2.8, 37.5)
+    assert 7.5 <= alone["sun_avg_h"] <= 8 and alone["sun_lt2_pct"] == 0, alone  # 남향 단독 동: 08~16시 거의 내내
+    # 바로 앞(남쪽 5m)에 30층 동이 있으면 뒤 동 아래층은 가린다
+    shaded = sunlight([slab(0, 30), slab(16, 10)], 4, 2.8, 37.5)
+    assert shaded["sun_avg_h"] < alone["sun_avg_h"] and shaded["sun_lt2_pct"] > 0, shaded
+    for r in plan({"site": SITE, "zone": "제2종일반주거지역", "settings": SETTINGS})["results"]:
+        assert 0 <= r["metrics"]["sun_avg_h"] <= 8 and 0 <= r["metrics"]["sun_lt2_pct"] <= 100
+
+
 def test_from_app_rejects_bad_input():
-    good = {"local": SITE, "zone": "제2종일반주거지역", "settings": {
-        "bcr": 60, "far": 250, "minFloors": 5, "maxFloors": 25, "floorHeight": 2.8, "setback": 3,
-        "spacingRatio": 0.8, "sideGap": 8, "unitArea": 84, "unitsPerFloor": 4, "northSunlight": True}}
+    good = {"local": SITE, "zone": "제2종일반주거지역", "roads": [], "settings": {
+        "bcr": 60, "far": 250, "minFloors": 5, "maxFloors": 25, "floorHeight": 2.8, "setback": 3, "spacingRatio": 0.8, "sideGap": 8,
+        "northSunlight": True, "buildingKind": "auto", "shapes": [{"shape": "slab_I", "unitsPerFloor": 4}],
+        "unitMix": [{"area": 59, "ratio": 50}, {"area": 84, "ratio": 50}]}}
     assert from_app(good)["settings"]["max_floors"] == 25
+    st = good["settings"]
     for bad in ({**good, "local": [[0, 0], [1, 1]]},
-                {**good, "settings": {**good["settings"], "far": 99999}},
-                {**good, "settings": {**good["settings"], "minFloors": 30}},
-                {**good, "settings": {**good["settings"], "bcr": True}}):
+                {**good, "roads": [1, 2]},
+                {**good, "restricted": [[[0, 0], [1, 1]]]},
+                {**good, "settings": {**st, "far": 99999}},
+                {**good, "settings": {**st, "minFloors": 30}},
+                {**good, "settings": {**st, "bcr": True}},
+                {**good, "settings": {**st, "buildingKind": "villa"}},
+                {**good, "settings": {**st, "shapes": []}},
+                {**good, "settings": {**st, "shapes": [{"shape": "dome", "unitsPerFloor": 4}]}},
+                {**good, "settings": {**st, "unitMix": [{"area": 59, "ratio": 60}]}}):
         try:
             from_app(bad)
         except ValueError:
@@ -55,10 +124,17 @@ def test_from_app_rejects_bad_input():
 
 
 if __name__ == "__main__":
+    import time
+    t = time.time()
     test_limits_and_geometry()
     test_commercial_skips_north_rule_and_tiny_site_needs_check()
+    test_shapes_mix_kinds()
+    test_narrow_road_cuts_site_and_north_road_helps()
+    test_restricted_area_and_daylight_rule()
+    test_per_building_floors_follow_north_rule()
+    test_sunlight()
     test_from_app_rejects_bad_input()
     out = plan({"site": SITE, "zone": "제2종일반주거지역", "settings": SETTINGS})
     for r in out["results"]:
-        print(r["idx"], r["angle"], "deg", r["floors"], "F", r["building_count"], "동", r["far"], "%", r["households"], "세대")
-    print("ok")
+        print(r["idx"], r["shape"], r["angle"], "deg", sorted(b["floors"] for b in r["buildings"]), "F", r["building_count"], "동", r["far"], "%", r["households"], "세대", r["metrics"]["parking"], "대", r["metrics"]["sun_avg_h"], "h", r["metrics"]["sun_lt2_pct"], "%")
+    print(f"ok ({time.time() - t:.1f}s)")

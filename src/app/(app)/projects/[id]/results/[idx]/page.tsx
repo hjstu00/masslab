@@ -1,11 +1,14 @@
 "use client";
-import { Box } from "lucide-react";
+import { Box, Download } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { PlanThumb } from "@/components/plan-thumb";
+import { MixDonut } from "@/components/result-charts";
 import { Button } from "@/components/ui/button";
 import { Banner } from "@/components/ui/status";
 import { getProject } from "@/lib/data";
+import { dxf } from "@/lib/dxf";
+import { KINDS, SHAPES } from "@/lib/types";
 import { useData } from "@/lib/use-store";
 
 const n = (v: number, d = 2) => v.toLocaleString("ko-KR", { maximumFractionDigits: d });
@@ -17,12 +20,21 @@ export default function ResultDetailPage() {
   const r = p?.results.find((x) => x.idx === Number(idx));
   if (!p || !r || !p.site || !p.settings) return <main className="mx-auto max-w-[var(--ml-content-max)] px-4 py-10"><Banner kind="warning" title="결과를 찾을 수 없습니다" /></main>;
 
+  const m = r.metrics; // M1 결과에는 없다
+  const dash = "-";
   const rows: [string, string][] = [
-    ["대지면적", `${n(p.site.areaM2)}㎡`], ["용적률", `${n(r.far)}%`],
-    ["건폐율", `${n(r.bcr)}%`], ["용적률 산정 연면적", `${n(r.gfa_m2)}㎡`],
-    ["건축면적", `${n(r.footprint_m2)}㎡`], ["동수", `${r.building_count}동`],
-    ["층수", `${r.floors}층`], ["최고높이", `${n(r.height)}m`],
-    ["세대수", `${n(r.households, 0)}세대`], ["동 방향", r.angle === 0 ? "정남향" : `정남에서 ${Math.abs(r.angle)}° ${r.angle > 0 ? "동" : "서"}쪽`],
+    ["대지면적", `${n(m?.site_area_m2 ?? p.site.areaM2)}㎡`], ["실사용대지면적", m ? `${n(m.net_site_area_m2)}㎡` : dash],
+    ["용적률", `${n(r.far)}%`], ["건폐율", `${n(r.bcr)}%`],
+    ["용적률산정용연면적", `${n(r.gfa_m2)}㎡`], ["건축면적", `${n(r.footprint_m2)}㎡`],
+    ["총 주차대수", m ? `${n(m.parking, 0)}대` : dash], ["실용적률", `${n(r.far)}%`],
+    ["건물수", `${r.building_count}동`], ["추정공사비", m ? `${n(m.cost_kkrw, 0)}천원` : dash],
+    ["최고층수", `${r.floors}층`], ["최저층수", `${m?.min_floors ?? r.floors}층`],
+    ["평균층수", `${m?.avg_floors ?? r.floors}층`], ["기준층고", m ? `${n(m.floor_height)}m` : p.settings.floorHeight + "m"],
+    ["최고높이", `${n(r.height)}m`], ["총 세대수", `${n(r.households, 0)}${r.building_type === "officetel" ? "호" : "세대"}`],
+    ["건물종류·동타입", `${KINDS[r.building_type] ?? "아파트"}${r.shape ? ` · ${SHAPES[r.shape]}` : ""}`],
+    ["평균 일조시간(동지)", m?.sun_avg_h !== undefined ? `${n(m.sun_avg_h, 1)}시간` : dash],
+    ["일조 2시간 미만 세대", m?.sun_lt2_pct !== undefined ? `${n(m.sun_lt2_pct, 1)}%` : dash],
+    ["동 방향", r.angle === 0 ? "정남향" : `정남에서 ${Math.abs(r.angle)}° ${r.angle > 0 ? "동" : "서"}쪽`],
   ];
 
   return (
@@ -39,10 +51,19 @@ export default function ResultDetailPage() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,480px)_1fr]">
         <section className="space-y-3">
           <div className="aspect-square rounded-lg border border-border bg-sunken p-4">
-            <PlanThumb site={p.site.local} buildings={r.buildings} label={`${r.idx}안 배치도`} />
+            <PlanThumb site={p.site.local} buildings={r.buildings} roads={p.site.roads} restricted={p.site.restricted} label={`${r.idx}안 배치도`} />
           </div>
           <Button className="w-full" onClick={() => window.open(`/viewer/${id}?r=${r.idx}`, "_blank", "noopener")}>
             <Box className="size-4" aria-hidden />3D로 보기
+          </Button>
+          <Button className="w-full" variant="secondary" onClick={() => {
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(new Blob([dxf(p.site!, r)], { type: "application/dxf" }));
+            a.download = `MASSLAB_${p.no}_${r.idx}안_배치도.dxf`;
+            a.click();
+            URL.revokeObjectURL(a.href);
+          }}>
+            <Download className="size-4" aria-hidden />배치도 DXF
           </Button>
         </section>
         <section aria-labelledby="summary">
@@ -54,7 +75,17 @@ export default function ResultDetailPage() {
               </div>
             ))}
           </dl>
-          <p className="mt-3 text-xs text-muted">연면적은 동 바닥면적 × 층수로 계산한 근사값입니다. 주차, 공사비, 일조 분석은 다음 단계에서 추가합니다.</p>
+          {m && (
+            <section aria-labelledby="mix" className="mt-6 space-y-3">
+              <h2 id="mix" className="text-sm font-semibold">세대비율</h2>
+              <MixDonut mix={m.mix} />
+            </section>
+          )}
+          <p className="mt-3 text-xs text-muted">
+            연면적은 동 바닥면적 × 층수로 계산한 근사값이고, 지하·필로티를 계산하지 않아 실용적률은 용적률과 같습니다.
+            주차대수는 주택건설기준 규정의 법정 최소(특별시 기준) 근사, 공사비는 ㎡당 260만원 가정입니다.
+            일조는 동지 진태양시 08~16시 합계와 09~15시 연속 2시간 기준이며, 대지 밖 건물과 지형은 반영하지 않았습니다. 실사용대지면적은 4m 미만 도로의 건축선 후퇴분을 뺀 면적입니다.
+          </p>
         </section>
       </div>
     </main>

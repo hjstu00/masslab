@@ -1,13 +1,24 @@
 "use client";
+import { RotateCcw, Star } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { updateProject } from "@/lib/data";
 import type { Project } from "@/lib/types";
 import { NewProjectButton } from "./app-header";
 import { DataTable, type Column } from "./ui/data-table";
 import { StatusChip, TypeBadge } from "./ui/status";
 
-type Row = { id: string; no: number; type: Project["type"]; status: Project["status"]; name: string; area: number; far: number; created: string };
+type Row = { id: string; favorite: boolean; trash: boolean; no: number; type: Project["type"]; status: Project["status"]; name: string; area: number; far: number; created: string };
+
+// 줄 클릭(이동)과 겹치지 않게 버튼 클릭은 줄로 올리지 않는다.
+const act = (f: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); f(); };
 
 const COLS: Column<Row>[] = [
+  { key: "favorite", label: "즐겨찾기", sortable: true, render: (r) => (
+    <button type="button" aria-pressed={r.favorite} aria-label={`${r.no}번 즐겨찾기`} onClick={act(() => updateProject(r.id, { favorite: !r.favorite }))}
+            className="grid size-8 place-items-center rounded hover:bg-surface focus-visible:outline-2 focus-visible:outline-accent">
+      <Star className={`size-4 ${r.favorite ? "fill-warning text-warning" : "text-muted"}`} aria-hidden />
+    </button>
+  ) },
   { key: "no", label: "번호", sortable: true },
   { key: "type", label: "방식", render: (r) => <TypeBadge type={r.type} /> },
   { key: "status", label: "상태", render: (r) => <StatusChip status={r.status} /> },
@@ -16,18 +27,24 @@ const COLS: Column<Row>[] = [
   { key: "far", label: "최고 용적률", sortable: true, align: "right", render: (r) => (r.far ? `${r.far.toFixed(2)}%` : "-") },
   { key: "created", label: "만든 날", sortable: true, render: (r) => new Date(r.created).toLocaleDateString("ko-KR") },
 ];
+const TRASH_COLS: Column<Row>[] = [...COLS.slice(1), { key: "trash", label: "복원", render: (r) => (
+  <button type="button" aria-label={`${r.no}번 복원`} onClick={act(() => updateProject(r.id, { deleted_at: null }))}
+          className="inline-flex items-center gap-1 rounded px-2 py-1 text-sm text-accent hover:bg-surface focus-visible:outline-2 focus-visible:outline-accent">
+    <RotateCcw className="size-4" aria-hidden />복원
+  </button>
+) }];
 
-export function ProjectTable({ projects, caption }: { projects: Project[]; caption: string }) {
+export function ProjectTable({ projects, caption, trash }: { projects: Project[]; caption: string; trash?: boolean }) {
   const router = useRouter();
   const rows: Row[] = projects.map((p) => ({
-    id: p.id, no: p.no, type: p.type, status: p.status, name: p.name,
+    id: p.id, favorite: p.favorite, trash: !!p.deletedAt, no: p.no, type: p.type, status: p.status, name: p.name,
     area: p.site?.areaM2 ?? 0, far: Math.max(0, ...p.results.map((r) => r.far)), created: p.createdAt,
   }));
   return (
     <div className="overflow-x-auto rounded-lg border border-border bg-bg">
-      <DataTable caption={caption} columns={COLS} rows={rows}
+      <DataTable caption={caption} columns={trash ? TRASH_COLS : COLS} rows={rows}
         onRowClick={(r) => router.push(r.status === "draft" ? `/projects/${r.id}/setup` : `/projects/${r.id}`)}
-        empty={<div className="space-y-3"><p>아직 만든 프로젝트가 없어요.</p><NewProjectButton label="첫 프로젝트 만들기" /></div>} />
+        empty={trash ? <p>휴지통이 비어 있습니다.</p> : <div className="space-y-3"><p>아직 만든 프로젝트가 없어요.</p><NewProjectButton label="첫 프로젝트 만들기" /></div>} />
     </div>
   );
 }

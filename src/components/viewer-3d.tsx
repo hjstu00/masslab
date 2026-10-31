@@ -1,12 +1,21 @@
 "use client";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { Camera, Navigation } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { Building } from "@/lib/types";
 
+/** 분할 화면끼리 시점을 맞추는 묶음. 같은 묶음의 뷰어는 하나를 돌리면 함께 돈다. */
+export type ViewLink = Set<{ apply: (pos: THREE.Vector3, target: THREE.Vector3) => void }>;
+let syncing = false; // 맞추는 동안 생기는 change 이벤트가 다시 퍼지지 않게
+
 // 대지(5179 좌표)와 동을 층 단위로 쌓아 그린다. 화면 중심은 대지 중심. +y(북) → three 의 -z.
-export function Viewer3D({ site, buildings, floorHeight, label }: { site: [number, number][]; buildings: Building[]; floorHeight: number; label: string }) {
+export function Viewer3D({ site, buildings, floorHeight, label, name, link }: {
+  site: [number, number][]; buildings: Building[]; floorHeight: number; label: string; name: string; link?: ViewLink;
+}) {
   const el = useRef<HTMLDivElement>(null);
+  const north = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const host = el.current!;
@@ -25,6 +34,7 @@ export function Viewer3D({ site, buildings, floorHeight, label }: { site: [numbe
     r.setPixelRatio(devicePixelRatio);
     r.setSize(host.clientWidth, host.clientHeight);
     host.appendChild(r.domElement);
+    canvas.current = r.domElement;
 
     scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 1.1));
     const sun = new THREE.DirectionalLight(0xffffff, 1.2);
@@ -64,7 +74,19 @@ export function Viewer3D({ site, buildings, floorHeight, label }: { site: [numbe
 
     const ctl = new OrbitControls(cam, r.domElement);
     ctl.target.set(0, top / 3, 0);
+    // 방위표: 카메라 방위각만큼 시계 방향으로 돌리면 화면에서 북쪽(-z)을 가리킨다. 아이콘은 원래 45° 기울어 있어 그만큼 뺀다.
+    const turn = () => { if (north.current) north.current.style.transform = `rotate(${ctl.getAzimuthalAngle() - Math.PI / 4}rad)`; };
+    const me = { apply: (pos: THREE.Vector3, target: THREE.Vector3) => { cam.position.copy(pos); ctl.target.copy(target); ctl.update(); } };
+    link?.add(me);
+    ctl.addEventListener("change", () => {
+      turn();
+      if (syncing || !link) return;
+      syncing = true;
+      for (const o of link) if (o !== me) o.apply(cam.position, ctl.target);
+      syncing = false;
+    });
     ctl.update();
+    turn();
     let raf = 0;
     const loop = () => { raf = requestAnimationFrame(loop); r.render(scene, cam); };
     loop();
@@ -77,11 +99,30 @@ export function Viewer3D({ site, buildings, floorHeight, label }: { site: [numbe
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      link?.delete(me);
       ctl.dispose();
       r.dispose();
       host.removeChild(r.domElement);
     };
-  }, [site, buildings, floorHeight]);
+  }, [site, buildings, floorHeight, link]);
 
-  return <div ref={el} role="img" aria-label={label} className="size-full" />;
+  const save = () => {
+    const a = document.createElement("a");
+    a.href = canvas.current!.toDataURL("image/png");
+    a.download = `${name}.png`;
+    a.click();
+  };
+
+  return (
+    <div className="relative size-full">
+      <div ref={el} role="img" aria-label={label} className="size-full" />
+      <div className="absolute right-3 top-3 flex flex-col items-center gap-0.5 rounded-md bg-surface/90 px-2 py-1.5 text-xs font-semibold shadow-card" aria-hidden>
+        <div ref={north}><Navigation className="size-4 fill-[var(--ml-site-boundary)] text-[var(--ml-site-boundary)]" /></div>N
+      </div>
+      <button type="button" onClick={save} aria-label={`${name} 이미지 저장`}
+              className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-md bg-surface/90 px-2 py-1.5 text-xs shadow-card hover:text-accent focus-visible:outline-2 focus-visible:outline-accent">
+        <Camera className="size-4" aria-hidden />이미지 저장
+      </button>
+    </div>
+  );
 }

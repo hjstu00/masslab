@@ -2,13 +2,22 @@ export type ProjectType = "AI" | "DESIGNER" | "PLANNING";
 export type ProjectStatus = "draft" | "analyzing" | "done" | "needs_check" | "failed";
 
 export type Site = {
-  pnu: string;
+  pnus: string[]; // 합필이면 여러 개
   address: string;
   ring: [number, number][]; // 경위도 (EPSG:4326), 지도 표시용
   local: [number, number][]; // EPSG:5179 미터, 계산용
   areaM2: number;
   zone: string;
+  roads: number[]; // 변 i(local[i]→local[i+1])에 붙은 도로 폭(m). 0 = 도로 아님
+  restricted: [number, number][][]; // 배치제한영역 외곽선들(EPSG:5179)
 };
+
+export const SHAPES = {
+  slab_I: "판상 I형", slab_L: "판상 L형", tower_T: "타워 T형", tower_Y: "타워 Y형", corridor_I: "복도식 I형", corridor_L: "복도식 L형",
+} as const;
+export type Shape = keyof typeof SHAPES;
+export const KINDS = { auto: "추천", apartment: "아파트", multi_family: "다세대주택", officetel: "오피스텔" } as const;
+export type BuildingKind = keyof typeof KINDS;
 
 export type Settings = {
   bcr: number;
@@ -19,15 +28,33 @@ export type Settings = {
   setback: number;
   spacingRatio: number;
   sideGap: number;
-  unitArea: number;
-  unitsPerFloor: number;
   northSunlight: boolean;
+  buildingKind: BuildingKind;
+  shapes: { shape: Shape; unitsPerFloor: number }[];
+  unitMix: { area: number; ratio: number }[]; // 비율 합계 100
 };
 
-export type Building = { coords: [number, number][]; floors: number };
+export type Building = { coords: [number, number][]; floors: number; shape?: Shape };
+
+export type Metrics = {
+  site_area_m2: number;
+  net_site_area_m2: number;
+  parking: number;
+  cost_kkrw: number;
+  min_floors: number;
+  avg_floors: number;
+  floor_height: number;
+  units_per_floor: number;
+  mix: { area: number; count: number }[];
+  sun_avg_h?: number; // 동지 08~16시 평균 일조시간(M2-5 부터)
+  sun_lt2_pct?: number; // 09~15시 연속 2시간 미만 세대 비율(%)
+};
 
 export type Result = {
   idx: number;
+  shape?: Shape;
+  building_type: Exclude<BuildingKind, "auto">;
+  metrics?: Metrics; // M1 결과에는 없다
   angle: number;
   floors: number;
   height: number;
@@ -47,6 +74,8 @@ export type Project = {
   status: ProjectStatus;
   name: string;
   memo: string;
+  favorite: boolean;
+  deletedAt?: string; // 있으면 휴지통
   site: Site | null;
   settings: Settings | null;
   results: Result[];

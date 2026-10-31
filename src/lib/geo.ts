@@ -13,3 +13,22 @@ export function ringArea(ring: [number, number][]) {
   });
   return Math.abs(s) / 2;
 }
+
+export const toLonLat = (local: [number, number][]) =>
+  local.map((p) => proj4("EPSG:5179", "EPSG:4326", p) as [number, number]);
+
+const DIRS = ["동", "북동", "북", "북서", "서", "남서", "남", "남동"];
+
+/** 대지 변마다 길이와 바깥쪽 방위. 변 i = local[i] → local[i+1]. */
+export function siteEdges(local: [number, number][]) {
+  let s = 0;
+  local.forEach(([x, y], i) => { const [x2, y2] = local[(i + 1) % local.length]; s += x * y2 - x2 * y; });
+  return local.map(([x, y], i) => {
+    const [x2, y2] = local[(i + 1) % local.length];
+    const [dx, dy] = [x2 - x, y2 - y];
+    const [nx, ny] = s > 0 ? [dy, -dx] : [-dy, dx]; // 반시계 방향이면 오른쪽이 바깥
+    const deg = (Math.atan2(ny, nx) * 180) / Math.PI;
+    const len = Math.hypot(dx, dy) || 1;
+    return { length: Math.hypot(dx, dy), dir: DIRS[((Math.round(deg / 45) % 8) + 8) % 8], nx: nx / len, ny: ny / len }; // n = 바깥쪽 단위 법선
+  });
+}

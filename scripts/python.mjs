@@ -15,7 +15,7 @@ export const ENGINE_DIR = path.resolve(import.meta.dirname, "..", "engine");
 
 /** 가상환경을 만들 기본 Python(3.11 이상). MASSLAB_BASE_PYTHON 으로 지정할 수 있다. */
 export function basePython() {
-  const cands = [process.env.MASSLAB_BASE_PYTHON && [process.env.MASSLAB_BASE_PYTHON], ["py", "-3"], ["python3"], ["python"]].filter(Boolean);
+  const cands = [process.env.MASSLAB_BASE_PYTHON && [process.env.MASSLAB_BASE_PYTHON], ["py", "-3"], ["python3"], ["python3.13"], ["python3.12"], ["python3.11"], ["python"]].filter(Boolean);
   for (const [cmd, ...pre] of cands) {
     const r = spawnSync(cmd, [...pre, "-c", "import sys;print(sys.version_info >= (3, 11))"], { encoding: "utf8" });
     if (r.status === 0 && r.stdout.trim() === "True") return [cmd, ...pre];

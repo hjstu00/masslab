@@ -43,7 +43,8 @@ def make_user():
 
 SQUARE = [[1000000, 1950000], [1000120, 1950000], [1000120, 1950090], [1000000, 1950090]]
 SETTINGS = {"bcr": 60, "far": 250, "minFloors": 5, "maxFloors": 20, "floorHeight": 2.8, "setback": 3,
-            "spacingRatio": 0.8, "sideGap": 8, "unitArea": 84, "unitsPerFloor": 4, "northSunlight": True}
+            "spacingRatio": 0.8, "sideGap": 8, "northSunlight": True, "buildingKind": "auto",
+            "shapes": [{"shape": "slab_I", "unitsPerFloor": 4}, {"shape": "tower_Y", "unitsPerFloor": 6}], "unitMix": [{"area": 84, "ratio": 100}]}
 
 
 def main():
@@ -81,9 +82,17 @@ def main():
         assert st == 409, f"중복 run 이 막히지 않았다: {st}"
         while worker.handle_one():  # 다른 대기 작업이 있으면 함께 처리된다
             pass
-        st, res = call("GET", f"/rest/v1/runs?select=status,results(far,bcr)&project_id=eq.{pid}", token=a)
+        st, res = call("GET", f"/rest/v1/runs?select=status,results(far,bcr,shape,metrics)&project_id=eq.{pid}", token=a)
         assert res[0]["status"] == "done" and 1 <= len(res[0]["results"]) <= 10, res
-        assert all(r["far"] <= 250 and r["bcr"] <= 60 for r in res[0]["results"])
+        assert all(r["far"] <= 250 and r["bcr"] <= 60 and r["metrics"]["parking"] > 0 for r in res[0]["results"])
+        assert {r["shape"] for r in res[0]["results"]} == {"slab_I", "tower_Y"}, "동타입·지표가 결과에 저장돼야 한다"
+        # 합필 함수: 로그인 사용자만, 떨어진 필지는 거부
+        st, merged = call("POST", "/rest/v1/rpc/merge_parcels", {"p_rings": [SQUARE, [[x + 120, y] for x, y in SQUARE]]}, a)
+        assert st == 200 and len(merged) == 4, (st, merged)
+        st, _ = call("POST", "/rest/v1/rpc/merge_parcels", {"p_rings": [SQUARE, [[x + 500, y] for x, y in SQUARE]]}, a)
+        assert st == 400, f"떨어진 필지가 합쳐졌다: {st}"
+        st, _ = call("POST", "/rest/v1/rpc/merge_parcels", {"p_rings": [SQUARE, SQUARE]})
+        assert st in (401, 403, 404), f"merge_parcels 가 비로그인에 열려 있다: {st}"
         assert call("GET", "/rest/v1/results?select=id", token=b)[1] == []
         st, notes = call("GET", "/rest/v1/notifications?select=kind", token=a)
         assert [n["kind"] for n in notes] == ["run_done"], notes

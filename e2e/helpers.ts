@@ -55,6 +55,8 @@ export async function newProjectWithSite(page: Page) {
 }
 
 export async function expectNoA11yViolations(page: Page) {
+  // 색 전환(transition) 중간 색을 대비 검사가 잡지 않도록, 진행 중인 애니메이션이 끝난 뒤 검사한다.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   const r = await new AxeBuilder({ page }).exclude(".ol-viewport").analyze(); // 지도 캔버스 내부는 OpenLayers 소관
   const bad = r.violations.filter((v) => v.impact === "critical" || v.impact === "serious");
   expect(bad.map((v) => `${v.id}: ${v.help} (${v.nodes.length}곳) ${v.nodes[0]?.target}`)).toEqual([]);

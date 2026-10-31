@@ -3,7 +3,8 @@ import { Bell, Building2, Menu, Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Popover } from "radix-ui";
-import { createProject } from "@/lib/data";
+import { createProject, listNotifications, markNotificationsRead } from "@/lib/data";
+import { useData } from "@/lib/use-store";
 import type { ProjectType } from "@/lib/types";
 import { Button } from "./ui/button";
 
@@ -35,6 +36,43 @@ export function NewProjectButton({ label = "새 프로젝트" }: { label?: strin
               </div>
             ))}
           </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
+const NOTICE = { run_done: "계산 완료", run_needs_check: "조건 확인 필요", run_failed: "계산 실패" } as const;
+
+// 알림: 계산이 끝나면 워커가 남긴다. 열면 모두 읽음으로 바꾼다.
+function Notifications() {
+  const list = useData(listNotifications) ?? [];
+  const unread = list.filter((n) => !n.read).length;
+  return (
+    <Popover.Root onOpenChange={(open) => { if (!open && unread) markNotificationsRead(); }}>
+      <Popover.Trigger asChild>
+        <Button size="icon" variant="ghost" aria-label={`알림 ${unread}`} className="relative">
+          <Bell className="size-4" aria-hidden />
+          {unread > 0 && <span className="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-danger px-1 text-[10px] font-bold text-on-accent" aria-hidden>{unread}</span>}
+        </Button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content aria-label="알림" align="end" sideOffset={8} className="z-50 w-80 rounded-lg border border-border bg-surface p-2 shadow-pop">
+          <p className="px-2 py-1.5 text-sm font-semibold">알림</p>
+          {list.length === 0 ? <p className="px-2 py-4 text-sm text-muted">새 알림이 없습니다.</p> : (
+            <ul aria-label="알림 목록" className="max-h-96 overflow-y-auto">
+              {list.map((n) => (
+                <li key={n.id}>
+                  <Popover.Close asChild>
+                    <Link href={`/projects/${n.projectId}`} className={`block rounded px-2 py-2 text-sm hover:bg-bg-alt focus-visible:outline-2 focus-visible:outline-accent ${n.read ? "text-muted" : "text-fg"}`}>
+                      <span className={n.kind === "run_done" ? "text-success" : "text-warning"}>{NOTICE[n.kind]}</span> · #{n.no} {n.name}
+                      <span className="block text-xs text-muted">{new Date(n.createdAt).toLocaleString("ko-KR")}</span>
+                    </Link>
+                  </Popover.Close>
+                </li>
+              ))}
+            </ul>
+          )}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
@@ -79,7 +117,7 @@ export function AppHeader() {
               </Popover.Content>
             </Popover.Portal>
           </Popover.Root>
-          <Button size="icon" variant="ghost" aria-label="알림 0건"><Bell className="size-4" aria-hidden /></Button>
+          <Notifications />
           <NewProjectButton />
         </div>
       </div>

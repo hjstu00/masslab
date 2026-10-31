@@ -3,6 +3,7 @@ import "ol/ol.css";
 import Map from "ol/Map";
 import View from "ol/View";
 import Feature from "ol/Feature";
+import LineString from "ol/geom/LineString";
 import Polygon from "ol/geom/Polygon";
 import TileLayer from "ol/layer/Tile";
 import ImageLayer from "ol/layer/Image";
@@ -10,19 +11,26 @@ import VectorLayer from "ol/layer/Vector";
 import XYZ from "ol/source/XYZ";
 import ImageWMS from "ol/source/ImageWMS";
 import VectorSource from "ol/source/Vector";
+import Draw from "ol/interaction/Draw";
 import { fromLonLat, toLonLat } from "ol/proj";
-import { Fill, Stroke, Style } from "ol/style";
+import { Fill, Stroke, Style, Text } from "ol/style";
 import { useEffect, useRef } from "react";
 
 const SEOUL_CITY_HALL: [number, number] = [126.9779, 37.5663];
 
-// 지도 클릭 → onPick(경위도). 선택된 필지(ring)는 빨간 점선으로 그린다.
-export function SiteMap({ ring, onPick, label }: { ring: [number, number][] | null; onPick?: (lonlat: [number, number]) => void; label: string }) {
+// 지도 클릭 → onPick(경위도). 선택된 필지(ring)는 빨간 점선으로 그리고, 변마다 번호를 단다. 도로로 정한 변(roads[i] > 0)은 굵게.
+// draw 가 있으면 클릭 선택 대신 다각형 그리기(더블클릭으로 끝) → onDraw(경위도 외곽선). 배치제한영역(restricted)은 회색으로 덮는다.
+export function SiteMap({ ring, roads, restricted, draw, onDraw, onPick, label }: {
+  ring: [number, number][] | null; roads?: number[]; restricted?: [number, number][][]; draw?: boolean;
+  onDraw?: (ring: [number, number][]) => void; onPick?: (lonlat: [number, number]) => void; label: string;
+}) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<Map | null>(null);
   const src = useRef(new VectorSource());
   const pickRef = useRef(onPick);
-  pickRef.current = onPick;
+  pickRef.current = draw ? undefined : onPick;
+  const drawRef = useRef(onDraw);
+  drawRef.current = onDraw;
 
   useEffect(() => {
     const css = getComputedStyle(document.documentElement);
@@ -48,6 +56,39 @@ export function SiteMap({ ring, onPick, label }: { ring: [number, number][] | nu
     if (!ring) return;
     const poly = new Polygon([ring.map((p) => fromLonLat(p))]);
     src.current.addFeature(new Feature(poly));
+    const css = getComputedStyle(document.documentElement);
+    const [fg, bg, road, muted] = ["--ml-text", "--ml-bg", "--ml-accent", "--ml-text-muted"].map((v) => css.getPropertyValue(v).trim());
+    for (const r of restricted ?? []) {
+      const f = new Feature(new Polygon([r.map((p) => fromLonLat(p))]));
+      f.setStyle(new Style({ stroke: new Stroke({ color: muted, width: 2 }), fill: new Fill({ color: `${muted}73` }) })); // 73 = 45% 불투명
+      src.current.addFeature(f);
+    }
+    ring.forEach((p, i) => {
+      const f = new Feature(new LineString([fromLonLat(p), fromLonLat(ring[(i + 1) % ring.length])]));
+      const isRoad = (roads?.[i] ?? 0) > 0;
+      f.setStyle(new Style({
+        stroke: isRoad ? new Stroke({ color: road, width: 6 }) : undefined,
+        text: new Text({ text: String(i + 1), placement: "point", font: "600 12px sans-serif",
+          fill: new Fill({ color: fg }), stroke: new Stroke({ color: bg, width: 3 }) }),
+      }));
+      src.current.addFeature(f);
+    });
+  }, [ring, roads, restricted]);
+
+  useEffect(() => {
+    if (!draw || !map.current) return;
+    const d = new Draw({ source: new VectorSource(), type: "Polygon" });
+    d.on("drawend", (e) => {
+      const coords = (e.feature.getGeometry() as Polygon).getCoordinates()[0].slice(0, -1);
+      drawRef.current?.(coords.map((c) => toLonLat(c) as [number, number]));
+    });
+    map.current.addInteraction(d);
+    return () => { map.current?.removeInteraction(d); };
+  }, [draw]);
+
+  useEffect(() => {
+    if (!ring) return;
+    const poly = new Polygon([ring.map((p) => fromLonLat(p))]);
     map.current?.getView().fit(poly.getExtent(), { padding: [80, 80, 80, 80], maxZoom: 18, duration: 200 });
   }, [ring]);
 
