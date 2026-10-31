@@ -9,7 +9,8 @@ import { NumberField } from "@/components/ui/field";
 import { Banner } from "@/components/ui/status";
 import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs";
 import { getProject, mergeParcels, saveSettings, saveSite, startRun } from "@/lib/data";
-import { ringArea, siteEdges, toLocal, toLonLat } from "@/lib/geo";
+import { CAD_CRS, ringArea, siteEdges, toLocal, toLonLat, toLonLatFrom } from "@/lib/geo";
+import { largestPolygon } from "@/lib/dxf-import";
 import { KINDS, SHAPES, type BuildingKind, type Settings, type Shape, type Site } from "@/lib/types";
 import { defaultSettings, ordinanceLimit, ZONES } from "@/lib/zones";
 
@@ -32,6 +33,7 @@ export default function SetupPage() {
   const [draw, setDraw] = useState<"site" | "restricted" | null>(null);
   const [allRoads, setAllRoads] = useState(6);
   const [autoRoads, setAutoRoads] = useState(false);
+  const [crs, setCrs] = useState<keyof typeof CAD_CRS>("EPSG:5186");
   const [picking, setPicking] = useState(false);
   const [running, setRunning] = useState(false);
 
@@ -57,11 +59,12 @@ export default function SetupPage() {
         const local = await mergeParcels([site.local, toLocal(j.ring)]);
         const pnus = [...site.pnus, j.pnu];
         const base = site.address.replace(/ 외 \d+필지$/, "");
-        next = { ...site, pnus, address: `${base} 외 ${pnus.length - 1}필지`, local, ring: toLonLat(local), areaM2: ringArea(local), roads: local.map(() => 0) };
+        next = { ...site, pnus, address: `${base} 외 ${pnus.length - 1}필지`, local, ring: toLonLat(local), areaM2: ringArea(local), roads: local.map(() => 0),
+                 keywords: [...new Set([...site.keywords, ...(j.keywords ?? [])])] };
         if (j.zone && j.zone !== site.zone) setNote(`용도지역이 다른 필지(${j.zone})가 섞였습니다. 첫 필지의 용도지역(${site.zone})으로 계산합니다.`);
       } else {
         const local = toLocal(j.ring);
-        next = { pnus: [j.pnu], address: j.address, ring: j.ring, local, areaM2: ringArea(local), zone: j.zone || "제2종일반주거지역", roads: local.map(() => 0), restricted: [], neighbors: [] };
+        next = { pnus: [j.pnu], address: j.address, ring: j.ring, local, areaM2: ringArea(local), zone: j.zone || "제2종일반주거지역", roads: local.map(() => 0), restricted: [], neighbors: [], keywords: j.keywords ?? [] };
         setS(defaultSettings(next.zone, next.address));
       }
       setSite(next);
@@ -84,13 +87,36 @@ export default function SetupPage() {
       setSite(next);
       return saveSite(id, next).catch((e) => setMsg((e as Error).message));
     }
+    await applyRing(ring, "직접 그린 사업영역");
+  }
+
+  // 필지 번호 없는 사업영역(그리기·DXF): 용도지역·키워드·시군구는 가운데 지점의 필지에서 읽는다(조례 표를 찾으려면 시군구가 필요).
+  async function applyRing(ring: [number, number][], label: string) {
+    const local = toLocal(ring);
     const [lon, lat] = [ring.reduce((a, p) => a + p[0], 0) / ring.length, ring.reduce((a, p) => a + p[1], 0) / ring.length];
-    const zone = await fetch(`/api/geo/parcel-at?lon=${lon}&lat=${lat}`).then((r) => (r.ok ? r.json() : {})).then((j: { zone?: string }) => j.zone || "제2종일반주거지역");
-    const next: Site = { pnus: [], address: "직접 그린 사업영역", ring, local, areaM2: ringArea(local), zone, roads: local.map(() => 0), restricted: [], neighbors: [] };
+    const j: { zone?: string; keywords?: string[]; address?: string } = await fetch(`/api/geo/parcel-at?lon=${lon}&lat=${lat}`)
+      .then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+    const zone = j.zone || "제2종일반주거지역";
+    const area = j.address ? `${j.address.split(" ").slice(0, 2).join(" ")} 일대 ` : "";
+    const next: Site = { pnus: [], address: `${area}${label}`, ring, local, areaM2: ringArea(local), zone, roads: local.map(() => 0),
+                         restricted: [], neighbors: [], keywords: j.keywords ?? [] };
     setSite(next);
-    setS((x) => ({ ...defaultSettings(zone), ...(x && { buildingKind: x.buildingKind, shapes: x.shapes, unitMix: x.unitMix }) }));
+    setS((x) => ({ ...defaultSettings(zone, next.address), ...(x && { buildingKind: x.buildingKind, shapes: x.shapes, unitMix: x.unitMix }) }));
     await saveSite(id, next).catch((e) => setMsg((e as Error).message));
   }
+  // DXF 사업영역: 가장 넓은 닫힌 폴리라인을 고른 좌표계로 경위도로 바꾼다. 범위 밖이면 좌표계가 틀린 것으로 본다.
+  async function importDxf(file: File) {
+    setMsg(undefined);
+    const poly = largestPolygon(await file.text());
+    if (!poly) return setMsg("DXF 에서 닫힌 폴리라인을 찾지 못했습니다. 사업영역을 닫힌 폴리라인으로 그려 주세요.");
+    if (poly.length > 2000) return setMsg("꼭짓점이 2,000개를 넘습니다. 도면에서 단순화해 주세요.");
+    const ring = toLonLatFrom(crs, poly);
+    if (!ring.every(([lon, lat]) => lon > 124 && lon < 132 && lat > 33 && lat < 39)) {
+      return setMsg(`${CAD_CRS[crs]} 로 바꾸면 대한민국 밖입니다. 도면의 좌표계를 확인해 고르세요.`);
+    }
+    await applyRing(ring, "DXF 사업영역");
+  }
+
   async function detectRoads() {
     if (!site) return;
     setAutoRoads(true);
@@ -191,6 +217,15 @@ export default function SetupPage() {
                   onClick={() => setDraw(draw === "restricted" ? null : "restricted")}>
             <PenLine className="size-4" aria-hidden />배치제한영역 그리기
           </Button>
+          <label className="sr-only" htmlFor="dxf-crs">DXF 좌표계</label>
+          <select id="dxf-crs" value={crs} onChange={(e) => setCrs(e.target.value as keyof typeof CAD_CRS)}
+                  className="h-8 rounded-md border border-border-input bg-sunken px-2 text-xs">
+            {Object.entries(CAD_CRS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+          <label className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border border-border-input px-3 text-sm font-semibold focus-within:outline-2 focus-within:outline-accent hover:bg-bg-alt">
+            DXF 불러오기
+            <input type="file" accept=".dxf" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importDxf(f); }} />
+          </label>
           {!!site?.restricted.length && (
             <Button size="sm" variant="ghost" onClick={() => { const next = { ...site, restricted: [] }; setSite(next); saveSite(id, next); }}>
               배치제한영역 지우기 ({site.restricted.length})
@@ -199,6 +234,11 @@ export default function SetupPage() {
         </div>
         {msg && <Banner kind="warning" title="진행하지 못했습니다">{msg}</Banner>}
         {note && <Banner kind="warning" title="확인하세요">{note}</Banner>}
+        {site?.keywords.some((k) => k.includes("지구단위계획")) && (
+          <Banner kind="warning" title="지구단위계획구역 안의 대지입니다">
+            {site.keywords.filter((k) => k.includes("지구단위계획")).join(" · ")}. 건폐율·용적률·높이는 지구단위계획 결정 내용을 따르므로(국토계획법 제52조) 결정도서를 확인해 직접 입력하세요.
+          </Banner>
+        )}
 
         {site ? (
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-md bg-bg p-3 text-sm">
@@ -212,6 +252,8 @@ export default function SetupPage() {
                 {Object.keys(ZONES).map((z) => <option key={z}>{z}</option>)}
               </select>
             </dd>
+            <dt className="text-muted">토지이용계획</dt>
+            <dd className="text-xs">{site.keywords.length ? site.keywords.join(" · ") : <span className="text-muted">조회된 구역 없음</span>}</dd>
             <dt className="text-muted">한도 근거</dt>
             <dd className="text-xs">
               {ord ? (

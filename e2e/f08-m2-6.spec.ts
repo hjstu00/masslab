@@ -16,7 +16,7 @@ test.describe("F08 M2-6: 조례 한도·주변 건물 일조·세대별 일조·
     await page.getByRole("button", { name: "배치안 계산" }).click();
     await page.waitForURL(new RegExp(`/projects/${id}$`));
     await expect(page.getByRole("heading", { name: /배치안 \d+개/ })).toBeVisible({ timeout: 120_000 });
-    await expect(page.getByText(/^[1-9]\d*동 반영$/)).toBeVisible();
+    await expect(page.getByText(/^[1-9]\d*동 반영 \(실제 높이 \d+동\)$/)).toBeVisible();
 
     await page.getByRole("link", { name: "1안" }).click();
     const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "세대별 일조" }).click()]);

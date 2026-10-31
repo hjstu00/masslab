@@ -112,7 +112,8 @@ export default function ResultPage() {
               ["건물종류", KINDS[p.settings.buildingKind]], ["인동거리", `${p.settings.spacingRatio}H`],
               ["동타입", p.settings.shapes.map((t) => `${SHAPES[t.shape]}(${t.unitsPerFloor}세대)`).join(", ")],
               ["세대타입", p.settings.unitMix.map((m) => `${m.area}㎡ ${m.ratio}%`).join(", ")],
-              ["주변 건물(일조)", `${p.site.neighbors.length}동 반영`],
+              ["토지이용계획", p.site.keywords.join(" · ") || "-"],
+              ["주변 건물(일조)", `${p.site.neighbors.length}동 반영 (실제 높이 ${p.site.neighbors.filter((n) => n.source === "height").length}동)`],
               ["배치제한영역", p.site.restricted.length ? `${p.site.restricted.length}곳` : "없음"],
               ["인접도로", p.site.roads.some((w) => w > 0) ? p.site.roads.map((w, i) => (w > 0 ? `변${i + 1} ${w}m` : "")).filter(Boolean).join(", ") : "지정 안 함"],
             ].map(([k, v]) => (

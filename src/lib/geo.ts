@@ -1,6 +1,14 @@
 import proj4 from "proj4";
 
 proj4.defs("EPSG:5179", "+proj=tmerc +lat_0=38 +lon_0=127.5 +k=0.9996 +x_0=1000000 +y_0=2000000 +ellps=GRS80 +units=m +no_defs");
+// CAD 도면에서 흔한 GRS80 평면직각좌표(서부·중부·동부·동해 원점, 2010년 이후 가산값 600,000m). DXF 사업영역 불러오기용.
+for (const [code, lon] of [[5185, 125], [5186, 127], [5187, 129], [5188, 131]]) {
+  proj4.defs(`EPSG:${code}`, `+proj=tmerc +lat_0=38 +lon_0=${lon} +k=1 +x_0=200000 +y_0=600000 +ellps=GRS80 +units=m +no_defs`);
+}
+export const CAD_CRS = { "EPSG:5186": "중부원점(GRS80)", "EPSG:5185": "서부원점(GRS80)", "EPSG:5187": "동부원점(GRS80)",
+  "EPSG:5188": "동해원점(GRS80)", "EPSG:5179": "UTM-K (MASSLAB 배치도)" } as const;
+export const toLonLatFrom = (crs: keyof typeof CAD_CRS, ring: [number, number][]) =>
+  ring.map((p) => proj4(crs, "EPSG:4326", p) as [number, number]);
 
 export const toLocal = (ring: [number, number][]) =>
   ring.map((p) => proj4("EPSG:4326", "EPSG:5179", p) as [number, number]);

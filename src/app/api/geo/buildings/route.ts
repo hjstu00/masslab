@@ -3,7 +3,7 @@ import { toLocal } from "@/lib/geo";
 import { getFeatures } from "@/lib/vworld";
 
 type Pt = [number, number];
-const FLOOR_M = 3.3; // shortcut: 기존 건물 높이 = 지상층수 × 3.3m. 실제 높이 자료(건축물대장)를 쓰게 되면 바꾼다
+const FLOOR_M = 3.3; // 높이 자료가 없는 건물: 지상층수 × 3.3m 로 추정
 
 function inside([x, y]: Pt, ring: Pt[]) {
   let c = false;
@@ -15,6 +15,19 @@ function inside([x, y]: Pt, ring: Pt[]) {
 }
 
 // 대지 주변(약 110m) 기존 건물: 일조 장애물과 3D 표시용. 대지 안 건물은 철거한다고 보고 뺀다.
+// GIS건물통합정보(LT_C_BLDGINFO)의 높이를 먼저 쓰고(없으면 지상층수 × 3.3m), 거기 없는 건물은 도로명주소 건물(LT_C_SPBD) 층수로 채운다.
+async function layer(name: string, box: number[]) {
+  const out = [];
+  for (let page = 1; page <= 2; page++) { // shortcut: 층마다 2,000동까지. 도심 큰 대지에서 넘치면 일부가 빠질 수 있다
+    const got = await getFeatures(name, 0, 0, true, box, page);
+    out.push(...got);
+    if (got.length < 1000) break;
+  }
+  return out;
+}
+const rings = (g: { type: string; coordinates: unknown }) =>
+  ((g.type === "MultiPolygon" ? g.coordinates : [g.coordinates]) as Pt[][][]).map((poly) => toLocal(poly[0].slice(0, -1))).filter((c) => c.length >= 3);
+const mid = (c: Pt[]): Pt => [c.reduce((a, p) => a + p[0], 0) / c.length, c.reduce((a, p) => a + p[1], 0) / c.length];
 export async function POST(req: Request) {
   if (!(await requireUser())) return Response.json({ error: "로그인이 필요합니다." }, { status: 401 });
   const { ring } = await req.json().catch(() => ({}));
@@ -26,23 +39,22 @@ export async function POST(req: Request) {
   const pad = 0.0012;
   const box = [Math.min(...lons) - pad, Math.min(...lats) - pad, Math.max(...lons) + pad, Math.max(...lats) + pad];
   try {
-    const feats = [];
-    for (let page = 1; page <= 2; page++) { // shortcut: 2,000동까지. 도심 큰 대지에서 넘치면 먼 건물부터 빠질 수 있다
-      const got = await getFeatures("LT_C_SPBD", 0, 0, true, box, page);
-      feats.push(...got);
-      if (got.length < 1000) break;
-    }
+    const [info, addr] = await Promise.all([layer("LT_C_BLDGINFO", box), layer("LT_C_SPBD", box).catch(() => [])]);
     const site = toLocal(ring);
-    const neighbors = feats.flatMap((f) => {
-      const floors = Number(f.properties.gro_flo_co);
-      if (!f.geometry || !(floors > 0)) return [];
-      const g = f.geometry;
-      const polys = (g.type === "MultiPolygon" ? g.coordinates : [g.coordinates]) as Pt[][][];
-      return polys.map((poly) => toLocal(poly[0].slice(0, -1))).filter((c) => c.length >= 3).filter((c) => {
-        const mid: Pt = [c.reduce((a, p) => a + p[0], 0) / c.length, c.reduce((a, p) => a + p[1], 0) / c.length];
-        return !inside(mid, site);
-      }).map((coords) => ({ coords: coords.map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100]), height: floors * FLOOR_M }));
-    });
+    const found: { coords: Pt[]; height: number; source: "height" | "floors" }[] = [];
+    for (const f of info) {
+      const h = Number(f.properties.height), fl = Number(f.properties.grnd_flr);
+      if (!f.geometry || !(h > 0 || fl > 0)) continue;
+      for (const c of rings(f.geometry)) found.push({ coords: c, height: h > 0 ? h : fl * FLOOR_M, source: h > 0 ? "height" : "floors" });
+    }
+    for (const f of addr) {
+      const fl = Number(f.properties.gro_flo_co);
+      if (!f.geometry || !(fl > 0)) continue;
+      for (const c of rings(f.geometry)) if (!found.some((b) => inside(mid(c), b.coords))) found.push({ coords: c, height: fl * FLOOR_M, source: "floors" });
+    }
+    const neighbors = found.filter((b) => !inside(mid(b.coords), site)).map((b) => ({
+      coords: b.coords.map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100]), height: Math.round(b.height * 10) / 10, source: b.source,
+    }));
     return Response.json({ neighbors });
   } catch (e) {
     return Response.json({ error: (e as Error).message }, { status: 502 });
