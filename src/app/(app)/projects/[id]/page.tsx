@@ -24,6 +24,7 @@ export default function ResultPage() {
   const [checked, setChecked] = useState<number[]>([]);
   const [sort, setSort] = useState<keyof typeof SORTS>("idx");
   const [editing, setEditing] = useState(false);
+  const [layers, setLayers] = useState({ roads: true, restricted: true, plan: false }); // 입력개요 레이어 켜고 끄기
 
   if (p === undefined) return <main className="mx-auto h-96 max-w-[var(--ml-content-max)] animate-pulse px-4 py-10" aria-busy="true" />;
   if (p === null) return <main className="mx-auto max-w-[var(--ml-content-max)] px-4 py-10"><Banner kind="warning" title="프로젝트를 찾을 수 없습니다" /></main>;
@@ -94,12 +95,20 @@ export default function ResultPage() {
         <section aria-labelledby="input" className="grid gap-5 rounded-lg border border-border bg-surface p-4 md:grid-cols-[220px_1fr]">
           <figure className="space-y-2">
             <div className="aspect-square rounded-md bg-sunken p-2">
-              <PlanThumb site={p.site.local} buildings={[]} roads={p.site.roads} restricted={p.site.restricted} label="입력개요: 대지·인접도로·배치제한영역" />
+              <PlanThumb site={p.site.local} buildings={layers.plan ? (p.results[0]?.buildings ?? []) : []}
+                         roads={layers.roads ? p.site.roads : undefined} restricted={layers.restricted ? p.site.restricted : undefined}
+                         label="입력개요: 대지·인접도로·배치제한영역" />
             </div>
             <figcaption className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
               <span className="flex items-center gap-1"><span className="h-0.5 w-4 border-t-2 border-dashed border-[var(--ml-site-boundary)]" aria-hidden />대지영역</span>
-              <span className="flex items-center gap-1"><span className="h-1 w-4 rounded bg-accent-strong" aria-hidden />인접도로</span>
-              <span className="flex items-center gap-1"><span className="size-3 rounded-sm bg-[var(--ml-text-muted)]/40" aria-hidden />배치제한영역</span>
+              {([["roads", "인접도로", "h-1 w-4 rounded bg-accent-strong"], ["restricted", "배치제한영역", "size-3 rounded-sm bg-[var(--ml-text-muted)]/40"],
+                 ["plan", "1안 배치", "size-3 rounded-sm bg-accent"]] as const).map(([k, t, sw]) => (
+                <label key={k} className="flex cursor-pointer items-center gap-1">
+                  <input type="checkbox" checked={layers[k]} disabled={k === "plan" && !p.results.length}
+                         onChange={(e) => setLayers((l) => ({ ...l, [k]: e.target.checked }))} className="size-3 accent-[var(--ml-accent)]" />
+                  <span className={sw} aria-hidden />{t}
+                </label>
+              ))}
             </figcaption>
           </figure>
           <div>
@@ -141,7 +150,8 @@ export default function ResultPage() {
                 onCheck={(v) => setChecked((c) => (v ? [...c, r.idx] : c.filter((x) => x !== r.idx)))}
                 on3D={() => open3D([r.idx])}
                 r={{ idx: r.idx, buildingType: `${KINDS[r.building_type] ?? "공동주택"}${r.shape ? ` · ${SHAPES[r.shape]}` : ""}`, far: r.far,
-                   units: `${r.households.toLocaleString("ko-KR")}${r.building_type === "officetel" ? "호" : "세대"}`, extra: ["동수·층수", `${r.building_count}동 · ${r.floors}층`] }} />
+                   units: `${r.households.toLocaleString("ko-KR")}${r.building_type === "officetel" ? "호" : "세대"}`, extra: [["동수·층수", `${r.building_count}동 · ${r.floors}층`],
+                     ["평균 일조시간", r.metrics?.sun_avg_h !== undefined ? `${r.metrics.sun_avg_h.toFixed(1)}시간` : "-"]] }} />
             ))}
           </div>
           <ResultGraph results={p.results} />

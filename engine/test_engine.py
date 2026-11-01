@@ -12,8 +12,11 @@ SITE = [[0, 0], [120, 0], [120, 90], [0, 90]]
 def test_limits_and_geometry():
     out = plan({"site": SITE, "zone": "제2종일반주거지역", "settings": SETTINGS})
     assert out["status"] == "done" and 1 <= len(out["results"]) <= 10
-    combos = [(r["building_count"], r["floors"]) for r in out["results"]]
-    assert len(combos) == len(set(combos)), f"동수·층수가 같은 안이 중복됨: {combos}"
+    combos = [(r["shape"], r["building_count"], r["floors"]) for r in out["results"]]
+    assert len(combos) == len(set(combos)), f"동타입·동수·층수가 같은 안이 중복됨: {combos}"
+    assert len({r["shape"] for r in out["results"]}) > 1, "'추천'이면 고르지 않은 동타입도 섞여야 한다"
+    only = plan({"site": SITE, "zone": "제2종일반주거지역", "settings": {**SETTINGS, "kind": "apartment"}})
+    assert {r["shape"] for r in only["results"]} == {"slab_I"}, "건물종류를 직접 고르면 고른 동타입만 쓴다"
     site = Polygon(SITE)
     inner = site.buffer(-SETTINGS["setback"] + 1e-6, join_style="mitre")
     for r in out["results"]:
@@ -58,7 +61,7 @@ def test_shapes_mix_kinds():
 def test_narrow_road_cuts_site_and_north_road_helps():
     narrow = plan({"site": SITE, "roads": [3, 0, 0, 0], "zone": "제2종일반주거지역", "settings": SETTINGS})
     assert narrow["results"][0]["metrics"]["net_site_area_m2"] == 120 * 90 - 120 * 0.5  # 3m 도로 → 0.5m 후퇴
-    low = {**SETTINGS, "max_floors": 8, "min_floors": 8, "far": 2000, "bcr": 100}  # 8층: 도로가 없으면 2줄, 북쪽 20m 도로면 3줄
+    low = {**SETTINGS, "max_floors": 8, "min_floors": 8, "far": 2000, "bcr": 100, "kind": "apartment"}  # 8층: 도로가 없으면 2줄, 북쪽 20m 도로면 3줄
     no_road = plan({"site": SITE, "zone": "제2종일반주거지역", "settings": low})
     north = plan({"site": SITE, "roads": [0, 0, 20, 0], "zone": "제2종일반주거지역", "settings": low})  # 변 2 = 북쪽
     assert north["results"][0]["building_count"] > no_road["results"][0]["building_count"], "북쪽 도로가 있으면 더 북쪽까지 지을 수 있어야 한다"

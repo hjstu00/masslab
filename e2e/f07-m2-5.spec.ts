@@ -1,4 +1,4 @@
-import { admin, expect, expectNoA11yViolations, login, newProjectWithSite, state, test } from "./helpers";
+import { admin, expect, expectNoA11yViolations, login, newProjectWithSite, state, test, calculate } from "./helpers";
 
 test.describe("F07 M2-5: 인접도로 자동설정·일조·알림", () => {
   test("F07-H1 지적도로 도로 폭을 채우고, 계산 뒤 일조 지표와 완료 알림을 본다", async ({ page }) => {
@@ -9,7 +9,7 @@ test.describe("F07 M2-5: 인접도로 자동설정·일조·알림", () => {
     await expect(page.getByText(/지적도의 도로 필지 폭으로 채웠습니다/)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/인접도로 직접설정 \([1-9]\d*개 변 지정\)/)).toBeVisible();
 
-    await page.getByRole("button", { name: "배치안 계산" }).click();
+    await calculate(page);
     await page.waitForURL(new RegExp(`/projects/${id}$`));
     await expect(page.getByRole("heading", { name: /배치안 \d+개/ })).toBeVisible({ timeout: 90_000 });
     const site = (await admin(`/rest/v1/sites?select=roads&project_id=eq.${id}`)).body[0];

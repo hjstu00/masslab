@@ -1,4 +1,4 @@
-import { admin, expect, expectNoA11yViolations, login, newProjectWithSite, state, test } from "./helpers";
+import { admin, expect, expectNoA11yViolations, login, newProjectWithSite, state, test, calculate } from "./helpers";
 
 test.describe("F04 M2: 합필·상세설정·동타입·결과 지표·인접도로", () => {
   test("F04-H1 맞닿은 필지를 더해 합필한다", async ({ page }) => {
@@ -43,7 +43,7 @@ test.describe("F04 M2: 합필·상세설정·동타입·결과 지표·인접도
     await page.getByText(/인접도로 직접설정/).click();
     await page.getByLabel("변 1 · ", { exact: false }).fill("3");
 
-    await page.getByRole("button", { name: "배치안 계산" }).click();
+    await calculate(page);
     await page.waitForURL(new RegExp(`/projects/${id}$`));
     await expect(page.getByRole("heading", { name: /배치안 \d+개/ })).toBeVisible({ timeout: 90_000 });
     await expect(page.getByText(/타워 Y형/).first()).toBeVisible();

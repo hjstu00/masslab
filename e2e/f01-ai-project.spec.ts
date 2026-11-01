@@ -1,4 +1,4 @@
-import { admin, expect, expectNoA11yViolations, login, newProjectWithSite, state, test } from "./helpers";
+import { admin, expect, expectNoA11yViolations, login, newProjectWithSite, state, test, calculate } from "./helpers";
 
 test.describe("F01 AI 배치안 만들기", () => {
   test("F01-H1~H3 대지 선택 → 계산 → 결과 → 상세 → 3D", async ({ page }) => {
@@ -9,7 +9,7 @@ test.describe("F01 AI 배치안 만들기", () => {
     await expect(page.getByLabel("용도지역")).toHaveValue("일반상업지역");
     await expectNoA11yViolations(page);
 
-    await page.getByRole("button", { name: "배치안 계산" }).click();
+    await calculate(page);
     await page.waitForURL(new RegExp(`/projects/${id}$`));
     await expect(page.getByRole("heading", { name: "배치안 10개" })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText("완료", { exact: true })).toBeVisible();
@@ -30,8 +30,8 @@ test.describe("F01 AI 배치안 만들기", () => {
   test("F01-E1 계산 버튼 두 번 → run 1개", async ({ page }) => {
     await login(page, state().users[0]);
     const id = await newProjectWithSite(page);
-    const btn = page.getByRole("button", { name: "배치안 계산" });
-    await btn.dblclick();
+    await page.getByRole("button", { name: "배치안 계산" }).click();
+    await page.getByRole("dialog", { name: "설정 확인" }).getByRole("button", { name: "계산 시작" }).dblclick();
     await page.waitForURL(new RegExp(`/projects/${id}$`));
     const runs = await admin(`/rest/v1/runs?select=id&project_id=eq.${id}`);
     expect(runs.body).toHaveLength(1);
@@ -40,7 +40,7 @@ test.describe("F01 AI 배치안 만들기", () => {
   test("F01-E2 계산 중 새로고침해도 완료로 바뀐다", async ({ page }) => {
     await login(page, state().users[0]);
     const id = await newProjectWithSite(page);
-    await page.getByRole("button", { name: "배치안 계산" }).click();
+    await calculate(page);
     await page.waitForURL(new RegExp(`/projects/${id}$`));
     await page.reload();
     await expect(page.getByRole("heading", { name: "배치안 10개" })).toBeVisible({ timeout: 60_000 });
@@ -103,10 +103,11 @@ test.describe("F01 AI 배치안 만들기", () => {
   test("F01-H5 결과 10안의 동수·층수 조합이 모두 다르다", async ({ page }) => {
     await login(page, state().users[0]);
     const id = await newProjectWithSite(page);
-    await page.getByRole("button", { name: "배치안 계산" }).click();
+    await calculate(page);
     await page.waitForURL(new RegExp(`/projects/${id}$`));
     await expect(page.getByRole("heading", { name: /배치안 \d+개/ })).toBeVisible({ timeout: 60_000 });
-    const combos = await page.locator("article dd").filter({ hasText: /\d+동 · \d+층/ }).allTextContents();
+    // 카드마다 '건물종류·동타입 + 동수·층수'(추천이면 동타입이 섞이므로 동타입까지 묶어 비교)
+    const combos = await page.locator("article").evaluateAll((as) => as.map((a) => [...a.querySelectorAll("dd")].map((d) => d.textContent).filter((t) => t && /동 ·|판상|타워|복도/.test(t)).join(" | ")));
     expect(combos.length).toBeGreaterThan(1);
     expect(new Set(combos).size).toBe(combos.length);
   });

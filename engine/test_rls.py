@@ -85,7 +85,8 @@ def main():
         st, res = call("GET", f"/rest/v1/runs?select=status,results(far,bcr,shape,metrics,sun_units)&project_id=eq.{pid}", token=a)
         assert res[0]["status"] == "done" and 1 <= len(res[0]["results"]) <= 10, res
         assert all(r["far"] <= 250 and r["bcr"] <= 60 and r["metrics"]["parking"] > 0 for r in res[0]["results"])
-        assert {r["shape"] for r in res[0]["results"]} == {"slab_I", "tower_Y"}, "동타입·지표가 결과에 저장돼야 한다"
+        # '추천'이면 고르지 않은 동타입도 섞이므로, 고른 두 동타입이 결과에 저장됐는지만 본다
+        assert {"slab_I", "tower_Y"} <= {r["shape"] for r in res[0]["results"]}, "동타입·지표가 결과에 저장돼야 한다"
         assert all(r["sun_units"] and "sun_units" not in r["metrics"] for r in res[0]["results"]), "세대별 일조는 따로 저장돼야 한다"
         # 합필 함수: 로그인 사용자만, 떨어진 필지는 거부
         st, merged = call("POST", "/rest/v1/rpc/merge_parcels", {"p_rings": [SQUARE, [[x + 120, y] for x, y in SQUARE]]}, a)

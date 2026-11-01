@@ -34,7 +34,7 @@ const TRASH_COLS: Column<Row>[] = [...COLS.slice(1), { key: "trash", label: "복
   </button>
 ) }];
 
-export function ProjectTable({ projects, caption, trash }: { projects: Project[]; caption: string; trash?: boolean }) {
+export function ProjectTable({ projects, caption, trash, pageSize }: { projects: Project[]; caption: string; trash?: boolean; pageSize?: number }) {
   const router = useRouter();
   const rows: Row[] = projects.map((p) => ({
     id: p.id, favorite: p.favorite, trash: !!p.deletedAt, no: p.no, type: p.type, status: p.status, name: p.name,
@@ -42,7 +42,7 @@ export function ProjectTable({ projects, caption, trash }: { projects: Project[]
   }));
   return (
     <div className="overflow-x-auto rounded-lg border border-border bg-bg">
-      <DataTable caption={caption} columns={trash ? TRASH_COLS : COLS} rows={rows}
+      <DataTable caption={caption} columns={trash ? TRASH_COLS : COLS} rows={rows} pageSize={pageSize}
         onRowClick={(r) => router.push(r.status === "draft" ? `/projects/${r.id}/setup` : `/projects/${r.id}`)}
         empty={trash ? <p>휴지통이 비어 있습니다.</p> : <div className="space-y-3"><p>아직 만든 프로젝트가 없어요.</p><NewProjectButton label="첫 프로젝트 만들기" /></div>} />
     </div>

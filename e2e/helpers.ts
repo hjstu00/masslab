@@ -54,6 +54,12 @@ export async function newProjectWithSite(page: Page) {
   return page.url().split("/projects/")[1].split("/")[0];
 }
 
+// 배치안 계산: 계산 버튼 → 설정 확인 창의 '계산 시작'
+export async function calculate(page: Page) {
+  await page.getByRole("button", { name: "배치안 계산" }).click();
+  await page.getByRole("dialog", { name: "설정 확인" }).getByRole("button", { name: "계산 시작" }).click();
+}
+
 export async function expectNoA11yViolations(page: Page) {
   // 색 전환(transition) 중간 색을 대비 검사가 잡지 않도록, 진행 중인 애니메이션이 끝난 뒤 검사한다.
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));

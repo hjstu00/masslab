@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { admin, expect, expectNoA11yViolations, login, newProjectWithSite, state, test } from "./helpers";
+import { admin, expect, expectNoA11yViolations, login, newProjectWithSite, state, test, calculate } from "./helpers";
 
 test.describe("F05 M2-3: 그리기·목록 관리·정렬·비교·보고서", () => {
   test("F05-H1 사업영역과 배치제한영역을 직접 그린다", async ({ page }) => {
@@ -63,7 +63,7 @@ test.describe("F05 M2-3: 그리기·목록 관리·정렬·비교·보고서", (
   test("F05-H3 정렬, 보고서 xlsx, 4개까지 3D 비교", async ({ page, context }) => {
     await login(page, state().users[0]);
     const id = await newProjectWithSite(page);
-    await page.getByRole("button", { name: "배치안 계산" }).click();
+    await calculate(page);
     await page.waitForURL(new RegExp(`/projects/${id}$`));
     await expect(page.getByRole("heading", { name: /배치안 \d+개/ })).toBeVisible({ timeout: 90_000 });
 

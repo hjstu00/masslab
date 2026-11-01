@@ -43,7 +43,10 @@ export default function HomePage() {
         </div>
         <div className="flex items-start gap-3 rounded-lg border border-border bg-surface p-5">
           <FileUp className="size-5 text-muted" aria-hidden />
-          <div><p className="font-semibold">CAD 불러오기</p><p className="text-sm text-muted">DXF 도면에서 대지 경계와 동 평면을 읽습니다. (준비 중)</p></div>
+          <div>
+            <p className="font-semibold">CAD 사업영역 불러오기</p>
+            <p className="text-sm text-muted">새 프로젝트의 대지 설정 화면에서 &lsquo;DXF 불러오기&rsquo;로 사업영역(닫힌 폴리라인)을 읽습니다. 동 평면 불러오기는 준비 중입니다.</p>
+          </div>
         </div>
       </section>
 

@@ -1,11 +1,11 @@
 import fs from "node:fs";
-import { expect, login, newProjectWithSite, state, test } from "./helpers";
+import { expect, login, newProjectWithSite, state, test, calculate } from "./helpers";
 
 test.describe("F10 M2-8: 조망 점수·통합특별시 조례", () => {
   test("F10-H1 결과에 조망 점수가 나오고 세대별 표에 들어간다", async ({ page }) => {
     await login(page, state().users[0]);
     const id = await newProjectWithSite(page);
-    await page.getByRole("button", { name: "배치안 계산" }).click();
+    await calculate(page);
     await page.waitForURL(new RegExp(`/projects/${id}$`));
     await expect(page.getByRole("heading", { name: /배치안 \d+개/ })).toBeVisible({ timeout: 120_000 });
     await page.getByRole("tab", { name: "조망 점수" }).click();
@@ -27,6 +27,6 @@ test.describe("F10 M2-8: 조망 점수·통합특별시 조례", () => {
     const hit = page.getByRole("list", { name: "검색 결과" }).getByRole("button").filter({ hasText: "서구 치평동 1200" }).first();
     await hit.click();
     await expect(page.getByRole("link", { name: /\(구\)광주광역시 도시계획 조례/ })).toBeVisible();
-    await expect(page.getByText(/현재 효력과 통합특별시 조례 제정 여부를 확인하세요/)).toBeVisible();
+    await expect(page.getByText(/통합특별시 도시계획 조례 없음\). 현재 효력을 확인하세요/)).toBeVisible();
   });
 });

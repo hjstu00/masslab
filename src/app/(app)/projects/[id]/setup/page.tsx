@@ -2,9 +2,10 @@
 import { PenLine, Plus, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AddressSearch } from "@/components/address-search";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/dialog";
 import { NumberField } from "@/components/ui/field";
 import { Banner } from "@/components/ui/status";
 import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs";
@@ -36,13 +37,20 @@ export default function SetupPage() {
   const [crs, setCrs] = useState<keyof typeof CAD_CRS>("EPSG:5186");
   const [picking, setPicking] = useState(false);
   const [running, setRunning] = useState(false);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "invalid" | "error">("idle");
+  const lastSaved = useRef("");
+  const started = useRef(false); // 계산 시작을 두 번 눌러도 한 번만 보낸다
 
+  // 개발 모드에서는 효과가 두 번 돌아 불러오기가 두 번 나간다. 정리된 쪽의 늦은 응답이 사용자가 고친 값을 덮지 않게 버린다.
   useEffect(() => {
+    let alive = true;
     getProject(id).then((p) => {
+      if (!alive) return;
       if (!p) return router.replace("/projects");
       setSite(p.site);
       setS(p.settings ?? (p.site ? defaultSettings(p.site.zone, p.site.address) : null));
     });
+    return () => { alive = false; };
   }, [id, router]);
 
   async function pick([lon, lat]: [number, number]) {
@@ -162,6 +170,31 @@ export default function SetupPage() {
     site?.roads.some((w) => !inRange(w, 0, 100)) && "도로 폭은 0~100m 로 입력하세요.",
   ].filter((x): x is string => !!x);
 
+  // 자동 저장: 조건(4탭)과 도로 폭을 바꾸면 0.8초 뒤 저장한다. 범위를 벗어난 값은 DB 가 받지 않으므로 저장하지 않고 표시만 한다.
+  // 처음 불러온 값은 저장하지 않는다(lastSaved 가 비어 있으면 기준만 잡는다).
+  const snap = site && s ? JSON.stringify({ s, roads: site.roads }) : "";
+  async function persist() {
+    if (!site || !s || !snap || snap === lastSaved.current || problems.length) return;
+    setSaveState("saving");
+    try {
+      await saveSettings(id, s);
+      await saveSite(id, site);
+      lastSaved.current = snap;
+      setSaveState("saved");
+    } catch {
+      setSaveState("error");
+    }
+  }
+  useEffect(() => {
+    if (!snap) return;
+    if (!lastSaved.current) { lastSaved.current = snap; return; }
+    if (snap === lastSaved.current) return;
+    if (problems.length) { setSaveState("invalid"); return; }
+    const t = setTimeout(persist, 800);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [snap, problems.length]);
+
   const field = (k: NumKey) => s && R && (
     <NumberField key={k} label={R[k].label} unit={R[k].unit} value={s[k]} onChange={set(k)} min={R[k].min} max={R[k].max} step={R[k].step} hint={R[k].hint} />
   );
@@ -171,7 +204,8 @@ export default function SetupPage() {
   const setMix = (i: number, k: "area" | "ratio") => (v: number) => s && set("unitMix")(s.unitMix.map((m, j) => (j === i ? { ...m, [k]: v } : m)));
 
   async function run() {
-    if (!site || !s) return;
+    if (!site || !s || started.current) return;
+    started.current = true;
     setRunning(true);
     try {
       // 주변 기존 건물은 계산할 때마다 새로 받는다(일조 장애물). 못 받으면 빼고 계산한다(결과 화면에 반영 동수가 보인다).
@@ -184,6 +218,7 @@ export default function SetupPage() {
     } catch (e) {
       setMsg((e as Error).message);
       setRunning(false);
+      started.current = false;
     }
   }
 
@@ -347,8 +382,41 @@ export default function SetupPage() {
 
         <div className="mt-auto space-y-2">
           {problems.map((p) => <p key={p} className="text-xs text-danger" role="alert">{p}</p>)}
-          <Button className="w-full" size="lg" disabled={!site || !s || problems.length > 0} loading={running} onClick={run}>배치안 계산</Button>
-          <Button className="w-full" variant="ghost" onClick={() => router.push("/projects")}>나중에 하기</Button>
+          <p className="text-xs text-muted" role="status" aria-live="polite">
+            {{ idle: "조건을 바꾸면 자동으로 저장합니다.", saving: "저장 중…", saved: "자동 저장됨", invalid: "범위를 벗어난 값이 있어 저장하지 않았습니다.",
+               error: "저장하지 못했습니다. 연결을 확인하세요." }[saveState]}
+          </p>
+          {site && s && (
+            <ConfirmDialog title="설정 확인" description="아래 조건으로 배치안 10개를 계산합니다." confirmLabel="계산 시작" onConfirm={run}
+              trigger={<Button className="w-full" size="lg" disabled={problems.length > 0} loading={running}>배치안 계산</Button>}>
+              <dl className="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1.5 text-sm">
+                {([
+                  ["대지", `${site.address} · ${n1(site.areaM2)}㎡${site.pnus.length > 1 ? ` (${site.pnus.length}필지)` : ""}`],
+                  ["용도지역", site.zone],
+                  ["건폐율·용적률", `${s.bcr}% · ${s.far}%${ord ? ` (${ord.source})` : " (시행령 상한)"}`],
+                  ["층수·층고", `${s.minFloors}~${s.maxFloors}층 · ${s.floorHeight}m`],
+                  ["이격", `대지안의 공지 ${s.setback}m · 인동거리 ${s.spacingRatio}H · 옆 동 ${s.sideGap}m${s.northSunlight ? " · 정북일조" : ""}`],
+                  ["건물종류", KINDS[s.buildingKind] + (s.buildingKind === "auto" ? " (판상·타워형 섞어 시도)" : "")],
+                  ["동타입", s.shapes.map((t) => `${SHAPES[t.shape]} ${t.unitsPerFloor}세대`).join(", ")],
+                  ["세대타입", s.unitMix.map((m) => `${m.area}㎡ ${m.ratio}%`).join(", ")],
+                  ["인접도로", `${site.roads.filter((w) => w > 0).length}개 변`],
+                  ["배치제한영역", `${site.restricted.length}곳`],
+                ] as const).map(([k, v]) => (
+                  <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="break-words">{v}</dd></div>
+                ))}
+              </dl>
+              {site.keywords.some((k) => k.includes("지구단위계획")) && (
+                <p className="mt-3 text-xs text-warning">지구단위계획구역 안의 대지입니다. 한도를 결정도서와 맞췄는지 확인하세요.</p>
+              )}
+            </ConfirmDialog>
+          )}
+          {!(site && s) && <Button className="w-full" size="lg" disabled>배치안 계산</Button>}
+          <div className="grid grid-cols-2 gap-2">
+            <ConfirmDialog title="조건 초기화" description="건축 조건(기본설정·건축개요·동타입·세대타입)을 이 대지의 기본값으로 되돌립니다. 대지와 도로 폭은 그대로 둡니다."
+              confirmLabel="초기화" danger onConfirm={() => site && setS(defaultSettings(site.zone, site.address))}
+              trigger={<Button variant="secondary" disabled={!site || !s}>조건 초기화</Button>} />
+            <Button variant="ghost" onClick={async () => { await persist(); router.push("/projects"); }}>저장하고 나가기</Button>
+          </div>
         </div>
       </aside>
     </main>

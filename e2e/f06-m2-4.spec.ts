@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { expect, expectNoA11yViolations, login, newProjectWithSite, state, test } from "./helpers";
+import { expect, expectNoA11yViolations, login, newProjectWithSite, state, test, calculate } from "./helpers";
 
 test.describe("F06 M2-4: 입력개요·DXF·3D 동기화", () => {
   test("F06-H1 입력개요 범례, 배치도 DXF, 3D 시점 동기화·방위표·이미지 저장", async ({ page, context }) => {
@@ -7,7 +7,7 @@ test.describe("F06 M2-4: 입력개요·DXF·3D 동기화", () => {
     const id = await newProjectWithSite(page);
     await page.getByText(/인접도로 직접설정/).click();
     await page.getByLabel(/^변 1 · /).fill("8");
-    await page.getByRole("button", { name: "배치안 계산" }).click();
+    await calculate(page);
     await page.waitForURL(new RegExp(`/projects/${id}$`));
     await expect(page.getByRole("heading", { name: /배치안 \d+개/ })).toBeVisible({ timeout: 90_000 });
     await expect(page.getByRole("img", { name: "입력개요: 대지·인접도로·배치제한영역" })).toBeVisible();

@@ -33,7 +33,7 @@
 
 ```
 node scripts/runtime.mjs check      # 타입 검사 + lint + 엔진 검사
-node scripts/runtime.mjs test       # 브라우저 자동 테스트 30개
+node scripts/runtime.mjs test       # 브라우저 자동 테스트 33개
 node scripts/runtime.mjs test-rls   # 실제 Supabase 접근 규칙·계산 큐 검사
 node scripts/runtime.mjs migrate    # DB 마이그레이션 (supabase/migrations/ 에 새 파일 추가 후)
 node scripts/runtime.mjs where      # 런타임·가상환경 위치

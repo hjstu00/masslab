@@ -37,7 +37,7 @@ export default function ProjectsPage() {
         </div>
         {/* 탭이 가리키는 내용 영역(aria-controls 대상)이 있어야 한다: BUG-001 */}
         <TabsContent value={tab}>
-          {projects === undefined ? <div className="h-60 animate-pulse rounded-lg bg-surface" aria-busy="true" /> : <ProjectTable caption="프로젝트 목록" projects={shown} trash={tab === "trash"} />}
+          {projects === undefined ? <div className="h-60 animate-pulse rounded-lg bg-surface" aria-busy="true" /> : <ProjectTable caption="프로젝트 목록" projects={shown} trash={tab === "trash"} pageSize={20} />}
         </TabsContent>
       </Tabs>
     </main>

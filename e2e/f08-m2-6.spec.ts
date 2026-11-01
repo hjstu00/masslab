@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { expect, expectNoA11yViolations, login, newProjectWithSite, state, test } from "./helpers";
+import { expect, expectNoA11yViolations, login, newProjectWithSite, state, test, calculate } from "./helpers";
 
 test.describe("F08 M2-6: 조례 한도·주변 건물 일조·세대별 일조·파일", () => {
   test("F08-H1 서울 조례 기본값 → 주변 건물 반영 계산 → 세대별 일조 → 파일 화면", async ({ page }) => {
@@ -13,7 +13,7 @@ test.describe("F08 M2-6: 조례 한도·주변 건물 일조·세대별 일조·
     await expect(page.getByLabel("용적률")).toHaveValue("800");
     await expectNoA11yViolations(page);
 
-    await page.getByRole("button", { name: "배치안 계산" }).click();
+    await calculate(page);
     await page.waitForURL(new RegExp(`/projects/${id}$`));
     await expect(page.getByRole("heading", { name: /배치안 \d+개/ })).toBeVisible({ timeout: 120_000 });
     await expect(page.getByText(/^[1-9]\d*동 반영 \(실제 높이 \d+동\)$/)).toBeVisible();

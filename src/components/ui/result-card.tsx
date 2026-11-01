@@ -1,12 +1,13 @@
 "use client";
 import { Box } from "lucide-react";
+import { Fragment } from "react";
 
 export type ResultSummary = {
   idx: number;
   buildingType: string;
   far: number;
   units: string;
-  extra: [string, string];
+  extra: [string, string][];
 };
 
 // 카드 본문은 링크, 체크박스와 3D 버튼은 별도로 초점을 받는다.
@@ -39,7 +40,7 @@ export function ResultCard({ r, href, thumb, checked, onCheck, on3D, disabledChe
         <dt className="text-muted">건물종류</dt><dd className="text-right text-fg">{r.buildingType}</dd>
         <dt className="text-muted">달성용적률</dt><dd className="text-right font-semibold tabular-nums text-fg">{r.far.toFixed(2)}%</dd>
         <dt className="text-muted">세대·호수</dt><dd className="text-right tabular-nums text-fg">{r.units}</dd>
-        <dt className="text-muted">{r.extra[0]}</dt><dd className="text-right tabular-nums text-fg">{r.extra[1]}</dd>
+        {r.extra.map(([k, v]) => <Fragment key={k}><dt className="text-muted">{k}</dt><dd className="text-right tabular-nums text-fg">{v}</dd></Fragment>)}
       </dl>
     </article>
   );

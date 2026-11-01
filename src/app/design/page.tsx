@@ -143,7 +143,7 @@ export default function DesignPage() {
           {[1, 2, 3, 4, 5].map((i) => (
             <ResultCard key={i} href="#" thumb={<Thumb seed={i} />} checked={checked.includes(i)} onCheck={toggle(i)} on3D={() => {}}
               disabledCheck={checked.length >= 4}
-              r={{ idx: i, buildingType: i === 5 ? "오피스텔" : "아파트", far: 731.7 - i * 21.3, units: i === 5 ? "1,088호" : `${986 - i * 20}세대`, extra: i === 5 ? ["근생면적", "6,492㎡"] : ["평균 일조", "-"] }} />
+              r={{ idx: i, buildingType: i === 5 ? "오피스텔" : "아파트", far: 731.7 - i * 21.3, units: i === 5 ? "1,088호" : `${986 - i * 20}세대`, extra: [i === 5 ? ["근생면적", "6,492㎡"] : ["평균 일조", "-"]] }} />
           ))}
         </div>
       </Section>

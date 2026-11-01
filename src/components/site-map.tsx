@@ -14,7 +14,7 @@ import VectorSource from "ol/source/Vector";
 import Draw from "ol/interaction/Draw";
 import { fromLonLat, toLonLat } from "ol/proj";
 import { Fill, Stroke, Style, Text } from "ol/style";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const SEOUL_CITY_HALL: [number, number] = [126.9779, 37.5663];
 
@@ -31,6 +31,8 @@ export function SiteMap({ ring, roads, restricted, draw, onDraw, onPick, label }
   pickRef.current = draw ? undefined : onPick;
   const drawRef = useRef(onDraw);
   drawRef.current = onDraw;
+  const base = useRef<TileLayer | null>(null);
+  const [view, setView] = useState<"map" | "cadastral">("map"); // 지적도: 배경지도를 끄고 필지 경계만 본다
 
   useEffect(() => {
     const css = getComputedStyle(document.documentElement);
@@ -38,7 +40,7 @@ export function SiteMap({ ring, roads, restricted, draw, onDraw, onPick, label }
     map.current = new Map({
       target: el.current!,
       layers: [
-        new TileLayer({ source: new XYZ({ url: "/api/geo/tile/{z}/{y}/{x}", maxZoom: 19, attributions: "© 브이월드" }) }),
+        (base.current = new TileLayer({ source: new XYZ({ url: "/api/geo/tile/{z}/{y}/{x}", maxZoom: 19, attributions: "© 브이월드" }) })),
         new ImageLayer({ minZoom: 16, source: new ImageWMS({ url: "/api/geo/wms", params: { LAYERS: "lp_pa_cbnd_bubun" }, ratio: 1 }) }),
         new VectorLayer({
           source: src.current,
@@ -92,5 +94,19 @@ export function SiteMap({ ring, roads, restricted, draw, onDraw, onPick, label }
     map.current?.getView().fit(poly.getExtent(), { padding: [80, 80, 80, 80], maxZoom: 18, duration: 200 });
   }, [ring]);
 
-  return <div ref={el} role="application" aria-label={label} className="size-full min-h-[420px] bg-sunken" />;
+  useEffect(() => { base.current?.setVisible(view === "map"); }, [view]);
+
+  return (
+    <div className="relative size-full min-h-[420px]">
+      <div ref={el} role="application" aria-label={label} className="size-full min-h-[420px] bg-sunken" />
+      <div role="group" aria-label="지도 종류" className="absolute right-3 top-3 inline-flex rounded-md bg-surface/90 p-1 shadow-card">
+        {([["map", "지도"], ["cadastral", "지적도"]] as const).map(([v, t]) => (
+          <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}
+                  className={`h-7 rounded px-3 text-xs ${view === v ? "bg-accent font-semibold text-on-accent" : "text-muted hover:text-fg"} focus-visible:outline-2 focus-visible:outline-accent`}>
+            {t}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 }

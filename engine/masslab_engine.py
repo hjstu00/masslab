@@ -309,7 +309,12 @@ def plan(req: dict) -> dict:
 
     cache = {}
     cands = []
-    for t in s["shapes"]:
+    # '추천'(건물종류 auto)이면 고르지 않은 판상·타워형도 층당 4세대로 함께 시도해 안을 다양하게 한다(원본도 다른 형태를 섞는다).
+    # 복도식은 소형 세대용이라 사용자가 고른 경우에만 쓴다.
+    picked_shapes = {t["shape"] for t in s["shapes"]}
+    extra = [{"shape": sh, "units_per_floor": 4} for sh in ("slab_I", "slab_L", "tower_T", "tower_Y")
+             if s["kind"] == "auto" and sh not in picked_shapes]
+    for t in s["shapes"] + extra:
         upf = t["units_per_floor"]
         tmpl = footprint(t["shape"], avg_area, upf)
         fp_one = tmpl.area
