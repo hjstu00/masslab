@@ -3,6 +3,9 @@
     python scripts/fetch_ordinances.py      # → src/lib/ordinances.json
     (조문이 '별표 N 과 같다'면 HWP 첨부를 읽으므로 olefile 이 있으면 좋다: uv run --with olefile python scripts/fetch_ordinances.py)
 
+이름으로 못 찾거나 다른 지역 조례가 나오면 국가법령정보 OPEN API 로 '지자체기관명'이 정확히 그 시군인 계획 조례를 찾는다.
+API 는 .env.local 의 LAW_OC(open.law.go.kr 가입 ID)와 등록된 접속 IP 가 있어야 한다.
+
 원문에서 읽은 값만 넣는다. 조문을 못 찾거나 읽지 못한 지역은 표에서 빠지고(앱은 시행령 상한을 쓴다), 실행 끝에 목록을 출력한다.
 "(단, ...)" 같은 예외는 note 에 원문 그대로 남긴다(앱은 기본값을 쓰고 예외를 화면에 보여 준다).
 """
@@ -88,6 +91,28 @@ OVERRIDES = {
 def get(url):
     with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=40) as r:
         return r.read().decode("utf-8", "ignore")
+
+
+def law_oc():
+    env = pathlib.Path(__file__).resolve().parent.parent / ".env.local"
+    m = re.search(r"^LAW_OC=(\S+)", env.read_text(encoding="utf-8"), re.M) if env.exists() else None
+    return m.group(1) if m else None
+
+
+def text_by_api(org):
+    """OPEN API: 지자체기관명이 org 인 'OO(도시·군·관리)계획 조례'를 찾아 본문을 돌려준다. (일련번호, 글자, 조례 이름, 시행일)"""
+    oc = law_oc()
+    if not oc:
+        raise LookupError("이름으로 못 찾음(LAW_OC 없음)")
+    q = urllib.parse.quote(org.split(" ")[-1] + " 계획 조례")
+    x = get(f"https://www.law.go.kr/DRF/lawSearch.do?OC={oc}&target=ordin&type=XML&display=100&query={q}")
+    for mst, name, who in re.findall(r"<자치법규일련번호>(\d+)</자치법규일련번호><자치법규명><!\[CDATA\[(.*?)\]\]></자치법규명>.*?<지자체기관명>(.*?)</지자체기관명>", x, re.S):
+        if who == org and re.fullmatch(r"\S+?\s*(?:도시|군|관리)?\s*계획\s*조례(?:\s*\[.*\])?", name.strip()):
+            b = get(f"https://www.law.go.kr/DRF/lawService.do?OC={oc}&target=ordin&MST={mst}&type=XML")
+            day = re.search(r"<시행일자>(\d{4})(\d{2})(\d{2})</시행일자>", b)
+            t = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", b.replace("<![CDATA[", "").replace("]]>", ""))))
+            return mst, t, re.sub(r"\s*\[.*\]$", "", name.strip()), f"{day.group(1)}. {int(day.group(2))}. {int(day.group(3))}" if day else ""
+    raise LookupError("OPEN API 에서도 계획 조례를 찾지 못함")
 
 
 def text_of(name, raw=False):
@@ -187,6 +212,7 @@ def main():
     table, missing = {}, []
     for prefix, cands in TARGETS.items():
         try:
+            via_api = None
             for name in cands:
                 try:
                     seq, t, h = text_of(name, raw=True)
@@ -194,15 +220,18 @@ def main():
                 except LookupError:
                     continue
             else:
-                raise LookupError("조례를 찾지 못함")
+                t = ""
             # 같은 이름 시군이 다른 도·광역시에 있을 수 있다(강원·경남 고성군). 조례 머리 '[○○도○○군조례 제…호' 의 시도가 맞는지 본다.
             sido = prefix.split(" ")[0]
-            if " " in prefix and prefix not in OLD_GWANGJU and sido not in t[:400].replace(" ", ""):
-                raise LookupError(f"다른 지역 조례로 보임: {re.sub(chr(32) + '+', ' ', t[:120]).strip()}")
+            if not t or (" " in prefix and prefix not in OLD_GWANGJU and sido not in t[:400].replace(" ", "")):
+                if " " not in prefix:
+                    raise LookupError("조례를 찾지 못함")
+                seq, t, name, via_api = text_by_api(prefix)  # 이름 조회 실패·다른 지역 → OPEN API 로 기관명을 맞춰 찾는다
+                h = ""
             head = re.search(r"\[시행\s*([\d. ]+)\]", t)
-            entry = {"name": ("(구)" if prefix in OLD_GWANGJU else "") + name, "seq": seq,
-                     **({"old": "전남광주통합특별시 출범 전 (구)광주광역시 조례입니다. 현재 효력과 통합특별시 조례 제정 여부를 확인하세요."}
-                        if prefix in OLD_GWANGJU else {}), "effective": head.group(1).strip(" .") if head else "", "bcr": {}, "far": {}}
+            entry = {"name": ("(구)" if prefix in OLD_GWANGJU else "") + name, "seq": seq, **({"api": True} if via_api else {}),
+                     **({"old": "전남광주통합특별시 출범 전 (구)광주광역시 조례입니다(2026-11-01 법령정보센터 OPEN API 확인: 통합특별시 도시계획 조례 없음). 현재 효력을 확인하세요."}
+                        if prefix in OLD_GWANGJU else {}), "effective": via_api or (head.group(1).strip(" .") if head else ""), "bcr": {}, "far": {}}
             for key, word in (("bcr", "건폐율"), ("far", "용적률")):
                 art, body = article(t, word)
                 if body:
