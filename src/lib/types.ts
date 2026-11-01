@@ -51,6 +51,7 @@ export type Metrics = {
   mix: { area: number; count: number }[];
   sun_avg_h?: number; // 동지 08~16시 평균 일조시간(M2-5 부터)
   sun_lt2_pct?: number; // 09~15시 연속 2시간 미만 세대 비율(%)
+  view_avg?: number; // 평균 조망 점수(0~100, M2-8 부터)
 };
 
 export type Result = {

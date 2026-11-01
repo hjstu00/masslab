@@ -15,6 +15,7 @@ const METRICS: { key: string; label: string; get: (r: Result) => number | undefi
   { key: "park", label: "주차대수", get: (r) => r.metrics?.parking, fmt: (v) => `${n(v)}대` },
   { key: "sun", label: "평균 일조시간", get: (r) => r.metrics?.sun_avg_h, fmt: (v) => `${n(v, 1)}시간` },
   { key: "sun2", label: "일조 2시간 미만", get: (r) => r.metrics?.sun_lt2_pct, fmt: (v) => `${n(v, 1)}%` },
+  { key: "view", label: "조망 점수", get: (r) => r.metrics?.view_avg, fmt: (v) => `${n(v, 1)}점` },
   { key: "cost", label: "추정공사비", get: (r) => r.metrics?.cost_kkrw, fmt: (v) => `${n(v / 100_000, 1)}억원` },
 ];
 

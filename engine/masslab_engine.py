@@ -23,6 +23,7 @@ SHAPES = ("slab_I", "slab_L", "tower_T", "tower_Y", "corridor_I", "corridor_L")
 KINDS = ("auto", "apartment", "multi_family", "officetel")
 # shortcut: 공사비 단가 고정(천원/㎡, 2026년 공동주택 표준 수준 가정). 지역·등급별 단가가 필요해지면 설정값으로 뺀다.
 COST_PER_M2 = 2_600
+VIEW_R = 100.0  # 조망: 이 거리 안의 건물만 시야를 가린다고 본다(m)
 
 
 def footprint(shape: str, unit_area: float, n: int) -> Polygon:
@@ -99,7 +100,9 @@ def parking(kind: str, mix: list, gfa: float) -> int:
 def sunlight(buildings: list, upf: int, floor_height: float, lat: float, neighbors: list = ()) -> dict:
     """동지 일조(진태양시 08~16시, 10분 간격). 세대마다 동의 가장 남쪽을 향한 벽에 창 하나를 두고,
     다른 동과 주변 기존 건물(neighbors: [{coords, height}])에 가리는지 본다. 지형과 자기 동이 만드는 그림자는 보지 않는다(L·T·Y형은 근사).
-    반환: 평균 일조시간(08~16시 합계), 09~15시 연속 2시간 미만 세대 비율(%), 세대별 [동, 층, 호, 합계 시간, 최장 연속 시간]."""
+    조망: 창에서 바깥 법선 ±60° 를 10° 간격 13방향으로 수평으로 보아, 100m 안에 창보다 높은 건물이 가로막지 않은 방향의 비율(0~100).
+    반환: 평균 일조시간(08~16시 합계), 09~15시 연속 2시간 미만 세대 비율(%), 평균 조망 점수,
+          세대별 [동, 층, 호, 합계 시간, 최장 연속 시간, 조망 점수]."""
     pts, z, own, nrm = [], [], [], []
     ea, eb, eh, eid = [], [], [], []
     for j, nb in enumerate(neighbors):  # 주변 건물: 장애물만. id 는 음수라 어느 세대의 '자기 동'과도 같지 않다
@@ -152,13 +155,27 @@ def sunlight(buildings: list, upf: int, floor_height: float, lat: float, neighbo
         hit = ok & (sd > 0) & (u >= 0) & (u <= 1) & (OWN[:, None] != ID[None]) & (Z[:, None] + sd * tan_e < H[None])
         lit[ti] = faces & ~hit.any(1)
     hours = lit.sum(0) / 6
+    view = np.zeros(len(P))
+    base = np.arctan2(NRM[:, 1], NRM[:, 0])
+    for deg in range(-60, 61, 10):
+        a = base + math.radians(deg)
+        dx, dy = np.cos(a)[:, None], np.sin(a)[:, None]  # 세대마다 방향이 다르다(N, 1)
+        den = dx * E[None, :, 1] - dy * E[None, :, 0]
+        AP = A[None] - P[:, None]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            sd = (AP[..., 0] * E[None, :, 1] - AP[..., 1] * E[None, :, 0]) / den
+            u = (AP[..., 0] * dy - AP[..., 1] * dx) / den
+        hit = (np.abs(den) > 1e-12) & (sd > 0) & (sd < VIEW_R) & (u >= 0) & (u <= 1) & (OWN[:, None] != ID[None]) & (H[None] > Z[:, None])
+        view += ~hit.any(1)
+    view = view / 13 * 100
     win = lit[(times > 9) & (times < 15)]  # 09~15시
     run = best_run = np.zeros(len(P), int)
     for row in win:
         run = np.where(row, run + 1, 0)
         best_run = np.maximum(best_run, run)
     return {"sun_avg_h": round(float(hours.mean()), 2), "sun_lt2_pct": round(float((best_run < 12).mean() * 100), 1),
-            "sun_units": [[*u, round(float(h), 2), round(float(r) / 6, 2)] for u, h, r in zip(units, hours, best_run)]}
+            "view_avg": round(float(view.mean()), 1),
+            "sun_units": [[*u, round(float(h), 2), round(float(r) / 6, 2), round(float(v), 1)] for u, h, r, v in zip(units, hours, best_run, view)]}
 
 
 def num(v, lo, hi):

@@ -145,7 +145,7 @@ export default function ResultPage() {
             ))}
           </div>
           <ResultGraph results={p.results} />
-          <Banner kind="warning" title="참고용 결과입니다">공공데이터와 일반 법규로 계산했습니다. 건폐율·용적률 기본값은 지자체 도시계획 조례(서울·부산·경기) 표에서 가져오며, 지구단위계획은 반영하지 않았습니다. 주차대수는 법정 최소 근사입니다.</Banner>
+          <Banner kind="warning" title="참고용 결과입니다">공공데이터와 일반 법규로 계산했습니다. 건폐율·용적률 기본값은 지자체 도시계획 조례 표(전국 160개 지역, 일부 시군 제외)에서 가져오며, 지구단위계획은 반영하지 않았습니다. 주차대수는 법정 최소 근사입니다.</Banner>
         </section>
       )}
     </main>

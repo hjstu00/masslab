@@ -2,13 +2,14 @@ import ORD from "./ordinances.json";
 import type { Settings } from "./types";
 
 type Limit = { v: number; apt?: number; note?: string };
-type Ordinance = { name: string; seq: string; effective: string; bcr_article?: string; far_article?: string;
+type Ordinance = { name: string; seq: string; effective: string; bcr_article?: string; far_article?: string; old?: string;
   bcr: Record<string, Limit>; far: Record<string, Limit> };
 
 /** 주소에 맞는 지자체 도시계획 조례의 한도(서울·부산·경기 31개 시군, scripts/fetch_ordinances.py 로 원문에서 만든 표).
  *  공동주택 값이 따로 있으면 그 값을 쓴다. 표에 없는 지역·용도지역은 null(시행령 상한을 쓴다). */
 export function ordinanceLimit(address: string, zone: string) {
-  const key = Object.keys(ORD).find((k) => address.startsWith(k + " "));
+  // 가장 긴 접두어: '인천광역시 강화군' 처럼 군 조례가 따로 있으면 광역시 조례보다 앞선다
+  const key = Object.keys(ORD).filter((k) => address.startsWith(k + " ")).sort((a, b) => b.length - a.length)[0];
   if (!key) return null;
   const o = (ORD as Record<string, Ordinance>)[key];
   const b = o.bcr[zone], f = o.far[zone];
@@ -16,7 +17,7 @@ export function ordinanceLimit(address: string, zone: string) {
   return {
     bcr: b ? (b.apt ?? b.v) : undefined, far: f ? (f.apt ?? f.v) : undefined,
     source: `${o.name} ${[b && o.bcr_article, f && o.far_article].filter(Boolean).join("·")} (${o.effective} 시행)`,
-    notes: [b?.note && `건폐율: ${b.note}`, f?.note && `용적률: ${f.note}`].filter((x): x is string => !!x),
+    notes: [o.old, b?.note && `건폐율: ${b.note}`, f?.note && `용적률: ${f.note}`].filter((x): x is string => !!x),
     url: `https://www.law.go.kr/ordinInfoP.do?ordinSeq=${o.seq}`,
   };
 }

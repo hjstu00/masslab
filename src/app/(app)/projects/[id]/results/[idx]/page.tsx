@@ -34,6 +34,7 @@ export default function ResultDetailPage() {
     ["건물종류·동타입", `${KINDS[r.building_type] ?? "아파트"}${r.shape ? ` · ${SHAPES[r.shape]}` : ""}`],
     ["평균 일조시간(동지)", m?.sun_avg_h !== undefined ? `${n(m.sun_avg_h, 1)}시간` : dash],
     ["일조 2시간 미만 세대", m?.sun_lt2_pct !== undefined ? `${n(m.sun_lt2_pct, 1)}%` : dash],
+    ["평균 조망 점수", m?.view_avg !== undefined ? `${n(m.view_avg, 1)}점 / 100` : dash],
     ["동 방향", r.angle === 0 ? "정남향" : `정남에서 ${Math.abs(r.angle)}° ${r.angle > 0 ? "동" : "서"}쪽`],
   ];
 
@@ -81,7 +82,8 @@ export default function ResultDetailPage() {
           <p className="mt-3 text-xs text-muted">
             연면적은 동 바닥면적 × 층수로 계산한 근사값이고, 지하·필로티를 계산하지 않아 실용적률은 용적률과 같습니다.
             주차대수는 주택건설기준 규정의 법정 최소(특별시 기준) 근사, 공사비는 ㎡당 260만원 가정입니다.
-            일조는 동지 진태양시 08~16시 합계와 09~15시 연속 2시간 기준이며, 대지 밖 건물과 지형은 반영하지 않았습니다. 실사용대지면적은 4m 미만 도로의 건축선 후퇴분을 뺀 면적입니다.
+            일조는 동지 진태양시 08~16시 합계와 09~15시 연속 2시간 기준이며, 대지 밖 건물은 반영하고 지형은 반영하지 않았습니다.
+            조망 점수는 창 앞 ±60° 13방향 중 100m 안에서 더 높은 건물에 가리지 않은 방향의 비율입니다. 실사용대지면적은 4m 미만 도로의 건축선 후퇴분을 뺀 면적입니다.
           </p>
         </section>
       </div>

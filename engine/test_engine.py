@@ -99,6 +99,8 @@ def test_sunlight():
     nb = sunlight([slab(16, 10)], 4, 2.8, 37.5, [{"coords": slab(0, 30)["coords"], "height": 84}])
     assert abs(nb["sun_avg_h"] - sunlight([slab(16, 10)], 4, 2.8, 37.5)["sun_avg_h"]) > 1, nb["sun_avg_h"]
     assert len(alone["sun_units"]) == 40 and alone["sun_units"][0][:3] == [1, 1, 1]  # 4세대 × 10층
+    assert alone["view_avg"] == 100 and shaded["view_avg"] < 100, (alone["view_avg"], shaded["view_avg"])  # 앞 동이 시야를 가린다
+    assert sunlight([slab(16, 10)], 4, 2.8, 37.5, [{"coords": slab(-200, 30)["coords"], "height": 84}])["view_avg"] == 100  # 100m 밖은 안 가린다
     for r in plan({"site": SITE, "zone": "제2종일반주거지역", "settings": SETTINGS})["results"]:
         assert 0 <= r["metrics"]["sun_avg_h"] <= 8 and 0 <= r["metrics"]["sun_lt2_pct"] <= 100
 
