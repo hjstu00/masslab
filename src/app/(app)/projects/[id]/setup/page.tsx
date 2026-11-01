@@ -64,7 +64,7 @@ export default function SetupPage() {
         if (j.zone && j.zone !== site.zone) setNote(`용도지역이 다른 필지(${j.zone})가 섞였습니다. 첫 필지의 용도지역(${site.zone})으로 계산합니다.`);
       } else {
         const local = toLocal(j.ring);
-        next = { pnus: [j.pnu], address: j.address, ring: j.ring, local, areaM2: ringArea(local), zone: j.zone || "제2종일반주거지역", roads: local.map(() => 0), restricted: [], neighbors: [], keywords: j.keywords ?? [] };
+        next = { pnus: [j.pnu], address: j.address, ring: j.ring, local, areaM2: ringArea(local), zone: j.zone || "제2종일반주거지역", roads: local.map(() => 0), restricted: [], neighbors: [], keywords: j.keywords ?? [], ground: [] };
         setS(defaultSettings(next.zone, next.address));
       }
       setSite(next);
@@ -99,7 +99,7 @@ export default function SetupPage() {
     const zone = j.zone || "제2종일반주거지역";
     const area = j.address ? `${j.address.split(" ").slice(0, 2).join(" ")} 일대 ` : "";
     const next: Site = { pnus: [], address: `${area}${label}`, ring, local, areaM2: ringArea(local), zone, roads: local.map(() => 0),
-                         restricted: [], neighbors: [], keywords: j.keywords ?? [] };
+                         restricted: [], neighbors: [], keywords: j.keywords ?? [], ground: [] };
     setSite(next);
     setS((x) => ({ ...defaultSettings(zone, next.address), ...(x && { buildingKind: x.buildingKind, shapes: x.shapes, unitMix: x.unitMix }) }));
     await saveSite(id, next).catch((e) => setMsg((e as Error).message));
@@ -176,8 +176,8 @@ export default function SetupPage() {
     try {
       // 주변 기존 건물은 계산할 때마다 새로 받는다(일조 장애물). 못 받으면 빼고 계산한다(결과 화면에 반영 동수가 보인다).
       const nb = await fetch("/api/geo/buildings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ring: site.ring }) })
-        .then((r) => (r.ok ? r.json() : { neighbors: [] })).catch(() => ({ neighbors: [] }));
-      await saveSite(id, { ...site, neighbors: nb.neighbors }); // 도로 폭도 여기서 저장한다
+        .then((r) => (r.ok ? r.json() : { neighbors: [], ground: [] })).catch(() => ({ neighbors: [], ground: [] }));
+      await saveSite(id, { ...site, neighbors: nb.neighbors, ground: nb.ground ?? [] }); // 도로 폭도 여기서 저장한다
       await saveSettings(id, s);
       await startRun(id); // 계산은 워커가 한다. 결과 화면이 진행 상태를 보여 준다
       router.push(`/projects/${id}`);

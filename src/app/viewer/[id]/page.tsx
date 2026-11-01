@@ -42,7 +42,8 @@ function Viewer() {
             : <div className={`grid size-full gap-px bg-border ${rs.length > 1 ? "grid-cols-2" : ""} ${rs.length > 2 ? "grid-rows-2" : ""}`}>
                 {rs.map((r) => (
                   <section key={r.idx} aria-label={`${r.idx}안`} className="relative min-h-0 min-w-0 overflow-hidden">
-                    <Viewer3D site={p.site!.local} buildings={r.buildings} floorHeight={p.settings!.floorHeight} link={link} neighbors={p.site!.neighbors} name={`${p.name}_${r.idx}안`}
+                    <Viewer3D site={p.site!.local} buildings={r.buildings} floorHeight={p.settings!.floorHeight} link={link} neighbors={p.site!.neighbors} ground={p.site!.ground}
+                              unitsPerFloor={r.metrics?.units_per_floor} name={`${p.name}_${r.idx}안`}
                               label={`${r.idx}안 3D: ${r.building_count}동, ${r.floors}층, 최고 ${r.height}m`} />
                     <dl className="absolute left-3 top-3 grid grid-cols-[auto_auto] gap-x-4 gap-y-1 rounded-md bg-surface/90 p-3 text-xs shadow-card">
                       <dt className="col-span-2 mb-1 text-sm font-semibold text-fg">{r.idx}안</dt>

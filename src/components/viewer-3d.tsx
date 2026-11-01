@@ -3,15 +3,16 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { Camera, Navigation } from "lucide-react";
 import { useEffect, useRef } from "react";
-import type { Building, Neighbor } from "@/lib/types";
+import type { Building, Ground, Neighbor } from "@/lib/types";
 
 /** 분할 화면끼리 시점을 맞추는 묶음. 같은 묶음의 뷰어는 하나를 돌리면 함께 돈다. */
 export type ViewLink = Set<{ apply: (pos: THREE.Vector3, target: THREE.Vector3) => void }>;
 let syncing = false; // 맞추는 동안 생기는 change 이벤트가 다시 퍼지지 않게
 
 // 대지(5179 좌표)와 동을 층 단위로 쌓아 그린다. 화면 중심은 대지 중심. +y(북) → three 의 -z.
-export function Viewer3D({ site, buildings, floorHeight, label, name, link, neighbors = [] }: {
-  site: [number, number][]; buildings: Building[]; floorHeight: number; label: string; name: string; link?: ViewLink; neighbors?: Neighbor[];
+export function Viewer3D({ site, buildings, floorHeight, label, name, link, neighbors = [], ground = [], unitsPerFloor }: {
+  site: [number, number][]; buildings: Building[]; floorHeight: number; label: string; name: string; link?: ViewLink;
+  neighbors?: Neighbor[]; ground?: Ground[]; unitsPerFloor?: number;
 }) {
   const el = useRef<HTMLDivElement>(null);
   const north = useRef<HTMLDivElement>(null);
@@ -55,6 +56,17 @@ export function Viewer3D({ site, buildings, floorHeight, label, name, link, neig
     );
     scene.add(edge);
 
+    // 주변 지면: 공원(초록)·수면(파랑)·도로(회색)를 바닥에 얇게 깐다. 대지보다 살짝 아래라 겹쳐도 대지가 보인다.
+    const GROUND = { park: ["--ml-success", 0.35], water: ["--ml-accent", 0.45], road: ["--ml-border", 0.7] } as const;
+    for (const g of ground) {
+      const [token, opacity] = GROUND[g.kind];
+      const m = new THREE.Mesh(new THREE.ShapeGeometry(shape(g.coords)),
+        new THREE.MeshBasicMaterial({ color: color(token), transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false }));
+      m.rotation.x = -Math.PI / 2;
+      m.position.y = 0.02;
+      scene.add(m);
+    }
+
     const mat = new THREE.MeshLambertMaterial({ color: color("--ml-mass") });
     const lineMat = new THREE.LineBasicMaterial({ color: color("--ml-mass-edge") });
     for (const b of buildings) {
@@ -73,7 +85,7 @@ export function Viewer3D({ site, buildings, floorHeight, label, name, link, neig
     }
 
     // 주변 기존 건물: 반투명 회색 덩어리
-    const nbMat = new THREE.MeshLambertMaterial({ color: color("--ml-mass-edge"), transparent: true, opacity: 0.55 });
+    const nbMat = new THREE.MeshLambertMaterial({ color: color("--ml-mass-edge"), transparent: true, opacity: 0.35 });
     for (const nb of neighbors) {
       const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shape(nb.coords), { depth: nb.height, bevelEnabled: false }), nbMat);
       m.rotation.x = -Math.PI / 2;
@@ -95,6 +107,25 @@ export function Viewer3D({ site, buildings, floorHeight, label, name, link, neig
       sp.scale.setScalar(span * 0.05);
       scene.add(sp);
     });
+
+    // 세대 격자: 가장 긴 변을 층당 세대수로 나눈 폭마다 벽에 세로선을 긋는다(L·T·Y형은 근사).
+    if (unitsPerFloor) {
+      const pts: THREE.Vector3[] = [];
+      for (const b of buildings) {
+        const edges = b.coords.map((a, i) => [a, b.coords[(i + 1) % b.coords.length]] as const);
+        const len = ([a, c]: readonly [[number, number], [number, number]]) => Math.hypot(c[0] - a[0], c[1] - a[1]);
+        const w = Math.max(...edges.map(len)) / unitsPerFloor;
+        const h = b.floors * floorHeight;
+        for (const e of edges) {
+          const k = Math.round(len(e) / w);
+          for (let j = 1; j < k; j++) {
+            const [x, y] = [e[0][0] + ((e[1][0] - e[0][0]) * j) / k - cx, e[0][1] + ((e[1][1] - e[0][1]) * j) / k - cy];
+            pts.push(new THREE.Vector3(x, 0, -y), new THREE.Vector3(x, h, -y));
+          }
+        }
+      }
+      scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), lineMat));
+    }
 
     const ctl = new OrbitControls(cam, r.domElement);
     ctl.target.set(0, top / 3, 0);
@@ -128,7 +159,7 @@ export function Viewer3D({ site, buildings, floorHeight, label, name, link, neig
       r.dispose();
       host.removeChild(r.domElement);
     };
-  }, [site, buildings, floorHeight, link, neighbors]);
+  }, [site, buildings, floorHeight, link, neighbors, ground, unitsPerFloor]);
 
   const save = () => {
     const a = document.createElement("a");

@@ -12,7 +12,9 @@ export type Site = {
   restricted: [number, number][][]; // 배치제한영역 외곽선들(EPSG:5179)
   neighbors: Neighbor[]; // 주변 기존 건물(계산할 때 브이월드에서 받아 둔다)
   keywords: string[]; // 토지이용계획: 용도구역·지구단위계획구역 이름
+  ground: Ground[]; // 주변 지면(공원·수면·도로 필지), 3D 표시용
 };
+export type Ground = { coords: [number, number][]; kind: "park" | "water" | "road" };
 export type Neighbor = { coords: [number, number][]; height: number; source?: "height" | "floors" }; // source: 실제 높이 / 층수 추정
 
 export const SHAPES = {
