@@ -33,6 +33,7 @@ export default function SetupPage() {
   const [note, setNote] = useState<string>();
   const [merge, setMerge] = useState(false);
   const [draw, setDraw] = useState<"site" | "restricted" | null>(null);
+  const [editR, setEditR] = useState(false); // 배치제한영역 옮기기·꼭짓점 편집
   const [allRoads, setAllRoads] = useState(6);
   const [autoRoads, setAutoRoads] = useState(false);
   const [crs, setCrs] = useState<keyof typeof CAD_CRS>("EPSG:5186");
@@ -226,13 +227,21 @@ export default function SetupPage() {
   }
 
   const edges = site ? siteEdges(site.local) : [];
+  const setRestricted = (restricted: Site["restricted"]) => {
+    if (!site) return;
+    const next = { ...site, restricted };
+    setSite(next);
+    saveSite(id, next).catch((e) => setMsg((e as Error).message));
+  };
 
   return (
     <main className="grid min-h-[calc(100dvh-var(--ml-header-h))] lg:grid-cols-[1fr_420px]">
       <section aria-label="대지 선택" className="relative">
-        <SiteMap ring={site?.ring ?? null} roads={site?.roads} restricted={restrictedLonLat} draw={!!draw} onDraw={drawn} onPick={pick} label="지도. 클릭하면 그 위치의 필지를 대지로 고릅니다." />
+        <SiteMap ring={site?.ring ?? null} roads={site?.roads} restricted={restrictedLonLat} draw={!!draw} onDraw={drawn} onPick={pick}
+                 editRestricted={editR} onEditRestricted={(i, r) => site && setRestricted(site.restricted.map((x, j) => (j === i ? toLocal(r) : x)))} label="지도. 클릭하면 그 위치의 필지를 대지로 고릅니다." />
         <p className="pointer-events-none absolute left-3 top-3 rounded-md bg-surface/90 px-3 py-2 text-xs text-muted shadow-card">
           {draw ? `${draw === "site" ? "사업영역" : "배치제한영역"}의 꼭짓점을 차례로 클릭하고, 마지막 점에서 더블클릭해 끝내세요.`
+            : editR ? "회색 배치제한영역의 안쪽을 끌면 옮겨지고, 테두리를 끌면 꼭짓점이 바뀝니다. 놓으면 저장됩니다."
             : picking ? "필지를 찾는 중…" : merge ? "맞닿은 필지를 클릭하면 대지에 더합니다." : "지도를 확대해 대지로 쓸 필지를 클릭하세요."}
         </p>
       </section>
@@ -248,11 +257,11 @@ export default function SetupPage() {
           합필: 맞닿은 필지를 더 고르기
         </label>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant={draw === "site" ? "primary" : "secondary"} aria-pressed={draw === "site"} onClick={() => setDraw(draw === "site" ? null : "site")}>
+          <Button size="sm" variant={draw === "site" ? "primary" : "secondary"} aria-pressed={draw === "site"} onClick={() => { setEditR(false); setDraw(draw === "site" ? null : "site"); }}>
             <PenLine className="size-4" aria-hidden />사업영역 그리기
           </Button>
           <Button size="sm" variant={draw === "restricted" ? "primary" : "secondary"} aria-pressed={draw === "restricted"} disabled={!site}
-                  onClick={() => setDraw(draw === "restricted" ? null : "restricted")}>
+                  onClick={() => { setEditR(false); setDraw(draw === "restricted" ? null : "restricted"); }}>
             <PenLine className="size-4" aria-hidden />배치제한영역 그리기
           </Button>
           <label className="sr-only" htmlFor="dxf-crs">DXF 좌표계</label>
@@ -265,11 +274,28 @@ export default function SetupPage() {
             <input type="file" accept=".dxf" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importDxf(f); }} />
           </label>
           {!!site?.restricted.length && (
-            <Button size="sm" variant="ghost" onClick={() => { const next = { ...site, restricted: [] }; setSite(next); saveSite(id, next); }}>
-              배치제한영역 지우기 ({site.restricted.length})
-            </Button>
+            <>
+              <Button size="sm" variant={editR ? "primary" : "secondary"} aria-pressed={editR} onClick={() => { setDraw(null); setEditR(!editR); }}>
+                {editR ? "편집 끝" : "배치제한영역 편집"}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => { setEditR(false); setRestricted([]); }}>
+                배치제한영역 지우기 ({site.restricted.length})
+              </Button>
+            </>
           )}
         </div>
+        {!!site?.restricted.length && (
+          <ul aria-label="배치제한영역 목록" className="space-y-1 text-sm">
+            {site.restricted.map((r, i) => (
+              <li key={i} className="flex items-center justify-between rounded-md bg-sunken px-3 py-1.5">
+                <span>배치제한영역 {i + 1} <span className="text-muted tabular-nums">· {n1(ringArea(r))}㎡</span></span>
+                <Button size="sm" variant="ghost" aria-label={`배치제한영역 ${i + 1} 삭제`} onClick={() => setRestricted(site.restricted.filter((_, j) => j !== i))}>
+                  <X className="size-4" aria-hidden />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
         {msg && <Banner kind="warning" title="진행하지 못했습니다">{msg}</Banner>}
         {note && <Banner kind="warning" title="확인하세요">{note}</Banner>}
         {site?.keywords.some((k) => k.includes("지구단위계획")) && (
