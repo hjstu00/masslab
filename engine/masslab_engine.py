@@ -256,6 +256,14 @@ def from_app(snapshot: dict) -> dict:
             or len({m["area"] for m in mix}) != len(mix) or abs(sum(m["ratio"] for m in mix) - 100) > 0.01:
         raise ValueError("세대타입 면적(15~149㎡)과 비율(합계 100%)을 확인하세요.")
     s["mix"] = [{"area": m["area"], "ratio": m["ratio"]} for m in mix]
+    cp = app.get("customPlan")  # 나의 동평면: 앱이 원점 중심·장축 = x 로 맞춰 보낸 외곽선(m)과 층당 세대수
+    if cp is not None:
+        ring = cp.get("coords") if isinstance(cp, dict) else None
+        if not isinstance(ring, list) or not 3 <= len(ring) <= 300 or not all(
+                isinstance(p, list) and len(p) == 2 and all(num(v, -300, 300) for v in p) for p in ring) \
+                or not num(cp.get("unitsPerFloor"), 1, 16) or not 30 <= Polygon(ring).buffer(0).area <= 5000:
+            raise ValueError("나의 동평면(외곽선 30~5,000㎡, 층당 세대수 1~16)을 확인하세요.")
+        s["custom"] = {"coords": ring, "units_per_floor": int(cp["unitsPerFloor"])}
     p = snapshot.get("parking")
     if p is None:
         s["parking"] = SPECIAL_CITY
@@ -363,9 +371,10 @@ def plan(req: dict) -> dict:
     picked_shapes = {t["shape"] for t in s["shapes"]}
     extra = [{"shape": sh, "units_per_floor": 4} for sh in ("slab_I", "slab_L", "tower_T", "tower_Y")
              if s["kind"] == "auto" and sh not in picked_shapes]
-    for t in s["shapes"] + extra:
+    custom = [{"shape": "custom", **s["custom"]}] if s.get("custom") else []
+    for t in s["shapes"] + extra + custom:
         upf = t["units_per_floor"]
-        tmpl = footprint(t["shape"], avg_area, upf)
+        tmpl = Polygon(t["coords"]).buffer(0) if t["shape"] == "custom" else footprint(t["shape"], avg_area, upf)
         fp_one = tmpl.area
         depth = tmpl.bounds[3] - tmpl.bounds[1]
         for floors in range(s["max_floors"], s["min_floors"] - 1, -1):

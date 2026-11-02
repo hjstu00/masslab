@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Banner } from "@/components/ui/status";
 import { getProject } from "@/lib/data";
 import { downloadDxf, downloadSunUnits } from "@/lib/report";
-import { KINDS, SHAPES } from "@/lib/types";
+import { KINDS, SHAPE_NAMES } from "@/lib/types";
 import { useData } from "@/lib/use-store";
 
 const n = (v: number, d = 2) => v.toLocaleString("ko-KR", { maximumFractionDigits: d });
@@ -31,7 +31,7 @@ export default function ResultDetailPage() {
     ["최고층수", `${r.floors}층`], ["최저층수", `${m?.min_floors ?? r.floors}층`],
     ["평균층수", `${m?.avg_floors ?? r.floors}층`], ["기준층고", m ? `${n(m.floor_height)}m` : p.settings.floorHeight + "m"],
     ["최고높이", `${n(r.height)}m`], ["총 세대수", `${n(r.households, 0)}${r.building_type === "officetel" ? "호" : "세대"}`],
-    ["건물종류·동타입", `${KINDS[r.building_type] ?? "아파트"}${r.shape ? ` · ${SHAPES[r.shape]}` : ""}`],
+    ["건물종류·동타입", `${KINDS[r.building_type] ?? "아파트"}${r.shape ? ` · ${SHAPE_NAMES[r.shape]}` : ""}`],
     ["평균 일조시간(동지)", m?.sun_avg_h !== undefined ? `${n(m.sun_avg_h, 1)}시간` : dash],
     ["일조 2시간 미만 세대", m?.sun_lt2_pct !== undefined ? `${n(m.sun_lt2_pct, 1)}%` : dash],
     ["평균 조망 점수", m?.view_avg !== undefined ? `${n(m.view_avg, 1)}점 / 100` : dash],

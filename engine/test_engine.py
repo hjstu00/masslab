@@ -309,6 +309,24 @@ def test_evaluate_layout():
         raise AssertionError(wrong)
 
 
+def test_custom_plan():
+    # 나의 동평면(40m × 15m, 층당 6세대)을 주면 결과에 그 평면으로 놓은 안이 하나 이상 들어간다
+    snap = {"local": SITE, "zone": "제3종일반주거지역", "settings": {
+        "bcr": 50, "far": 300, "minFloors": 5, "maxFloors": 25, "floorHeight": 2.8, "setback": 3, "spacingRatio": 0.8, "sideGap": 8,
+        "northSunlight": True, "buildingKind": "apartment", "shapes": [{"shape": "slab_I", "unitsPerFloor": 4}], "unitMix": MIX,
+        "customPlan": {"coords": [[-20, -7.5], [20, -7.5], [20, 7.5], [-20, 7.5]], "unitsPerFloor": 6}}}
+    rs = plan(from_app(snap))["results"]
+    mine = [r for r in rs if r["shape"] == "custom"]
+    assert mine and all(r["metrics"]["units_per_floor"] == 6 and abs(r["footprint_m2"] - 600 * r["building_count"]) < 1 for r in mine), mine[:1]
+    assert any(r["shape"] == "slab_I" for r in rs)
+    for bad in ({"coords": [[0, 0], [1, 0], [1, 1]], "unitsPerFloor": 4}, {"coords": snap["settings"]["customPlan"]["coords"], "unitsPerFloor": 0}):
+        try:
+            from_app({**snap, "settings": {**snap["settings"], "customPlan": bad}})
+        except ValueError:
+            continue
+        raise AssertionError(bad)
+
+
 if __name__ == "__main__":
     import time
     t = time.time()
@@ -324,6 +342,7 @@ if __name__ == "__main__":
     test_sunlight_matches_reference()
     test_open_space_moves_boundary()
     test_evaluate_layout()
+    test_custom_plan()
     out = plan({"site": SITE, "zone": "제2종일반주거지역", "settings": SETTINGS})
     for r in out["results"]:
         print(r["idx"], r["shape"], r["angle"], "deg", sorted(b["floors"] for b in r["buildings"]), "F", r["building_count"], "동", r["far"], "%", r["households"], "세대", r["metrics"]["parking"], "대", r["metrics"]["sun_avg_h"], "h", r["metrics"]["sun_lt2_pct"], "%")

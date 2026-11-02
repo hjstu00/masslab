@@ -38,6 +38,7 @@ export type Settings = {
   northSunlight: boolean;
   buildingKind: BuildingKind;
   shapes: { shape: Shape; unitsPerFloor: number }[];
+  customPlan: CustomPlan | null; // 나의 동평면(CAD 에서 불러옴). 기본 동타입과 함께 배치해 본다
   unitMix: { area: number; ratio: number }[]; // 비율 합계 100
 };
 
@@ -106,3 +107,7 @@ export const INFO_FIELDS = { client: "발주처", clientContact: "발주담당�
   stage: "건축설계단계", office: "건축설계사무소", builder: "시공사" } as const;
 export const DESIGN_STAGES = ["기획설계", "계획설계", "중간설계", "실시설계"] as const;
 export type ProjectInfo = Partial<Record<keyof typeof INFO_FIELDS, string>>;
+
+export type CustomPlan = { coords: [number, number][]; unitsPerFloor: number; name: string }; // 원점 중심·장축 = x, m
+// 결과에 쓰는 동타입 이름: 기본 6종 + 나의 동평면
+export const SHAPE_NAMES: Record<string, string> = { ...SHAPES, custom: "나의 동평면" };

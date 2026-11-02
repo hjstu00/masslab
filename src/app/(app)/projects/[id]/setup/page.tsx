@@ -12,7 +12,8 @@ import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs";
 import { getProject, mergeParcels, saveSettings, saveSite, startRun } from "@/lib/data";
 import { adjacentOpenParcels, CAD_CRS, OPEN_SPACE_JIMOK, ringArea, siteEdges, toLocal, toLonLat, toLonLatFrom } from "@/lib/geo";
 import { fetchCadastral } from "@/lib/report";
-import { largestPolygon } from "@/lib/dxf-import";
+import { PlanThumb } from "@/components/plan-thumb";
+import { largestPolygon, unitPlanFromDxf } from "@/lib/dxf-import";
 import { KINDS, SHAPES, type BuildingKind, type Settings, type Shape, type Site } from "@/lib/types";
 import { parkingRule } from "@/lib/parking";
 import { defaultSettings, ordinanceLimit, ordinanceProvisos, ZONES } from "@/lib/zones";
@@ -115,7 +116,7 @@ export default function SetupPage() {
     const next: Site = { pnus: [], address: `${area}${label}`, ring, local, areaM2: ringArea(local), zone, roads: local.map(() => 0),
                          restricted: [], openSpaces: [], neighbors: [], keywords: j.keywords ?? [], ground: [] };
     setSite(next);
-    setS((x) => ({ ...defaultSettings(zone, next.address), ...(x && { buildingKind: x.buildingKind, shapes: x.shapes, unitMix: x.unitMix }) }));
+    setS((x) => ({ ...defaultSettings(zone, next.address), ...(x && { buildingKind: x.buildingKind, shapes: x.shapes, unitMix: x.unitMix, customPlan: x.customPlan }) }));
     await saveSite(id, next).catch((e) => setMsg((e as Error).message));
   }
   // DXF 사업영역: 가장 넓은 닫힌 폴리라인을 고른 좌표계로 경위도로 바꾼다. 범위 밖이면 좌표계가 틀린 것으로 본다.
@@ -367,7 +368,7 @@ export default function SetupPage() {
             <dt className="text-muted">용도지역</dt>
             <dd>
               <select aria-label="용도지역" value={site.zone}
-                      onChange={(e) => { const z = e.target.value; setSite({ ...site, zone: z }); setS((x) => ({ ...defaultSettings(z, site.address), ...(x && { buildingKind: x.buildingKind, shapes: x.shapes, unitMix: x.unitMix }) })); saveSite(id, { ...site, zone: z }); }}
+                      onChange={(e) => { const z = e.target.value; setSite({ ...site, zone: z }); setS((x) => ({ ...defaultSettings(z, site.address), ...(x && { buildingKind: x.buildingKind, shapes: x.shapes, unitMix: x.unitMix, customPlan: x.customPlan }) })); saveSite(id, { ...site, zone: z }); }}
                       className="h-8 w-full rounded border border-border-input bg-sunken px-2 text-sm">
                 {Object.keys(ZONES).map((z) => <option key={z}>{z}</option>)}
               </select>
@@ -473,6 +474,34 @@ export default function SetupPage() {
                 );
               })}
               <p className="text-xs text-muted">고른 동타입마다 따로 배치해 보고 용적률이 높은 안을 고릅니다. 평면은 단순화한 외곽선입니다.</p>
+              <div className="space-y-2 rounded-md border border-border p-3">
+                <p className="text-sm font-semibold">나의 동평면</p>
+                {s.customPlan ? (
+                  <div className="grid grid-cols-[5rem_1fr] items-center gap-3">
+                    <div className="aspect-square rounded bg-sunken p-1"><PlanThumb site={s.customPlan.coords} buildings={[]} label={`나의 동평면 외곽선: ${s.customPlan.name}`} /></div>
+                    <div className="space-y-2">
+                      <p className="text-xs text-muted">{s.customPlan.name} · {n1(ringArea(s.customPlan.coords))}㎡</p>
+                      <div className="flex items-end gap-2">
+                        <NumberField label="나의 동평면 층당 세대수" unit="세대" value={s.customPlan.unitsPerFloor} min={1} max={16}
+                                     onChange={(v) => set("customPlan")({ ...s.customPlan!, unitsPerFloor: v })} />
+                        <Button size="sm" variant="ghost" aria-label="나의 동평면 빼기" onClick={() => set("customPlan")(null)}><X className="size-4" aria-hidden /></Button>
+                      </div>
+                    </div>
+                  </div>
+                ) : <p className="text-xs text-muted">CAD 로 그린 동 평면(닫힌 폴리라인: 가장 큰 것 = 동 외곽선, 그 안의 도형 = 세대)을 올리면 기본 동타입과 함께 배치해 봅니다.</p>}
+                <label className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border border-border-input px-3 text-sm font-semibold focus-within:outline-2 focus-within:outline-accent hover:bg-bg-alt">
+                  동평면 DXF 불러오기
+                  <input type="file" accept=".dxf" className="sr-only" onChange={async (e) => {
+                    const f = e.target.files?.[0]; e.target.value = "";
+                    if (!f) return;
+                    const u = unitPlanFromDxf(await f.text());
+                    if (!u || u.area < 30 || u.area > 5000) return setMsg(u ? `동 외곽선 면적 ${n1(u.area)}㎡ 는 쓸 수 없습니다(30~5,000㎡).` : "동평면 DXF 에서 닫힌 도형을 찾지 못했습니다.");
+                    set("customPlan")({ coords: u.coords, unitsPerFloor: u.unitsPerFloor, name: f.name.replace(/\.dxf$/i, "").slice(0, 60) });
+                    setMsg(undefined);
+                    setNote(`나의 동평면: ${n1(u.area)}㎡, 세대 도형 ${u.units}개${u.units ? "" : "(없어서 층당 4세대로 둠)"}${u.mm ? ", mm 도면으로 보고 1/1000 로 줄임" : ""}. 층당 세대수는 고칠 수 있습니다.`);
+                  }} />
+                </label>
+              </div>
             </TabsContent>
             <TabsContent value="mix" className="space-y-3">
               {s.unitMix.map((m, i) => (
@@ -512,7 +541,7 @@ export default function SetupPage() {
                   ["공사비 단가", `${s.costPerM2}만원/㎡`],
                   ["주차 기준", park?.label ?? ""],
                   ["건물종류", KINDS[s.buildingKind] + (s.buildingKind === "auto" ? " (판상·타워형 섞어 시도)" : "")],
-                  ["동타입", s.shapes.map((t) => `${SHAPES[t.shape]} ${t.unitsPerFloor}세대`).join(", ")],
+                  ["동타입", [...s.shapes.map((t) => `${SHAPES[t.shape]} ${t.unitsPerFloor}세대`), ...(s.customPlan ? [`나의 동평면 ${s.customPlan.unitsPerFloor}세대`] : [])].join(", ")],
                   ["세대타입", s.unitMix.map((m) => `${m.area}㎡ ${m.ratio}%`).join(", ")],
                   ["인접도로", `${site.roads.filter((w) => w > 0).length}개 변`],
                   ["배치제한영역", `${site.restricted.length}곳`],

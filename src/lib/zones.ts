@@ -79,6 +79,7 @@ export function defaultSettings(zone: string, address = ""): Settings {
     northSunlight: zone.includes("주거") && !zone.startsWith("준주거"),
     buildingKind: "auto",
     shapes: [{ shape: "slab_I", unitsPerFloor: 4 }],
+    customPlan: null,
     unitMix: [{ area: 59, ratio: 50 }, { area: 84, ratio: 50 }],
   };
 }

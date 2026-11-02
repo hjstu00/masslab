@@ -79,3 +79,23 @@ export function layoutFromDxf(text: string, defaultFloors: number) {
   });
   return { buildings, labelled, skipped: polys.length - shapes.length };
 }
+
+/** 나의 동평면 DXF: 가장 넓은 닫힌 도형 = 동 외곽선, 그 안의 닫힌 도형 수 = 층당 세대수(없으면 4).
+ *  엔진의 동타입처럼 원점 중심·장축 = x 로 돌려 맞춘다. 면적이 10만 넘으면 mm 도면으로 보고 1/1000 로 줄인다. */
+export function unitPlanFromDxf(text: string) {
+  const polys = dxfPolygons(text);
+  if (!polys.length) return null;
+  const outline = polys.reduce((a, b) => (area(b) > area(a) ? b : a));
+  const units = polys.filter((p) => p !== outline && inside(centroid(p), outline)).length;
+  const k = area(outline) > 100_000 ? 0.001 : 1;
+  let best = { a: 0, w: 0, h: 0, cx: 0, cy: 0, box: Infinity };
+  for (let d = 0; d < 180; d++) { // 외접 사각형이 가장 작은 방향 = 장축
+    const r = (d * Math.PI) / 180, [c, s] = [Math.cos(r), Math.sin(r)];
+    const xs = outline.map(([x, y]) => x * c + y * s), ys = outline.map(([x, y]) => -x * s + y * c);
+    const [w, h] = [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
+    if (w * h < best.box - 1e-9 && w >= h) best = { a: r, w, h, cx: (Math.max(...xs) + Math.min(...xs)) / 2, cy: (Math.max(...ys) + Math.min(...ys)) / 2, box: w * h };
+  }
+  const [c, s] = [Math.cos(best.a), Math.sin(best.a)];
+  const coords = outline.map(([x, y]) => [Math.round((x * c + y * s - best.cx) * k * 100) / 100, Math.round((-x * s + y * c - best.cy) * k * 100) / 100] as Pt);
+  return { coords, unitsPerFloor: Math.min(16, Math.max(1, units || 4)), area: area(coords), mm: k !== 1, units };
+}
