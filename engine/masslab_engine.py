@@ -106,14 +106,16 @@ def sunlight(buildings: list, upf: int, floor_height: float, lat: float, neighbo
     다른 동과 주변 기존 건물(neighbors: [{coords, height}])에 가리는지 본다. 지형과 자기 동이 만드는 그림자는 보지 않는다(L·T·Y형은 근사).
     조망: 창에서 바깥 법선 ±60° 를 10° 간격 13방향으로 수평으로 보아, 100m 안에 창보다 높은 건물이 가로막지 않은 방향의 비율(0~100).
     반환: 평균 일조시간(08~16시 합계), 09~15시 연속 2시간 미만 세대 비율(%), 평균 조망 점수,
-          세대별 [동, 층, 호, 합계 시간, 최장 연속 시간, 조망 점수]."""
-    pts, z, own, nrm = [], [], [], []
+          세대별 [동, 층, 호, 합계 시간, 최장 연속 시간, 조망 점수].
+    같은 동·같은 호의 세대(세로 한 줄)는 창의 평면 위치가 같으므로, 줄마다 '가리는 벽 높이의 최댓값'을 한 번 구하고
+    층마다 창 높이와 비교한다(세대마다 벽 전체와 교차를 구하던 것과 결과가 같다, test_engine 의 기준 구현과 비교)."""
+    cols, own, nrm = [], [], []
     ea, eb, eh, eid = [], [], [], []
     for j, nb in enumerate(neighbors):  # 주변 건물: 장애물만. id 는 음수라 어느 세대의 '자기 동'과도 같지 않다
         ring = nb["coords"]
         for k, a in enumerate(ring):
             ea.append(a), eb.append(ring[(k + 1) % len(ring)]), eh.append(nb["height"]), eid.append(-1 - j)
-    units = []
+    units, ucol, z = [], [], []
     for i, b in enumerate(buildings):
         ring = b["coords"]
         poly = Polygon(ring)
@@ -132,15 +134,18 @@ def sunlight(buildings: list, upf: int, floor_height: float, lat: float, neighbo
         a, (dx, dy), nx, ny = best
         for k in range(upf):
             f = (k + 0.5) / upf
+            cols.append((a[0] + dx * f + nx * 0.1, a[1] + dy * f + ny * 0.1)), own.append(i), nrm.append((nx, ny))
             for fl in range(b["floors"]):
-                pts.append((a[0] + dx * f + nx * 0.1, a[1] + dy * f + ny * 0.1)), z.append((fl + 0.5) * floor_height)
-                own.append(i), nrm.append((nx, ny)), units.append((i + 1, fl + 1, k + 1))
-    P, Z, OWN, NRM = np.array(pts), np.array(z), np.array(own), np.array(nrm)
+                ucol.append(len(cols) - 1), z.append((fl + 0.5) * floor_height), units.append((i + 1, fl + 1, k + 1))
+    P, OWN, NRM = np.array(cols), np.array(own), np.array(nrm)
+    UC, Z = np.array(ucol), np.array(z)
     A, B, H, ID = np.array(ea), np.array(eb), np.array(eh), np.array(eid)
     E = B - A
+    AP = A[None] - P[:, None]  # (줄, 벽, 2)
+    other = OWN[:, None] != ID[None]
     phi, dec = math.radians(lat), math.radians(-23.44)
     times = np.arange(8 + 1 / 12, 16, 1 / 6)  # 10분 구간의 가운데
-    lit = np.zeros((len(times), len(P)), bool)
+    lit = np.zeros((len(times), len(Z)), bool)
     for ti, t in enumerate(times):
         h = math.radians(15 * (t - 12))
         e_, n_ = -math.cos(dec) * math.sin(h), math.cos(phi) * math.sin(dec) - math.sin(phi) * math.cos(dec) * math.cos(h)
@@ -152,28 +157,27 @@ def sunlight(buildings: list, upf: int, floor_height: float, lat: float, neighbo
         faces = NRM @ d > 0
         den = d[0] * E[:, 1] - d[1] * E[:, 0]
         ok = np.abs(den) > 1e-12
-        AP = A[None] - P[:, None]  # (N, E, 2)
         with np.errstate(divide="ignore", invalid="ignore"):
             sd = (AP[..., 0] * E[:, 1] - AP[..., 1] * E[:, 0]) / den
             u = (AP[..., 0] * d[1] - AP[..., 1] * d[0]) / den
-        hit = ok & (sd > 0) & (u >= 0) & (u <= 1) & (OWN[:, None] != ID[None]) & (Z[:, None] + sd * tan_e < H[None])
-        lit[ti] = faces & ~hit.any(1)
+            # 창 높이 Z 가 이 값보다 낮으면 그 벽에 가린다(Z + sd·tanθ < H)
+            top = np.where(ok & (sd > 0) & (u >= 0) & (u <= 1) & other, H[None] - sd * tan_e, -np.inf).max(1)
+        lit[ti] = faces[UC] & (Z >= top[UC])
     hours = lit.sum(0) / 6
-    view = np.zeros(len(P))
+    view = np.zeros(len(Z))
     base = np.arctan2(NRM[:, 1], NRM[:, 0])
     for deg in range(-60, 61, 10):
         a = base + math.radians(deg)
-        dx, dy = np.cos(a)[:, None], np.sin(a)[:, None]  # 세대마다 방향이 다르다(N, 1)
+        dx, dy = np.cos(a)[:, None], np.sin(a)[:, None]  # 줄마다 방향이 다르다(줄, 1)
         den = dx * E[None, :, 1] - dy * E[None, :, 0]
-        AP = A[None] - P[:, None]
         with np.errstate(divide="ignore", invalid="ignore"):
             sd = (AP[..., 0] * E[None, :, 1] - AP[..., 1] * E[None, :, 0]) / den
             u = (AP[..., 0] * dy - AP[..., 1] * dx) / den
-        hit = (np.abs(den) > 1e-12) & (sd > 0) & (sd < VIEW_R) & (u >= 0) & (u <= 1) & (OWN[:, None] != ID[None]) & (H[None] > Z[:, None])
-        view += ~hit.any(1)
+            top = np.where((np.abs(den) > 1e-12) & (sd > 0) & (sd < VIEW_R) & (u >= 0) & (u <= 1) & other, H[None], -np.inf).max(1)
+        view += ~(top[UC] > Z)
     view = view / 13 * 100
     win = lit[(times > 9) & (times < 15)]  # 09~15시
-    run = best_run = np.zeros(len(P), int)
+    run = best_run = np.zeros(len(Z), int)
     for row in win:
         run = np.where(row, run + 1, 0)
         best_run = np.maximum(best_run, run)
@@ -314,15 +318,22 @@ def plan(req: dict) -> dict:
             cache[key] = (area, prep(area))
         return cache[key]
 
-    def spacing_cap(b, slabs, ang):
-        """앞뒤(장축에 직각)로 마주 보는 동과의 간격이 허용하는 최고 층수(인동거리 = 계수 × 높이)."""
+    def spacing_caps(slabs, ang):
+        """동마다 앞뒤(장축에 직각)로 마주 보는 동과의 간격이 허용하는 최고 층수(인동거리 = 계수 × 높이).
+        동을 장축에 직각으로 ±1km 민 띠(꼭짓점들의 볼록 껍질)에 걸리는 동 중 가장 가까운 동까지의 거리로 정한다.
+        큰 대지에서 동이 많아도 빠르도록 모든 동을 한 번에 공간 색인으로 찾는다."""
         if s["spacing_ratio"] == 0:
-            return 10 ** 6
+            return [10 ** 6] * len(slabs)
         r = math.radians(ang)
-        nx, ny = -math.sin(r) * 1000, math.cos(r) * 1000
-        sweep = unary_union([b, affinity.translate(b, nx, ny), affinity.translate(b, -nx, -ny)]).convex_hull
-        gaps = [b.distance(o) for o in slabs if o is not b and o.intersects(sweep)]
-        return int(min(gaps) / (s["spacing_ratio"] * s["floor_height"]) + 1e-9) if gaps else 10 ** 6
+        off = np.array([-math.sin(r) * 1000, math.cos(r) * 1000])
+        arr = np.array(slabs, dtype=object)
+        sweeps = shapely.convex_hull(shapely.multipoints(
+            [np.vstack([c, c + off, c - off]) for c in (np.asarray(b.exterior.coords) for b in slabs)]))
+        i, j = shapely.STRtree(arr).query(sweeps, predicate="intersects")
+        i, j = i[i != j], j[i != j]
+        gap = np.full(len(slabs), np.inf)
+        np.minimum.at(gap, i, shapely.distance(arr[i], arr[j]))
+        return [int(g / (s["spacing_ratio"] * s["floor_height"]) + 1e-9) if np.isfinite(g) else 10 ** 6 for g in gap]
 
     cache = {}
     cands = []
@@ -352,8 +363,8 @@ def plan(req: dict) -> dict:
                 slabs = slabs[:k]
                 # 동별 층수: 그 자리에서 정북일조·채광사선·인동거리가 허용하는 만큼(최고층수·용적률 한도 안에서) 한 층씩 고르게 올린다.
                 # 같은 층수 안도 함께 후보로 둔다(올린 안만 두면 대부분 최고층수로 몰려 안이 다양하지 않다).
-                caps = [min(spacing_cap(b, slabs, ang), max(f for f in range(floors, top + 1) if buildable(f, ang, kind)[1].contains(b)))
-                        for b in slabs]
+                caps = [min(sc, max(f for f in range(floors, top + 1) if buildable(f, ang, kind)[1].contains(b)))
+                        for b, sc in zip(slabs, spacing_caps(slabs, ang))]
                 raised, gfa = [floors] * k, fp_one * floors * k
                 grew = True
                 while grew:

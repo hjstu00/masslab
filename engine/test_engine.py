@@ -1,7 +1,10 @@
 """엔진 자체 검사: 법정 한도, 대지 안 배치, 동 간격, 정북일조 근사, 동타입·세대비율·도로가 지켜지는지."""
+import math
+
+import numpy as np
 from shapely.geometry import Polygon
 
-from masslab_engine import SHAPES, footprint, from_app, parking, plan, split_mix
+from masslab_engine import SHAPES, VIEW_R, footprint, from_app, parking, plan, split_mix, sunlight
 
 MIX = [{"area": 59, "ratio": 50}, {"area": 84, "ratio": 50}]
 SETTINGS = dict(bcr=60, far=250, max_floors=25, min_floors=5, floor_height=2.8, setback=3, spacing_ratio=0.8, side_gap=8,
@@ -90,8 +93,89 @@ def test_per_building_floors_follow_north_rule():
             assert all(north(x) - y >= b["floors"] * 2.8 / 2 - 1e-2 for x, y in b["coords"])
 
 
+# 일조·조망 기준 구현: 세대마다 벽 전체와 교차를 구하던 M2-12 까지의 sunlight 그대로. 빠른 구현과 결과가 같아야 한다.
+def sunlight_ref(buildings: list, upf: int, floor_height: float, lat: float, neighbors: list = ()) -> dict:
+    """동지 일조(진태양시 08~16시, 10분 간격). 세대마다 동의 가장 남쪽을 향한 벽에 창 하나를 두고,
+    다른 동과 주변 기존 건물(neighbors: [{coords, height}])에 가리는지 본다. 지형과 자기 동이 만드는 그림자는 보지 않는다(L·T·Y형은 근사).
+    조망: 창에서 바깥 법선 ±60° 를 10° 간격 13방향으로 수평으로 보아, 100m 안에 창보다 높은 건물이 가로막지 않은 방향의 비율(0~100).
+    반환: 평균 일조시간(08~16시 합계), 09~15시 연속 2시간 미만 세대 비율(%), 평균 조망 점수,
+          세대별 [동, 층, 호, 합계 시간, 최장 연속 시간, 조망 점수]."""
+    pts, z, own, nrm = [], [], [], []
+    ea, eb, eh, eid = [], [], [], []
+    for j, nb in enumerate(neighbors):  # 주변 건물: 장애물만. id 는 음수라 어느 세대의 '자기 동'과도 같지 않다
+        ring = nb["coords"]
+        for k, a in enumerate(ring):
+            ea.append(a), eb.append(ring[(k + 1) % len(ring)]), eh.append(nb["height"]), eid.append(-1 - j)
+    units = []
+    for i, b in enumerate(buildings):
+        ring = b["coords"]
+        poly = Polygon(ring)
+        ccw = poly.exterior.is_ccw
+        best = None
+        for j, a in enumerate(ring):
+            c = ring[(j + 1) % len(ring)]
+            dx, dy = c[0] - a[0], c[1] - a[1]
+            ln = math.hypot(dx, dy)
+            ea.append(a), eb.append(c), eh.append(b["floors"] * floor_height), eid.append(i)
+            if ln < 3:
+                continue
+            nx, ny = (dy / ln, -dx / ln) if ccw else (-dy / ln, dx / ln)  # 바깥쪽 법선
+            if best is None or ny < best[3]:
+                best = (a, (dx, dy), nx, ny)
+        a, (dx, dy), nx, ny = best
+        for k in range(upf):
+            f = (k + 0.5) / upf
+            for fl in range(b["floors"]):
+                pts.append((a[0] + dx * f + nx * 0.1, a[1] + dy * f + ny * 0.1)), z.append((fl + 0.5) * floor_height)
+                own.append(i), nrm.append((nx, ny)), units.append((i + 1, fl + 1, k + 1))
+    P, Z, OWN, NRM = np.array(pts), np.array(z), np.array(own), np.array(nrm)
+    A, B, H, ID = np.array(ea), np.array(eb), np.array(eh), np.array(eid)
+    E = B - A
+    phi, dec = math.radians(lat), math.radians(-23.44)
+    times = np.arange(8 + 1 / 12, 16, 1 / 6)  # 10분 구간의 가운데
+    lit = np.zeros((len(times), len(P)), bool)
+    for ti, t in enumerate(times):
+        h = math.radians(15 * (t - 12))
+        e_, n_ = -math.cos(dec) * math.sin(h), math.cos(phi) * math.sin(dec) - math.sin(phi) * math.cos(dec) * math.cos(h)
+        u_ = math.sin(phi) * math.sin(dec) + math.cos(phi) * math.cos(dec) * math.cos(h)
+        hz = math.hypot(e_, n_)
+        if u_ <= 0:
+            continue
+        d, tan_e = np.array([e_, n_]) / hz, u_ / hz
+        faces = NRM @ d > 0
+        den = d[0] * E[:, 1] - d[1] * E[:, 0]
+        ok = np.abs(den) > 1e-12
+        AP = A[None] - P[:, None]  # (N, E, 2)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            sd = (AP[..., 0] * E[:, 1] - AP[..., 1] * E[:, 0]) / den
+            u = (AP[..., 0] * d[1] - AP[..., 1] * d[0]) / den
+        hit = ok & (sd > 0) & (u >= 0) & (u <= 1) & (OWN[:, None] != ID[None]) & (Z[:, None] + sd * tan_e < H[None])
+        lit[ti] = faces & ~hit.any(1)
+    hours = lit.sum(0) / 6
+    view = np.zeros(len(P))
+    base = np.arctan2(NRM[:, 1], NRM[:, 0])
+    for deg in range(-60, 61, 10):
+        a = base + math.radians(deg)
+        dx, dy = np.cos(a)[:, None], np.sin(a)[:, None]  # 세대마다 방향이 다르다(N, 1)
+        den = dx * E[None, :, 1] - dy * E[None, :, 0]
+        AP = A[None] - P[:, None]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            sd = (AP[..., 0] * E[None, :, 1] - AP[..., 1] * E[None, :, 0]) / den
+            u = (AP[..., 0] * dy - AP[..., 1] * dx) / den
+        hit = (np.abs(den) > 1e-12) & (sd > 0) & (sd < VIEW_R) & (u >= 0) & (u <= 1) & (OWN[:, None] != ID[None]) & (H[None] > Z[:, None])
+        view += ~hit.any(1)
+    view = view / 13 * 100
+    win = lit[(times > 9) & (times < 15)]  # 09~15시
+    run = best_run = np.zeros(len(P), int)
+    for row in win:
+        run = np.where(row, run + 1, 0)
+        best_run = np.maximum(best_run, run)
+    return {"sun_avg_h": round(float(hours.mean()), 2), "sun_lt2_pct": round(float((best_run < 12).mean() * 100), 1),
+            "view_avg": round(float(view.mean()), 1),
+            "sun_units": [[*u, round(float(h), 2), round(float(r) / 6, 2), round(float(v), 1)] for u, h, r, v in zip(units, hours, best_run, view)]}
+
+
 def test_sunlight():
-    from masslab_engine import sunlight
     slab = lambda y, f: {"coords": [[0, y], [40, y], [40, y + 11], [0, y + 11]], "floors": f}
     alone = sunlight([slab(0, 10)], 4, 2.8, 37.5)
     assert 7.5 <= alone["sun_avg_h"] <= 8 and alone["sun_lt2_pct"] == 0, alone  # 남향 단독 동: 08~16시 거의 내내
@@ -165,6 +249,21 @@ def test_parking_rules():
         raise AssertionError(bad)
 
 
+def test_sunlight_matches_reference():
+    # 빠른 구현(세로 줄마다 한 번)과 기준 구현(세대마다)이 세대별 값까지 같아야 한다
+    slab = lambda x, y, f: {"coords": [[x, y], [x + 40, y], [x + 40, y + 11], [x, y + 11]], "floors": f}  # noqa: E731
+    nb = [{"coords": [[-30, -40], [70, -40], [70, -25], [-30, -25]], "height": 60}, {"coords": [[90, 0], [110, 0], [110, 30]], "height": 25}]
+    cases = [([slab(0, 0, 10)], ()), ([slab(0, 0, 30), slab(10, 16, 12), slab(55, 30, 20)], nb)]
+    snap = {"local": SITE, "zone": "제2종일반주거지역", "settings": {
+        "bcr": 60, "far": 250, "minFloors": 5, "maxFloors": 25, "floorHeight": 2.8, "setback": 3, "spacingRatio": 0.8, "sideGap": 8,
+        "northSunlight": True, "buildingKind": "auto", "shapes": [{"shape": "tower_Y", "unitsPerFloor": 3}], "unitMix": MIX}}
+    for r in plan(from_app(snap))["results"][:3]:  # 실제 배치안(Y형 등 비직사각형 포함)
+        cases.append((r["buildings"], nb))
+    for bs, n in cases:
+        for upf in (2, 4):
+            assert sunlight(bs, upf, 2.8, 37.5, n) == sunlight_ref(bs, upf, 2.8, 37.5, n)
+
+
 if __name__ == "__main__":
     import time
     t = time.time()
@@ -177,6 +276,7 @@ if __name__ == "__main__":
     test_sunlight()
     test_from_app_rejects_bad_input()
     test_parking_rules()
+    test_sunlight_matches_reference()
     out = plan({"site": SITE, "zone": "제2종일반주거지역", "settings": SETTINGS})
     for r in out["results"]:
         print(r["idx"], r["shape"], r["angle"], "deg", sorted(b["floors"] for b in r["buildings"]), "F", r["building_count"], "동", r["far"], "%", r["households"], "세대", r["metrics"]["parking"], "대", r["metrics"]["sun_avg_h"], "h", r["metrics"]["sun_lt2_pct"], "%")
