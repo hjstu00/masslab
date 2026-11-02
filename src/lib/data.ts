@@ -24,7 +24,7 @@ export async function signIn(email: string, password: string) {
 
 // ---------- 프로젝트 ----------
 const PROJECT_COLS = `id,no,type,status,name,memo,favorite,deleted_at,created_at,updated_at,
-  sites(pnus,address,zone,ring,local,area_m2,roads,restricted,neighbors,keywords,ground),
+  sites(pnus,address,zone,ring,local,area_m2,roads,restricted,open_spaces,neighbors,keywords,ground),
   design_settings(bcr,far,min_floors,max_floors,floor_height_m,site_setback_m,building_spacing,side_gap_m,cost_per_m2_manwon,north_sunlight,building_kind),
   building_types(shape,units_per_floor), unit_mixes(area_m2,ratio),
   runs(status,error,started_at,finished_at,created_at,
@@ -36,7 +36,7 @@ function toProject(p: Row): Project {
   const s = one(p.sites), d = one(p.design_settings);
   const run = [...(p.runs ?? [])].sort((a: Row, b: Row) => b.created_at.localeCompare(a.created_at))[0];
   const site: Site | null = s ? { pnus: s.pnus, address: s.address, zone: s.zone, ring: s.ring, local: s.local, areaM2: Number(s.area_m2),
-    roads: s.roads?.length === s.local.length ? s.roads.map(Number) : s.local.map(() => 0), restricted: s.restricted ?? [], neighbors: s.neighbors ?? [], keywords: s.keywords ?? [], ground: s.ground ?? [] } : null;
+    roads: s.roads?.length === s.local.length ? s.roads.map(Number) : s.local.map(() => 0), restricted: s.restricted ?? [], openSpaces: s.open_spaces ?? [], neighbors: s.neighbors ?? [], keywords: s.keywords ?? [], ground: s.ground ?? [] } : null;
   const settings: Settings | null = d ? {
     bcr: Number(d.bcr), far: Number(d.far), minFloors: d.min_floors, maxFloors: d.max_floors,
     floorHeight: Number(d.floor_height_m), setback: Number(d.site_setback_m), spacingRatio: Number(d.building_spacing),
@@ -85,7 +85,7 @@ export async function copyProject(p: Project) {
 }
 export async function saveSite(id: string, site: Site) {
   must(await supabase.from("sites").upsert({
-    project_id: id, pnus: site.pnus, address: site.address, zone: site.zone, ring: site.ring, local: site.local, area_m2: site.areaM2, roads: site.roads, restricted: site.restricted, neighbors: site.neighbors, keywords: site.keywords, ground: site.ground,
+    project_id: id, pnus: site.pnus, address: site.address, zone: site.zone, ring: site.ring, local: site.local, area_m2: site.areaM2, roads: site.roads, restricted: site.restricted, open_spaces: site.openSpaces, neighbors: site.neighbors, keywords: site.keywords, ground: site.ground,
   }, { onConflict: "project_id" }));
   must(await supabase.from("projects").update({ name: site.address }).eq("id", id).eq("name", "새 프로젝트"));
   emit();
@@ -135,7 +135,7 @@ export async function startRun(id: string) {
   // 상태를 먼저 바꾼다. run 을 먼저 넣으면 워커가 끝낸 '완료'를 여기서 '분석중'으로 덮어쓸 수 있다.
   must(await supabase.from("projects").update({ status: "analyzing" }).eq("id", id));
   const { error } = await supabase.from("runs").insert({
-    project_id: id, settings_snapshot: { local: p.site.local, roads: p.site.roads, restricted: p.site.restricted, neighbors: p.site.neighbors, zone: p.site.zone, settings: p.settings, parking: parkingRule(p.site.address) },
+    project_id: id, settings_snapshot: { local: p.site.local, roads: p.site.roads, restricted: p.site.restricted, openSpaces: p.site.openSpaces, neighbors: p.site.neighbors, zone: p.site.zone, settings: p.settings, parking: parkingRule(p.site.address) },
   });
   if (error) {
     if (error.code !== "23505") await supabase.from("projects").update({ status: p.status }).eq("id", id);

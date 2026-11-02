@@ -264,6 +264,26 @@ def test_sunlight_matches_reference():
             assert sunlight(bs, upf, 2.8, 37.5, n) == sunlight_ref(bs, upf, 2.8, 37.5, n)
 
 
+def test_open_space_moves_boundary():
+    # 대지 북쪽에 붙은 공원(30m 깊이): 공동주택은 그 중심선(15m)까지 대지로 보므로 정북일조로 막히던 북쪽에 더 높이 짓는다
+    snap = {"local": SITE, "zone": "제2종일반주거지역", "settings": {
+        "bcr": 60, "far": 1000, "minFloors": 5, "maxFloors": 25, "floorHeight": 2.8, "setback": 3, "spacingRatio": 0.8, "sideGap": 8,
+        "northSunlight": True, "buildingKind": "apartment", "shapes": [{"shape": "slab_I", "unitsPerFloor": 4}], "unitMix": MIX}}
+    park = [[0, 90], [120, 90], [120, 120], [0, 120]]
+    best = lambda r: max(x["gfa_m2"] for x in r["results"])  # noqa: E731
+    without = plan(from_app(snap))
+    with_park = plan(from_app({**snap, "openSpaces": [park]}))
+    far_away = plan(from_app({**snap, "openSpaces": [[[0, 200], [120, 200], [120, 230], [0, 230]]]}))  # 대지에 붙지 않음
+    assert best(with_park) > best(without), (best(with_park), best(without))
+    assert best(far_away) == best(without)
+    try:
+        from_app({**snap, "openSpaces": [[[0, 0], [1, 1]]]})
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("두 점짜리 공지가 통과함")
+
+
 if __name__ == "__main__":
     import time
     t = time.time()
@@ -277,6 +297,7 @@ if __name__ == "__main__":
     test_from_app_rejects_bad_input()
     test_parking_rules()
     test_sunlight_matches_reference()
+    test_open_space_moves_boundary()
     out = plan({"site": SITE, "zone": "제2종일반주거지역", "settings": SETTINGS})
     for r in out["results"]:
         print(r["idx"], r["shape"], r["angle"], "deg", sorted(b["floors"] for b in r["buildings"]), "F", r["building_count"], "동", r["far"], "%", r["households"], "세대", r["metrics"]["parking"], "대", r["metrics"]["sun_avg_h"], "h", r["metrics"]["sun_lt2_pct"], "%")

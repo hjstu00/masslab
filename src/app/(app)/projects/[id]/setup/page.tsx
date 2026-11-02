@@ -32,7 +32,7 @@ export default function SetupPage() {
   const [msg, setMsg] = useState<string>();
   const [note, setNote] = useState<string>();
   const [merge, setMerge] = useState(false);
-  const [draw, setDraw] = useState<"site" | "restricted" | null>(null);
+  const [draw, setDraw] = useState<"site" | "restricted" | "open" | null>(null);
   const [editR, setEditR] = useState(false); // 배치제한영역 옮기기·꼭짓점 편집
   const [allRoads, setAllRoads] = useState(6);
   const [autoRoads, setAutoRoads] = useState(false);
@@ -75,7 +75,7 @@ export default function SetupPage() {
         if (j.zone && j.zone !== site.zone) setNote(`용도지역이 다른 필지(${j.zone})가 섞였습니다. 첫 필지의 용도지역(${site.zone})으로 계산합니다.`);
       } else {
         const local = toLocal(j.ring);
-        next = { pnus: [j.pnu], address: j.address, ring: j.ring, local, areaM2: ringArea(local), zone: j.zone || "제2종일반주거지역", roads: local.map(() => 0), restricted: [], neighbors: [], keywords: j.keywords ?? [], ground: [] };
+        next = { pnus: [j.pnu], address: j.address, ring: j.ring, local, areaM2: ringArea(local), zone: j.zone || "제2종일반주거지역", roads: local.map(() => 0), restricted: [], openSpaces: [], neighbors: [], keywords: j.keywords ?? [], ground: [] };
         setS(defaultSettings(next.zone, next.address));
       }
       setSite(next);
@@ -92,9 +92,9 @@ export default function SetupPage() {
     setDraw(null);
     setMsg(undefined);
     const local = toLocal(ring);
-    if (draw === "restricted") {
+    if (draw === "restricted" || draw === "open") {
       if (!site) return;
-      const next = { ...site, restricted: [...site.restricted, local] };
+      const next = draw === "open" ? { ...site, openSpaces: [...site.openSpaces, local] } : { ...site, restricted: [...site.restricted, local] };
       setSite(next);
       return saveSite(id, next).catch((e) => setMsg((e as Error).message));
     }
@@ -110,7 +110,7 @@ export default function SetupPage() {
     const zone = j.zone || "제2종일반주거지역";
     const area = j.address ? `${j.address.split(" ").slice(0, 2).join(" ")} 일대 ` : "";
     const next: Site = { pnus: [], address: `${area}${label}`, ring, local, areaM2: ringArea(local), zone, roads: local.map(() => 0),
-                         restricted: [], neighbors: [], keywords: j.keywords ?? [], ground: [] };
+                         restricted: [], openSpaces: [], neighbors: [], keywords: j.keywords ?? [], ground: [] };
     setSite(next);
     setS((x) => ({ ...defaultSettings(zone, next.address), ...(x && { buildingKind: x.buildingKind, shapes: x.shapes, unitMix: x.unitMix }) }));
     await saveSite(id, next).catch((e) => setMsg((e as Error).message));
@@ -145,6 +145,7 @@ export default function SetupPage() {
     }
   }
   const restrictedLonLat = useMemo(() => site?.restricted.map(toLonLat), [site?.restricted]);
+  const openLonLat = useMemo(() => site?.openSpaces.map(toLonLat), [site?.openSpaces]);
 
   const set = <K extends keyof Settings>(k: K) => (v: Settings[K]) => setS((x) => (x ? { ...x, [k]: v } : x));
   const zoneLimit = site ? ZONES[site.zone] : undefined;
@@ -238,11 +239,11 @@ export default function SetupPage() {
 
   return (
     <main className="grid min-h-[calc(100dvh-var(--ml-header-h))] lg:grid-cols-[1fr_420px]">
-      <section aria-label="대지 선택" className="relative">
-        <SiteMap ring={site?.ring ?? null} roads={site?.roads} restricted={restrictedLonLat} draw={!!draw} onDraw={drawn} onPick={pick}
+      <section aria-label="대지 선택" className="relative lg:sticky lg:top-[var(--ml-header-h)] lg:h-[calc(100dvh-var(--ml-header-h))] lg:self-start">
+        <SiteMap ring={site?.ring ?? null} roads={site?.roads} restricted={restrictedLonLat} openSpaces={openLonLat} draw={!!draw} onDraw={drawn} onPick={pick}
                  editRestricted={editR} onEditRestricted={(i, r) => site && setRestricted(site.restricted.map((x, j) => (j === i ? toLocal(r) : x)))} label="지도. 클릭하면 그 위치의 필지를 대지로 고릅니다." />
         <p className="pointer-events-none absolute left-3 top-3 rounded-md bg-surface/90 px-3 py-2 text-xs text-muted shadow-card">
-          {draw ? `${draw === "site" ? "사업영역" : "배치제한영역"}의 꼭짓점을 차례로 클릭하고, 마지막 점에서 더블클릭해 끝내세요.`
+          {draw ? `${{ site: "사업영역", restricted: "배치제한영역", open: "인접공지영역(대지에 붙은 공원·광장 등)" }[draw]}의 꼭짓점을 차례로 클릭하고, 마지막 점에서 더블클릭해 끝내세요.`
             : editR ? "회색 배치제한영역의 안쪽을 끌면 옮겨지고, 테두리를 끌면 꼭짓점이 바뀝니다. 놓으면 저장됩니다."
             : picking ? "필지를 찾는 중…" : merge ? "맞닿은 필지를 클릭하면 대지에 더합니다." : "지도를 확대해 대지로 쓸 필지를 클릭하세요."}
         </p>
@@ -266,6 +267,10 @@ export default function SetupPage() {
                   onClick={() => { setEditR(false); setDraw(draw === "restricted" ? null : "restricted"); }}>
             <PenLine className="size-4" aria-hidden />배치제한영역 그리기
           </Button>
+          <Button size="sm" variant={draw === "open" ? "primary" : "secondary"} aria-pressed={draw === "open"} disabled={!site}
+                  onClick={() => { setEditR(false); setDraw(draw === "open" ? null : "open"); }}>
+            <PenLine className="size-4" aria-hidden />인접공지영역 그리기
+          </Button>
           <label className="sr-only" htmlFor="dxf-crs">DXF 좌표계</label>
           <select id="dxf-crs" value={crs} onChange={(e) => setCrs(e.target.value as keyof typeof CAD_CRS)}
                   className="h-8 rounded-md border border-border-input bg-sunken px-2 text-xs">
@@ -286,6 +291,20 @@ export default function SetupPage() {
             </>
           )}
         </div>
+        {!!site?.openSpaces.length && (
+          <ul aria-label="인접공지영역 목록" className="space-y-1 text-sm">
+            {site.openSpaces.map((r, i) => (
+              <li key={i} className="flex items-center justify-between rounded-md bg-sunken px-3 py-1.5">
+                <span>인접공지영역 {i + 1} <span className="text-muted tabular-nums">· {n1(ringArea(r))}㎡</span></span>
+                <Button size="sm" variant="ghost" aria-label={`인접공지영역 ${i + 1} 삭제`}
+                        onClick={() => { const next = { ...site, openSpaces: site.openSpaces.filter((_, j) => j !== i) }; setSite(next); saveSite(id, next).catch((e) => setMsg((e as Error).message)); }}>
+                  <X className="size-4" aria-hidden />
+                </Button>
+              </li>
+            ))}
+            <li className="text-xs text-muted">대지와 이웃 대지 사이의 공원·도로·광장·녹지 등. 정북일조·채광은 공지 너머(공동주택은 공지 중심선)를 인접대지경계선으로 봅니다(건축법 시행령 제86조 제6항).</li>
+          </ul>
+        )}
         {!!site?.restricted.length && (
           <ul aria-label="배치제한영역 목록" className="space-y-1 text-sm">
             {site.restricted.map((r, i) => (
@@ -462,6 +481,7 @@ export default function SetupPage() {
                   ["세대타입", s.unitMix.map((m) => `${m.area}㎡ ${m.ratio}%`).join(", ")],
                   ["인접도로", `${site.roads.filter((w) => w > 0).length}개 변`],
                   ["배치제한영역", `${site.restricted.length}곳`],
+                  ["인접공지영역", `${site.openSpaces.length}곳`],
                 ] as const).map(([k, v]) => (
                   <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="break-words">{v}</dd></div>
                 ))}

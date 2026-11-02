@@ -25,8 +25,8 @@ const SEOUL_CITY_HALL: [number, number] = [126.9779, 37.5663];
 // draw 가 있으면 클릭 선택 대신 다각형 그리기(더블클릭으로 끝) → onDraw(경위도 외곽선). 배치제한영역(restricted)은 회색으로 덮는다.
 // 오른쪽 위 '거리 재기·면적 재기'는 지도 위에서 바로 잰다(측지 거리·면적이라 웹 메르카토르 왜곡이 없다).
 // editRestricted 이면 배치제한영역을 끌어 옮기거나(안쪽) 꼭짓점을 고칠 수 있고(테두리), 놓을 때 onEditRestricted(번호, 경위도 외곽선).
-export function SiteMap({ ring, roads, restricted, draw, onDraw, onPick, editRestricted, onEditRestricted, label }: {
-  ring: [number, number][] | null; roads?: number[]; restricted?: [number, number][][]; draw?: boolean;
+export function SiteMap({ ring, roads, restricted, openSpaces, draw, onDraw, onPick, editRestricted, onEditRestricted, label }: {
+  ring: [number, number][] | null; roads?: number[]; restricted?: [number, number][][]; openSpaces?: [number, number][][]; draw?: boolean;
   onDraw?: (ring: [number, number][]) => void; onPick?: (lonlat: [number, number]) => void;
   editRestricted?: boolean; onEditRestricted?: (i: number, ring: [number, number][]) => void; label: string;
 }) {
@@ -77,7 +77,12 @@ export function SiteMap({ ring, roads, restricted, draw, onDraw, onPick, editRes
     const poly = new Polygon([ring.map((p) => fromLonLat(p))]);
     src.current.addFeature(new Feature(poly));
     const css = getComputedStyle(document.documentElement);
-    const [fg, bg, road, muted] = ["--ml-text", "--ml-bg", "--ml-accent", "--ml-text-muted"].map((v) => css.getPropertyValue(v).trim());
+    const [fg, bg, road, muted, green] = ["--ml-text", "--ml-bg", "--ml-accent", "--ml-text-muted", "--ml-success"].map((v) => css.getPropertyValue(v).trim());
+    for (const r of openSpaces ?? []) { // 인접공지영역: 초록
+      const f = new Feature(new Polygon([[...r, r[0]].map((p) => fromLonLat(p))]));
+      f.setStyle(new Style({ stroke: new Stroke({ color: green, width: 2 }), fill: new Fill({ color: `${green}59` }) })); // 59 = 35% 불투명
+      src.current.addFeature(f);
+    }
     (restricted ?? []).forEach((r, i) => {
       const f = new Feature(new Polygon([[...r, r[0]].map((p) => fromLonLat(p))])); // 닫힌 외곽선: 편집 끝에 마지막(=첫) 점을 뺀다
       f.set("ri", i);
@@ -94,7 +99,7 @@ export function SiteMap({ ring, roads, restricted, draw, onDraw, onPick, editRes
       }));
       src.current.addFeature(f);
     });
-  }, [ring, roads, restricted]);
+  }, [ring, roads, restricted, openSpaces]);
 
   useEffect(() => {
     if (!draw || !map.current) return;

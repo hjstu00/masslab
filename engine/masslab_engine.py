@@ -213,6 +213,11 @@ def from_app(snapshot: dict) -> dict:
             isinstance(r, list) and 3 <= len(r) <= 500 and all(isinstance(p, list) and len(p) == 2 and all(num(v, -1e8, 1e8) for v in p) for p in r)
             for r in restricted):
         raise ValueError("배치제한영역이 올바르지 않습니다.")
+    open_spaces = snapshot.get("openSpaces") or []
+    if not isinstance(open_spaces, list) or len(open_spaces) > 20 or not all(
+            isinstance(r, list) and 3 <= len(r) <= 500 and all(isinstance(p, list) and len(p) == 2 and all(num(v, -1e8, 1e8) for v in p) for p in r)
+            for r in open_spaces):
+        raise ValueError("인접공지영역이 올바르지 않습니다.")
     roads = snapshot.get("roads") or []
     if not isinstance(roads, list) or (roads and len(roads) != len(local)) or not all(num(v, 0, 100) for v in roads):
         raise ValueError("인접도로 폭이 올바르지 않습니다.")
@@ -255,7 +260,7 @@ def from_app(snapshot: dict) -> dict:
     else:
         s["parking"] = {"a85": p["a85"], "a_over": p["aOver"], "unit": p["unit"], "unit_small": p["unitSmall"], "f": p["f"], "f_small": p["fSmall"],
                         "label": str(p.get("label", ""))[:200]}
-    return {"site": local, "roads": roads, "restricted": restricted, "neighbors": neighbors, "zone": str(snapshot.get("zone", ""))[:40], "settings": s}
+    return {"site": local, "roads": roads, "restricted": restricted, "open_spaces": open_spaces, "neighbors": neighbors, "zone": str(snapshot.get("zone", ""))[:40], "settings": s}
 
 
 def kind_for(want: str, floors: int, gfa_one: float):
@@ -291,9 +296,17 @@ def plan(req: dict) -> dict:
     base = site.buffer(-s["setback"], join_style="mitre")
     if req.get("restricted"):
         base = base.difference(unary_union([Polygon(r).buffer(0) for r in req["restricted"]]))
-    # 정북일조·채광사선은 도로 건너편(공동주택은 도로 중심선)까지를 대지로 본다(시행령 제86조 제6항, 원문 확인 필요).
+    # 정북일조·채광사선은 도로·공원 등 공지 건너편(공동주택은 공지 양쪽 경계선의 중심선)까지를 대지로 본다
+    # (건축법 시행령 제86조 제6항, 2026. 10. 6 시행 원문 확인).
     ext_half = unary_union([site] + [line.buffer(w / 2, cap_style="flat") for line, w in edges])
     ext_full = unary_union([site] + [line.buffer(w, cap_style="flat") for line, w in edges])
+    for o in (Polygon(r).buffer(0) for r in req.get("open_spaces") or []):
+        if o.is_empty or o.distance(site) > 1:
+            continue  # 대지에 붙지 않은 공지는 경계선을 옮기지 않는다
+        # shortcut: 임의 모양 공지의 '중심선'은 대지에서 (공지의 가장 먼 점까지 거리)/2 안쪽으로 근사. 띠 모양 공지에서 정확하고, 굽은 공지는 실제와 다를 수 있다
+        depth = max(site.distance(shapely.Point(c)) for c in o.exterior.coords)
+        ext_half = ext_half.union(o.intersection(site.buffer(depth / 2)))
+        ext_full = ext_full.union(o)
     zone = req.get("zone", "")
     # 채광사선: 공동주택은 창 있는 벽면에서 직각으로 인접대지경계선까지 높이의 1/2(근린상업·준주거 1/4) 이상 떨어져야 한다.
     # 일반·중심상업지역은 제외(시행령 제86조 제3항, 원문 확인 필요). 창은 장축 앞뒤 벽에만 있다고 본다.
