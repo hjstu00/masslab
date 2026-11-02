@@ -33,6 +33,7 @@ export type Settings = {
   setback: number;
   spacingRatio: number;
   sideGap: number;
+  costPerM2: number; // 공사비 단가(만원/㎡)
   northSunlight: boolean;
   buildingKind: BuildingKind;
   shapes: { shape: Shape; unitsPerFloor: number }[];
@@ -46,6 +47,7 @@ export type Metrics = {
   net_site_area_m2: number;
   parking: number;
   cost_kkrw: number;
+  cost_per_m2?: number; // 계산에 쓴 공사비 단가(만원/㎡, M2-12 부터)
   min_floors: number;
   avg_floors: number;
   floor_height: number;
@@ -89,6 +91,7 @@ export type Project = {
   statusReason?: string;
   createdAt: string;
   updatedAt: string;
+  analysisRequestedAt?: string;
   analysisStartedAt?: string;
   analysisDoneAt?: string;
 };

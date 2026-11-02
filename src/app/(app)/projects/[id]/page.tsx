@@ -14,6 +14,12 @@ import { downloadReport } from "@/lib/report";
 import { useData } from "@/lib/use-store";
 
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString("ko-KR") : "-");
+// 계산 요청부터 끝날 때까지(워커 대기 포함)
+const took = (from?: string, to?: string) => {
+  if (!from || !to) return "-";
+  const s = Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 1000));
+  return s < 60 ? `${s}초` : `${Math.floor(s / 60)}분 ${s % 60}초`;
+};
 const SORTS = { idx: "번호순", far: "용적률 높은 순", households: "세대수 많은 순" } as const;
 
 
@@ -52,7 +58,7 @@ export default function ResultPage() {
           )}
           <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted">
             <span>#{p.no}</span><TypeBadge type={p.type} /><StatusChip status={p.status} />
-            <span>만든 시각 {fmt(p.createdAt)}</span><span>계산 시작 {fmt(p.analysisStartedAt)}</span><span>계산 완료 {fmt(p.analysisDoneAt)}</span>
+            <span>만든 시각 {fmt(p.createdAt)}</span><span>계산 시작 {fmt(p.analysisStartedAt)}</span><span>계산 완료 {fmt(p.analysisDoneAt)}</span><span>걸린 시간 {took(p.analysisRequestedAt, p.analysisDoneAt)}</span>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -117,7 +123,7 @@ export default function ResultPage() {
             {[
               ["대지위치", p.site.address], ["용도지역", p.site.zone],
               ["대지면적", `${p.site.areaM2.toLocaleString("ko-KR", { maximumFractionDigits: 1 })}㎡`], ["건폐율·용적률", `${p.settings.bcr}% · ${p.settings.far}%`],
-              ["층수", `${p.settings.minFloors}~${p.settings.maxFloors}층`], ["층고", `${p.settings.floorHeight}m`],
+              ["층수", `${p.settings.minFloors}~${p.settings.maxFloors}층`], ["층고", `${p.settings.floorHeight}m`], ["공사비 단가", `${p.settings.costPerM2}만원/㎡`],
               ["건물종류", KINDS[p.settings.buildingKind]], ["인동거리", `${p.settings.spacingRatio}H`],
               ["동타입", p.settings.shapes.map((t) => `${SHAPES[t.shape]}(${t.unitsPerFloor}세대)`).join(", ")],
               ["세대타입", p.settings.unitMix.map((m) => `${m.area}㎡ ${m.ratio}%`).join(", ")],

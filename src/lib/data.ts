@@ -24,7 +24,7 @@ export async function signIn(email: string, password: string) {
 // ---------- 프로젝트 ----------
 const PROJECT_COLS = `id,no,type,status,name,memo,favorite,deleted_at,created_at,updated_at,
   sites(pnus,address,zone,ring,local,area_m2,roads,restricted,neighbors,keywords,ground),
-  design_settings(bcr,far,min_floors,max_floors,floor_height_m,site_setback_m,building_spacing,side_gap_m,north_sunlight,building_kind),
+  design_settings(bcr,far,min_floors,max_floors,floor_height_m,site_setback_m,building_spacing,side_gap_m,cost_per_m2_manwon,north_sunlight,building_kind),
   building_types(shape,units_per_floor), unit_mixes(area_m2,ratio),
   runs(status,error,started_at,finished_at,created_at,
     results(id,idx,building_type,shape,far,bcr,far_gfa_m2,footprint_m2,households,building_count,max_floors,max_height_m,layout,metrics))`;
@@ -39,7 +39,7 @@ function toProject(p: Row): Project {
   const settings: Settings | null = d ? {
     bcr: Number(d.bcr), far: Number(d.far), minFloors: d.min_floors, maxFloors: d.max_floors,
     floorHeight: Number(d.floor_height_m), setback: Number(d.site_setback_m), spacingRatio: Number(d.building_spacing),
-    sideGap: Number(d.side_gap_m), northSunlight: d.north_sunlight, buildingKind: d.building_kind,
+    sideGap: Number(d.side_gap_m), costPerM2: Number(d.cost_per_m2_manwon), northSunlight: d.north_sunlight, buildingKind: d.building_kind,
     shapes: (p.building_types ?? []).map((t: Row) => ({ shape: t.shape, unitsPerFloor: t.units_per_floor })),
     unitMix: (p.unit_mixes ?? []).map((m: Row) => ({ area: Number(m.area_m2), ratio: Number(m.ratio) })).sort((a: { area: number }, b: { area: number }) => a.area - b.area),
   } : null;
@@ -51,7 +51,7 @@ function toProject(p: Row): Project {
   return {
     id: p.id, no: p.no, type: p.type, status: p.status, name: p.name, memo: p.memo, favorite: p.favorite, deletedAt: p.deleted_at ?? undefined, site, settings, results,
     statusReason: run?.error ?? undefined, createdAt: p.created_at, updatedAt: p.updated_at,
-    analysisStartedAt: run?.started_at ?? undefined, analysisDoneAt: run?.finished_at ?? undefined,
+    analysisRequestedAt: run?.created_at ?? undefined, analysisStartedAt: run?.started_at ?? undefined, analysisDoneAt: run?.finished_at ?? undefined,
   };
 }
 
@@ -92,7 +92,7 @@ export async function saveSite(id: string, site: Site) {
 export async function saveSettings(id: string, s: Settings) {
   must(await supabase.from("design_settings").upsert({
     project_id: id, bcr: s.bcr, far: s.far, min_floors: s.minFloors, max_floors: s.maxFloors, floor_height_m: s.floorHeight,
-    site_setback_m: s.setback, building_spacing: s.spacingRatio, side_gap_m: s.sideGap, north_sunlight: s.northSunlight,
+    site_setback_m: s.setback, building_spacing: s.spacingRatio, side_gap_m: s.sideGap, cost_per_m2_manwon: s.costPerM2, north_sunlight: s.northSunlight,
     building_kind: s.buildingKind,
   }, { onConflict: "project_id" }));
   // 동타입·세대타입은 목록 전체를 바꾼다(지우고 다시 넣기). run 트리거가 세대 비율 합계 100%를 다시 검사한다.

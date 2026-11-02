@@ -56,6 +56,7 @@ export function defaultSettings(zone: string, address = ""): Settings {
     // 일반·중심상업지역은 일조·인동간격 규정 적용 제외(건축법 제61조, 해설 자료 기준. 원문 확인 필요).
     spacingRatio: zone === "일반상업지역" || zone === "중심상업지역" ? 0 : 0.8,
     sideGap: 8,
+    costPerM2: 260,
     northSunlight: zone.includes("주거") && !zone.startsWith("준주거"),
     buildingKind: "auto",
     shapes: [{ shape: "slab_I", unitsPerFloor: 4 }],

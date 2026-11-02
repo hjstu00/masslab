@@ -148,7 +148,7 @@ export default function SetupPage() {
   const ord = site ? ordinanceLimit(site.address, site.zone) : null;
 
   // 입력칸 표시와 계산 버튼 비활성에 같은 범위를 쓴다(DB 제약·워커 검증과 같은 값).
-  type NumKey = "bcr" | "far" | "minFloors" | "maxFloors" | "floorHeight" | "setback" | "spacingRatio" | "sideGap";
+  type NumKey = "bcr" | "far" | "minFloors" | "maxFloors" | "floorHeight" | "setback" | "spacingRatio" | "sideGap" | "costPerM2";
   const R: Record<NumKey, { label: string; unit: string; min: number; max: number; step?: number; hint?: string }> | null = s && {
     bcr: { label: "건폐율", unit: "%", min: 1, max: zoneLimit?.bcr ?? 100 },
     far: { label: "용적률", unit: "%", min: 1, max: zoneLimit?.far ?? 2000, step: 10 },
@@ -158,6 +158,7 @@ export default function SetupPage() {
     setback: { label: "대지안의 공지", unit: "m", min: 0, max: 30, step: 0.5 },
     spacingRatio: { label: "인동거리 계수", unit: "×H", min: 0, max: 2, step: 0.1, hint: "앞뒤 동 간격 = 계수 × 높이" },
     sideGap: { label: "옆 동 간격", unit: "m", min: 0, max: 50 },
+    costPerM2: { label: "공사비 단가", unit: "만원/㎡", min: 50, max: 2000, step: 10, hint: "추정공사비 = 연면적 × 단가" },
   };
   const mixTotal = s ? +s.unitMix.reduce((a, m) => a + (m.ratio || 0), 0).toFixed(2) : 0;
   const problems = !s || !R ? [] : [
@@ -343,7 +344,7 @@ export default function SetupPage() {
               </label>
             </TabsContent>
             <TabsContent value="limits" className="grid grid-cols-2 gap-3">
-              {(["bcr", "far", "minFloors", "maxFloors", "floorHeight", "setback", "spacingRatio", "sideGap"] as const).map(field)}
+              {(["bcr", "far", "minFloors", "maxFloors", "floorHeight", "setback", "spacingRatio", "sideGap", "costPerM2"] as const).map(field)}
             </TabsContent>
             <TabsContent value="shape" className="space-y-3">
               {(Object.keys(SHAPES) as Shape[]).map((sh) => {
@@ -396,6 +397,7 @@ export default function SetupPage() {
                   ["건폐율·용적률", `${s.bcr}% · ${s.far}%${ord ? ` (${ord.source})` : " (시행령 상한)"}`],
                   ["층수·층고", `${s.minFloors}~${s.maxFloors}층 · ${s.floorHeight}m`],
                   ["이격", `대지안의 공지 ${s.setback}m · 인동거리 ${s.spacingRatio}H · 옆 동 ${s.sideGap}m${s.northSunlight ? " · 정북일조" : ""}`],
+                  ["공사비 단가", `${s.costPerM2}만원/㎡`],
                   ["건물종류", KINDS[s.buildingKind] + (s.buildingKind === "auto" ? " (판상·타워형 섞어 시도)" : "")],
                   ["동타입", s.shapes.map((t) => `${SHAPES[t.shape]} ${t.unitsPerFloor}세대`).join(", ")],
                   ["세대타입", s.unitMix.map((m) => `${m.area}㎡ ${m.ratio}%`).join(", ")],

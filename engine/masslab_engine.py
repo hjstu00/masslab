@@ -21,8 +21,7 @@ CORE_WIDTH = 4.5  # 판상: 2세대당 코어 1개, 복도식: 6세대당 1개, 
 GROSS_FACTOR = 1.35  # 전용면적 → 공용 포함 바닥면적 근사
 SHAPES = ("slab_I", "slab_L", "tower_T", "tower_Y", "corridor_I", "corridor_L")
 KINDS = ("auto", "apartment", "multi_family", "officetel")
-# shortcut: 공사비 단가 고정(천원/㎡, 2026년 공동주택 표준 수준 가정). 지역·등급별 단가가 필요해지면 설정값으로 뺀다.
-COST_PER_M2 = 2_600
+COST_PER_M2 = 260  # 공사비 단가 기본값(만원/㎡). 단가를 넣지 않은 예전 실행 입력에 쓴다
 VIEW_R = 100.0  # 조망: 이 거리 안의 건물만 시야를 가린다고 본다(m)
 
 
@@ -218,6 +217,10 @@ def from_app(snapshot: dict) -> dict:
         s[k] = int(s[k])
     if s["min_floors"] > s["max_floors"]:
         raise ValueError("최저층수가 최고층수보다 큽니다.")
+    cost = app.get("costPerM2", COST_PER_M2)
+    if not num(cost, 50, 2000):
+        raise ValueError("costPerM2 값이 허용 범위(50~2000)를 벗어났습니다.")
+    s["cost_per_m2"] = cost
     s["north_sunlight"] = bool(app.get("northSunlight"))
     if app.get("buildingKind") not in KINDS:
         raise ValueError("건물종류가 올바르지 않습니다.")
@@ -367,7 +370,8 @@ def plan(req: dict) -> dict:
                             "site_area_m2": round(gross_area, 2),
                             "net_site_area_m2": round(site_area, 2),
                             "parking": parking(kind, mix, gfa),
-                            "cost_kkrw": round(gfa * COST_PER_M2),
+                            "cost_kkrw": round(gfa * s.get("cost_per_m2", COST_PER_M2) * 10),
+                            "cost_per_m2": s.get("cost_per_m2", COST_PER_M2),
                             "min_floors": min(fl),
                             "avg_floors": round(sum(fl) / k, 1),
                             "floor_height": s["floor_height"],

@@ -115,6 +115,11 @@ def test_from_app_rejects_bad_input():
         "unitMix": [{"area": 59, "ratio": 50}, {"area": 84, "ratio": 50}]}}
     assert from_app(good)["settings"]["max_floors"] == 25
     st = good["settings"]
+    # 공사비 단가: 없으면 260만원/㎡, 넣으면 그 값으로 계산한다(천원 = 연면적 × 만원 × 10)
+    assert from_app(good)["settings"]["cost_per_m2"] == 260
+    for unit in (260, 400):
+        r = plan(from_app({**good, "settings": {**st, "costPerM2": unit}}))["results"][0]
+        assert r["metrics"]["cost_per_m2"] == unit and abs(r["metrics"]["cost_kkrw"] - r["gfa_m2"] * unit * 10) <= unit * 0.1, r["metrics"]  # gfa_m2 는 소수 둘째 자리 반올림
     for bad in ({**good, "local": [[0, 0], [1, 1]]},
                 {**good, "roads": [1, 2]},
                 {**good, "restricted": [[[0, 0], [1, 1]]]},
@@ -122,6 +127,7 @@ def test_from_app_rejects_bad_input():
                 {**good, "settings": {**st, "far": 99999}},
                 {**good, "settings": {**st, "minFloors": 30}},
                 {**good, "settings": {**st, "bcr": True}},
+                {**good, "settings": {**st, "costPerM2": 10}},
                 {**good, "settings": {**st, "buildingKind": "villa"}},
                 {**good, "settings": {**st, "shapes": []}},
                 {**good, "settings": {**st, "shapes": [{"shape": "dome", "unitsPerFloor": 4}]}},

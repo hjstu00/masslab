@@ -79,7 +79,7 @@ export function NumberField({ label, hint, error, value, onChange, unit, min, ma
           aria-invalid={!!msg || undefined}
           aria-describedby={msg || hint ? `${id}-msg` : undefined}
           onChange={(e) => onChange(e.target.valueAsNumber)}
-          className={`${inputCls} pr-10 tabular-nums ${msg ? "border-danger" : "border-border-input"}`}
+          className={`${inputCls} ${unit.length > 3 ? "pr-20" : "pr-10"} tabular-nums ${msg ? "border-danger" : "border-border-input"}`}
         />
         <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted">{unit}</span>
       </div>
