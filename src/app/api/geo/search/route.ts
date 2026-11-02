@@ -23,6 +23,8 @@ export async function GET(req: Request) {
   try {
     let items = await search(q, "parcel");
     if (!items.length) items = await search(q, "road");
+    // 도로명 검색은 한 필지 안의 건물마다 결과를 따로 준다(같은 id). 고르면 같은 필지이므로 하나만 남긴다.
+    items = items.filter((i, k) => items.findIndex((j) => j.id === i.id) === k);
     return Response.json({
       items: items.map((i) => ({
         id: i.id,

@@ -84,16 +84,21 @@ def split_mix(total: int, mix: list) -> list:
     return [{"area": m["area"], "count": c} for m, c in zip(mix, cnt)]
 
 
-def parking(kind: str, mix: list, gfa: float) -> int:
-    """법정 최소 주차대수 근사.
-    공동주택: 주택건설기준 등에 관한 규정 제27조(특별시 기준) — 전용 85㎡ 이하 75㎡당 1대, 초과 65㎡당 1대,
-    그리고 세대당 1대(전용 60㎡ 이하 0.7대) 중 큰 값. 오피스텔: 시설면적 150㎡당 1대(주차장법 시행령 별표1).
-    지자체 조례가 더 강할 수 있다. 원문 수치 확인 필요."""
+# 주택건설기준 등에 관한 규정 제27조제1항제1호 가목(특별시). 앱이 주소로 고른 기준(지역 구분 + 지자체 조례)을 보내지 않은 예전 실행에 쓴다.
+SPECIAL_CITY = {"a85": 75, "a_over": 65, "unit": 1, "unit_small": 0.7, "f": 1, "f_small": 1, "label": "규정 제27조 가목(특별시)"}
+
+
+def parking(kind: str, mix: list, gfa: float, rule: dict = SPECIAL_CITY) -> int:
+    """법정 최소 주차대수.
+    공동주택: 전용면적 합계를 면적당 대수(85㎡ 이하 a85, 초과 a_over ㎡당 1대)로 나눈 값과
+    세대당 최소(60㎡ 초과 unit, 이하 unit_small) 중 큰 값. 조례의 설치기준 강화 배율(f, f_small)을 곱한다.
+    오피스텔: 시설면적 150㎡당 1대(주차장법 시행령 별표1)."""
     if kind == "officetel":
         return math.ceil(gfa / 150)
-    by_area = sum(m["count"] * m["area"] / (75 if m["area"] <= 85 else 65) for m in mix)
-    by_unit = sum(m["count"] * (0.7 if m["area"] <= 60 else 1) for m in mix)
-    return math.ceil(max(by_area, by_unit))
+    f = lambda m: rule["f_small"] if m["area"] <= 60 else rule["f"]  # noqa: E731
+    by_area = sum(m["count"] * m["area"] / (rule["a85"] if m["area"] <= 85 else rule["a_over"]) * f(m) for m in mix)
+    by_unit = sum(m["count"] * (rule["unit_small"] if m["area"] <= 60 else rule["unit"]) * f(m) for m in mix)
+    return math.ceil(max(by_area, by_unit) - 1e-9)  # 1.2 × 5 = 6.000000001 같은 오차로 한 대 늘지 않게
 
 
 def sunlight(buildings: list, upf: int, floor_height: float, lat: float, neighbors: list = ()) -> dict:
@@ -237,6 +242,15 @@ def from_app(snapshot: dict) -> dict:
             or len({m["area"] for m in mix}) != len(mix) or abs(sum(m["ratio"] for m in mix) - 100) > 0.01:
         raise ValueError("세대타입 면적(15~149㎡)과 비율(합계 100%)을 확인하세요.")
     s["mix"] = [{"area": m["area"], "ratio": m["ratio"]} for m in mix]
+    p = snapshot.get("parking")
+    if p is None:
+        s["parking"] = SPECIAL_CITY
+    elif not isinstance(p, dict) or not all(num(p.get(k), lo, hi) for k, lo, hi in (
+            ("a85", 30, 200), ("aOver", 30, 200), ("unit", 0.1, 3), ("unitSmall", 0.1, 3), ("f", 1, 2), ("fSmall", 1, 2))):
+        raise ValueError("주차 기준이 올바르지 않습니다.")
+    else:
+        s["parking"] = {"a85": p["a85"], "a_over": p["aOver"], "unit": p["unit"], "unit_small": p["unitSmall"], "f": p["f"], "f_small": p["fSmall"],
+                        "label": str(p.get("label", ""))[:200]}
     return {"site": local, "roads": roads, "restricted": restricted, "neighbors": neighbors, "zone": str(snapshot.get("zone", ""))[:40], "settings": s}
 
 
@@ -369,7 +383,8 @@ def plan(req: dict) -> dict:
                         "metrics": {
                             "site_area_m2": round(gross_area, 2),
                             "net_site_area_m2": round(site_area, 2),
-                            "parking": parking(kind, mix, gfa),
+                            "parking": parking(kind, mix, gfa, s.get("parking", SPECIAL_CITY)),
+                            "parking_rule": s.get("parking", SPECIAL_CITY)["label"],
                             "cost_kkrw": round(gfa * s.get("cost_per_m2", COST_PER_M2) * 10),
                             "cost_per_m2": s.get("cost_per_m2", COST_PER_M2),
                             "min_floors": min(fl),

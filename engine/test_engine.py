@@ -1,7 +1,7 @@
 """엔진 자체 검사: 법정 한도, 대지 안 배치, 동 간격, 정북일조 근사, 동타입·세대비율·도로가 지켜지는지."""
 from shapely.geometry import Polygon
 
-from masslab_engine import SHAPES, footprint, from_app, plan, split_mix
+from masslab_engine import SHAPES, footprint, from_app, parking, plan, split_mix
 
 MIX = [{"area": 59, "ratio": 50}, {"area": 84, "ratio": 50}]
 SETTINGS = dict(bcr=60, far=250, max_floors=25, min_floors=5, floor_height=2.8, setback=3, spacing_ratio=0.8, side_gap=8,
@@ -139,6 +139,32 @@ def test_from_app_rejects_bad_input():
         raise AssertionError(f"통과하면 안 되는 입력: {bad}")
 
 
+def test_parking_rules():
+    # 기대값은 규정 제27조·조례 원문 수치로 손계산(84㎡ 100세대 = 전용 8,400㎡, 59㎡ 100세대 = 5,900㎡)
+    big, small = [{"area": 84, "count": 100}], [{"area": 59, "count": 100}]
+    rule = lambda **k: {"a85": 75, "a_over": 65, "unit": 1, "unit_small": 0.7, "f": 1, "f_small": 1, "label": "", **k}  # noqa: E731
+    assert parking("apartment", big, 0) == 112  # 특별시 8400/75
+    assert parking("apartment", big, 0, rule(a85=85, a_over=70)) == 100  # 광역시: 8400/85=98.8 < 세대당 1대
+    assert parking("apartment", big, 0, rule(a85=85, a_over=70, unit=1.4, unit_small=1.2)) == 140  # 수원 세대당 1.4대
+    assert parking("apartment", big, 0, rule(a85=80, a_over=65, unit=1.2, unit_small=1.05)) == 120  # 경산
+    assert parking("apartment", small, 0, rule(a85=95, a_over=75, f=1.2, f_small=1.5)) == 105  # 정읍: 0.7 × 1.5 × 100
+    assert parking("apartment", [{"area": 120, "count": 10}], 0, rule(a85=85, a_over=70 / 1.2, unit=1.2, unit_small=1)) == 21  # 구리: 1200/70×1.2=20.6
+    assert parking("officetel", big, 1500) == 10
+    snap = {"local": SITE, "zone": "제2종일반주거지역", "settings": {
+        "bcr": 60, "far": 250, "minFloors": 5, "maxFloors": 25, "floorHeight": 2.8, "setback": 3, "spacingRatio": 0.8, "sideGap": 8,
+        "northSunlight": True, "buildingKind": "apartment", "shapes": [{"shape": "slab_I", "unitsPerFloor": 4}], "unitMix": [{"area": 59, "ratio": 100}]}}
+    assert from_app(snap)["settings"]["parking"]["a85"] == 75  # 기준 없는 예전 실행 = 특별시
+    p = {"a85": 85, "aOver": 70, "unit": 1.4, "unitSmall": 1.2, "f": 1, "fSmall": 1, "label": "수원"}
+    r = plan(from_app({**snap, "parking": p}))["results"][0]
+    assert r["metrics"]["parking_rule"] == "수원" and r["metrics"]["parking"] >= r["households"] * 1.2, r["metrics"]
+    for bad in ({**p, "a85": 0}, {**p, "f": 5}, "x"):
+        try:
+            from_app({**snap, "parking": bad})
+        except ValueError:
+            continue
+        raise AssertionError(bad)
+
+
 if __name__ == "__main__":
     import time
     t = time.time()
@@ -150,6 +176,7 @@ if __name__ == "__main__":
     test_per_building_floors_follow_north_rule()
     test_sunlight()
     test_from_app_rejects_bad_input()
+    test_parking_rules()
     out = plan({"site": SITE, "zone": "제2종일반주거지역", "settings": SETTINGS})
     for r in out["results"]:
         print(r["idx"], r["shape"], r["angle"], "deg", sorted(b["floors"] for b in r["buildings"]), "F", r["building_count"], "동", r["far"], "%", r["households"], "세대", r["metrics"]["parking"], "대", r["metrics"]["sun_avg_h"], "h", r["metrics"]["sun_lt2_pct"], "%")

@@ -18,7 +18,7 @@ export function downloadReport(p: Project) {
   const s = p.site!, st = p.settings!;
   const rows: (string | number)[][] = [
     ["MASSLAB 건축개요 보고서"], ["프로젝트", p.name], ["대지위치", s.address], ["용도지역", s.zone], ["대지면적(㎡)", s.areaM2],
-    ["건폐율·용적률 한도(%)", `${st.bcr} · ${st.far}`], ["층수", `${st.minFloors}~${st.maxFloors}`], ["건물종류", KINDS[st.buildingKind]], ["공사비 단가(만원/㎡)", p.results[0]?.metrics?.cost_per_m2 ?? 260],
+    ["건폐율·용적률 한도(%)", `${st.bcr} · ${st.far}`], ["층수", `${st.minFloors}~${st.maxFloors}`], ["건물종류", KINDS[st.buildingKind]], ["공사비 단가(만원/㎡)", p.results[0]?.metrics?.cost_per_m2 ?? 260], ["주차 기준", p.results[0]?.metrics?.parking_rule ?? "규정 제27조 가목(특별시)"],
     ["세대타입", st.unitMix.map((m) => `${m.area}㎡ ${m.ratio}%`).join(", ")], [],
     ["안", "건물종류", "동타입", "용적률(%)", "건폐율(%)", "용적률산정용연면적(㎡)", "건축면적(㎡)", "건물수", "최고층수", "최고높이(m)",
      "총 세대수", "총 주차대수", "추정공사비(천원)", "실사용대지면적(㎡)", "평균 일조시간(동지)", "일조 2시간 미만(%)", "평균 조망 점수", "세대 구성"],

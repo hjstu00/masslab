@@ -1,4 +1,5 @@
 "use client";
+import { parkingRule } from "./parking";
 import { supabase } from "./supabase/client";
 import type { Project, ProjectType, Result, Settings, Site } from "./types";
 
@@ -134,7 +135,7 @@ export async function startRun(id: string) {
   // 상태를 먼저 바꾼다. run 을 먼저 넣으면 워커가 끝낸 '완료'를 여기서 '분석중'으로 덮어쓸 수 있다.
   must(await supabase.from("projects").update({ status: "analyzing" }).eq("id", id));
   const { error } = await supabase.from("runs").insert({
-    project_id: id, settings_snapshot: { local: p.site.local, roads: p.site.roads, restricted: p.site.restricted, neighbors: p.site.neighbors, zone: p.site.zone, settings: p.settings },
+    project_id: id, settings_snapshot: { local: p.site.local, roads: p.site.roads, restricted: p.site.restricted, neighbors: p.site.neighbors, zone: p.site.zone, settings: p.settings, parking: parkingRule(p.site.address) },
   });
   if (error) {
     if (error.code !== "23505") await supabase.from("projects").update({ status: p.status }).eq("id", id);

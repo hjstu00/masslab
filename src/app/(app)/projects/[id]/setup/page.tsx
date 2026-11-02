@@ -13,6 +13,7 @@ import { getProject, mergeParcels, saveSettings, saveSite, startRun } from "@/li
 import { CAD_CRS, ringArea, siteEdges, toLocal, toLonLat, toLonLatFrom } from "@/lib/geo";
 import { largestPolygon } from "@/lib/dxf-import";
 import { KINDS, SHAPES, type BuildingKind, type Settings, type Shape, type Site } from "@/lib/types";
+import { parkingRule } from "@/lib/parking";
 import { defaultSettings, ordinanceLimit, ZONES } from "@/lib/zones";
 
 const SiteMap = dynamic(() => import("@/components/site-map").then((m) => m.SiteMap), {
@@ -146,6 +147,7 @@ export default function SetupPage() {
   const set = <K extends keyof Settings>(k: K) => (v: Settings[K]) => setS((x) => (x ? { ...x, [k]: v } : x));
   const zoneLimit = site ? ZONES[site.zone] : undefined;
   const ord = site ? ordinanceLimit(site.address, site.zone) : null;
+  const park = site ? parkingRule(site.address) : null;
 
   // 입력칸 표시와 계산 버튼 비활성에 같은 범위를 쓴다(DB 제약·워커 검증과 같은 값).
   type NumKey = "bcr" | "far" | "minFloors" | "maxFloors" | "floorHeight" | "setback" | "spacingRatio" | "sideGap" | "costPerM2";
@@ -300,6 +302,16 @@ export default function SetupPage() {
                 </>
               ) : <span className="text-muted">조례 표에 없는 지역이라 국토계획법 시행령 상한을 넣었습니다. 지자체 조례를 확인하세요.</span>}
             </dd>
+            {park && (
+              <>
+                <dt className="text-muted">주차 기준</dt>
+                <dd className="text-xs">
+                  {park.label}
+                  {park.url && <> · <a href={park.url} target="_blank" rel="noopener" className="text-accent underline">조례 원문</a></>}
+                  {park.notes.map((n) => <span key={n} className="mt-1 block text-muted">{n}</span>)}
+                </dd>
+              </>
+            )}
           </dl>
         ) : (
           <p className="rounded-md border border-dashed border-border p-4 text-sm text-muted">아직 고른 필지가 없습니다.</p>
@@ -398,6 +410,7 @@ export default function SetupPage() {
                   ["층수·층고", `${s.minFloors}~${s.maxFloors}층 · ${s.floorHeight}m`],
                   ["이격", `대지안의 공지 ${s.setback}m · 인동거리 ${s.spacingRatio}H · 옆 동 ${s.sideGap}m${s.northSunlight ? " · 정북일조" : ""}`],
                   ["공사비 단가", `${s.costPerM2}만원/㎡`],
+                  ["주차 기준", park?.label ?? ""],
                   ["건물종류", KINDS[s.buildingKind] + (s.buildingKind === "auto" ? " (판상·타워형 섞어 시도)" : "")],
                   ["동타입", s.shapes.map((t) => `${SHAPES[t.shape]} ${t.unitsPerFloor}세대`).join(", ")],
                   ["세대타입", s.unitMix.map((m) => `${m.area}㎡ ${m.ratio}%`).join(", ")],
