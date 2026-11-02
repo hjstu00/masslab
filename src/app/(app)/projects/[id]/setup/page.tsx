@@ -56,6 +56,7 @@ export default function SetupPage() {
   }, [id, router]);
 
   async function pick([lon, lat]: [number, number]) {
+    if (started.current) return; // 계산을 시작한 뒤(확인 창 '계산 시작' 더블클릭의 두 번째 클릭 등) 대지가 바뀌면 저장이 겹친다
     setPicking(true);
     setMsg(undefined);
     setNote(undefined);

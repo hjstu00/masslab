@@ -35,6 +35,8 @@ test.describe("F01 AI 배치안 만들기", () => {
     await page.waitForURL(new RegExp(`/projects/${id}$`));
     const runs = await admin(`/rest/v1/runs?select=id&project_id=eq.${id}`);
     expect(runs.body).toHaveLength(1);
+    // 두 번째 클릭이 창 뒤 지도에 떨어져도 대지가 바뀌지 않는다
+    expect((await admin(`/rest/v1/sites?select=address&project_id=eq.${id}`)).body[0].address).toBe("서울특별시 중구 태평로1가 31");
   });
 
   test("F01-E2 계산 중 새로고침해도 완료로 바뀐다", async ({ page }) => {
