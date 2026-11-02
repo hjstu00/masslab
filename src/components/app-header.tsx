@@ -8,10 +8,11 @@ import { useData } from "@/lib/use-store";
 import type { ProjectType } from "@/lib/types";
 import { Button } from "./ui/button";
 
-const TYPES: { type: ProjectType; title: string; body: string; ready: boolean }[] = [
+const TYPES: { type: ProjectType; title: string; body: string; ready: boolean; wait?: string }[] = [
   { type: "AI", title: "자동 배치", body: "필지만 고르면 법규 안에서 배치안 여러 개를 계산합니다.", ready: true },
   { type: "DESIGNER", title: "직접 설계", body: "동을 직접 놓고 법규 검토를 받습니다.", ready: false },
-  { type: "PLANNING", title: "배치안 검토", body: "CAD 배치안을 올려 3D로 확인합니다.", ready: false },
+  // 배치안 검토는 대지·조건이 있어야 하므로 자동 배치 프로젝트 화면의 '배치안 DXF 검토'에서 시작한다.
+  { type: "PLANNING", title: "배치안 검토", body: "자동 배치 프로젝트를 만든 뒤 그 화면의 ‘배치안 DXF 검토’로 CAD 배치안을 올립니다.", ready: false, wait: "프로젝트 화면에서" },
 ];
 
 export function NewProjectButton({ label = "새 프로젝트" }: { label?: string }) {
@@ -31,7 +32,7 @@ export function NewProjectButton({ label = "새 프로젝트" }: { label?: strin
                 <p className="text-sm font-semibold text-accent">{t.title}</p>
                 <p className="flex-1 text-xs text-muted">{t.body}</p>
                 <Button size="sm" variant="secondary" disabled={!t.ready} onClick={() => start(t.type)}>
-                  {t.ready ? "시작" : "준비 중"}
+                  {t.ready ? "시작" : t.wait ?? "준비 중"}
                 </Button>
               </div>
             ))}
