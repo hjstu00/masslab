@@ -12,6 +12,14 @@ export function vworldUrl(base: string, params: Record<string, string>) {
   return u;
 }
 
+// 대지 외곽선(경위도, 한국 범위)을 검사하고 pad(도)만큼 넓힌 BOX 를 돌려준다. 잘못되면 null.
+export function siteBox(ring: unknown, pad: number) {
+  if (!Array.isArray(ring) || ring.length < 3 || ring.length > 2000
+      || !ring.every((p: unknown) => Array.isArray(p) && p.length === 2 && p[0] > 124 && p[0] < 132 && p[1] > 33 && p[1] < 39)) return null;
+  const lons = ring.map((p: number[]) => p[0]), lats = ring.map((p: number[]) => p[1]);
+  return [Math.min(...lons) - pad, Math.min(...lats) - pad, Math.max(...lons) + pad, Math.max(...lats) + pad];
+}
+
 export const wmtsUrl = (z: string, y: string, x: string) =>
   `https://api.vworld.kr/req/wmts/1.0.0/${KEY}/Base/${z}/${y}/${x}.png`;
 

@@ -1,6 +1,6 @@
 "use client";
 import { getSunUnits } from "./data";
-import { dxf } from "./dxf";
+import { cadastralDxf, dxf } from "./dxf";
 import { KINDS, SHAPES, type Project, type Result } from "./types";
 import { xlsx } from "./xlsx";
 
@@ -28,6 +28,15 @@ export function downloadReport(p: Project) {
     [], ["공공데이터와 일반 법규로 계산한 참고 자료입니다. 건폐율·용적률 한도는 입력값(기본값: 지자체 도시계획 조례)이며, 지구단위계획은 반영하지 않았습니다."],
   ];
   save(xlsx(rows, "건축개요"), `MASSLAB_${p.no}_건축개요.xlsx`);
+}
+
+// 연속지적도 DXF. 필지가 너무 많아 일부만 받았으면 truncated 를 돌려준다(화면에서 알린다).
+export async function downloadCadastral(p: Project) {
+  const r = await fetch("/api/geo/cadastral", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ring: p.site!.ring }) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error ?? "지적도를 받지 못했습니다.");
+  save(new Blob([cadastralDxf(p.site!, j.parcels)], { type: "application/dxf" }), `MASSLAB_${p.no}_연속지적도.dxf`);
+  return { count: j.parcels.length as number, truncated: !!j.truncated };
 }
 
 export function downloadDxf(p: Project, r: Result) {

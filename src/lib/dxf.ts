@@ -14,6 +14,17 @@ function text(layer: string, [x, y]: [number, number], h: number, s: string) {
 const mid = (ring: [number, number][]): [number, number] =>
   [ring.reduce((a, p) => a + p[0], 0) / ring.length, ring.reduce((a, p) => a + p[1], 0) / ring.length];
 
+// 지번을 영문·숫자로: '산12-3임' → 'S12-3', '31대' → '31'(지목 글자는 뺀다)
+const jibunAscii = (j: string) => (j.startsWith("산") ? "S" : "") + (j.match(/\d+(-\d+)?/)?.[0] ?? "");
+
+// 연속지적도 DXF: 대지 둘레 필지 경계·지번과 대지 외곽선. 배치도 DXF 와 같은 EPSG:5179 좌표.
+export function cadastralDxf(site: Site, parcels: { jibun: string; coords: [number, number][] }[]) {
+  return ["999", "MASSLAB cadastral map, EPSG:5179 meters", "0", "SECTION", "2", "ENTITIES",
+    ...parcels.flatMap((p) => [...poly("MASSLAB_CADASTRAL", p.coords), ...text("MASSLAB_JIBUN", mid(p.coords), 1.5, jibunAscii(p.jibun))]),
+    ...poly("MASSLAB_SITE", site.local),
+    "0", "ENDSEC", "0", "EOF", ""].join("\r\n");
+}
+
 export function dxf(site: Site, r: Result) {
   const L = site.local;
   return ["999", "MASSLAB layout, EPSG:5179 meters", "0", "SECTION", "2", "ENTITIES",

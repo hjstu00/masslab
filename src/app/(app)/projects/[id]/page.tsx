@@ -10,7 +10,7 @@ import { ResultCard } from "@/components/ui/result-card";
 import { Banner, StatusChip, TypeBadge } from "@/components/ui/status";
 import { copyProject, getProject, startRun, updateProject } from "@/lib/data";
 import { KINDS, SHAPES } from "@/lib/types";
-import { downloadReport } from "@/lib/report";
+import { downloadCadastral, downloadReport } from "@/lib/report";
 import { useData } from "@/lib/use-store";
 
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString("ko-KR") : "-");
@@ -30,6 +30,7 @@ export default function ResultPage() {
   const [checked, setChecked] = useState<number[]>([]);
   const [sort, setSort] = useState<keyof typeof SORTS>("idx");
   const [editing, setEditing] = useState(false);
+  const [cad, setCad] = useState<{ busy?: boolean; msg?: string }>({});
   const [layers, setLayers] = useState({ roads: true, restricted: true, plan: false }); // 입력개요 레이어 켜고 끄기
 
   if (p === undefined) return <main className="mx-auto h-96 max-w-[var(--ml-content-max)] animate-pulse px-4 py-10" aria-busy="true" />;
@@ -72,10 +73,22 @@ export default function ResultPage() {
             </Button>
           )}
           {p.results.length > 0 && <Button variant="secondary" size="sm" onClick={() => downloadReport(p)}><Download className="size-4" aria-hidden />건축개요 보고서</Button>}
+          {p.site && (
+            <Button variant="secondary" size="sm" loading={cad.busy} onClick={async () => {
+              setCad({ busy: true });
+              try {
+                const r = await downloadCadastral(p);
+                setCad({ msg: `연속지적도 DXF: 대지 둘레 약 200m, ${r.count}필지${r.truncated ? " (필지가 많아 일부만 받았습니다)" : ""}` });
+              } catch (e) {
+                setCad({ msg: (e as Error).message });
+              }
+            }}><Download className="size-4" aria-hidden />연속지적도 DXF</Button>
+          )}
           <Link href={`/projects/${id}/setup`}><Button variant="secondary" size="sm"><Settings2 className="size-4" aria-hidden />조건 수정</Button></Link>
           <Button size="sm" disabled={!checked.length} onClick={() => open3D(checked)}><Box className="size-4" aria-hidden />선택안 3D</Button>
         </div>
       </header>
+      {cad.msg && <p role="status" className="-mt-2 mb-4 text-xs text-muted">{cad.msg}</p>}
 
       {p.deletedAt && (
         <Banner kind="warning" title="휴지통에 있는 프로젝트입니다">

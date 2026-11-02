@@ -1,6 +1,6 @@
 import { requireUser } from "@/lib/supabase/server";
 import { toLocal } from "@/lib/geo";
-import { getFeatures } from "@/lib/vworld";
+import { getFeatures, siteBox } from "@/lib/vworld";
 
 type Pt = [number, number];
 const FLOOR_M = 3.3; // 높이 자료가 없는 건물: 지상층수 × 3.3m 로 추정
@@ -32,13 +32,8 @@ const mid = (c: Pt[]): Pt => [c.reduce((a, p) => a + p[0], 0) / c.length, c.redu
 export async function POST(req: Request) {
   if (!(await requireUser())) return Response.json({ error: "로그인이 필요합니다." }, { status: 401 });
   const { ring } = await req.json().catch(() => ({}));
-  if (!Array.isArray(ring) || ring.length < 3 || ring.length > 2000
-      || !ring.every((p: unknown) => Array.isArray(p) && p.length === 2 && p[0] > 124 && p[0] < 132 && p[1] > 33 && p[1] < 39)) {
-    return Response.json({ error: "대지 좌표가 올바르지 않습니다." }, { status: 400 });
-  }
-  const lons = ring.map((p: Pt) => p[0]), lats = ring.map((p: Pt) => p[1]);
-  const pad = 0.0012;
-  const box = [Math.min(...lons) - pad, Math.min(...lats) - pad, Math.max(...lons) + pad, Math.max(...lats) + pad];
+  const box = siteBox(ring, 0.0012);
+  if (!box) return Response.json({ error: "대지 좌표가 올바르지 않습니다." }, { status: 400 });
   try {
     const [info, addr, parcels] = await Promise.all([layer("LT_C_BLDGINFO", box), layer("LT_C_SPBD", box).catch(() => []),
       layer("LP_PA_CBND_BUBUN", box).catch(() => [])]);
