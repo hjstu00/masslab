@@ -1,6 +1,6 @@
 "use client";
-import { useState } from "react";
-import { ProjectTable } from "@/components/project-table";
+import { useEffect, useState } from "react";
+import { ProjectCards, ProjectTable } from "@/components/project-table";
 import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs";
 import { listProjects } from "@/lib/data";
 import { useData } from "@/lib/use-store";
@@ -19,6 +19,10 @@ export default function ProjectsPage() {
   const trashed = useData(() => listProjects(true));
   const [tab, setTab] = useState("all");
   const [q, setQ] = useState("");
+  // 목록/카드 보기: 이 브라우저에만 기억한다(저장소를 못 쓰면 목록)
+  const [view, setView] = useState<"list" | "card">("list");
+  useEffect(() => { try { if (localStorage.getItem("masslab:projects-view") === "card") setView("card"); } catch {} }, []);
+  const pick = (v: "list" | "card") => { setView(v); try { localStorage.setItem("masslab:projects-view", v); } catch {} };
   const projects = tab === "trash" ? trashed : live;
   const shown = (projects ?? []).filter((p) => (tab === "all" || tab === "trash" || (tab === "fav" ? p.favorite : p.status === tab))
     && (!q || p.name.includes(q) || String(p.no) === q));
@@ -29,15 +33,25 @@ export default function ProjectsPage() {
       <Tabs value={tab} onValueChange={setTab} className="space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-full overflow-x-auto"><TabsList label="상태별 보기" items={TABS} /></div>
+          <div className="flex items-end gap-3">
+          <div role="group" aria-label="보기" className="inline-flex h-10 rounded-md border border-border-input p-1">
+            {([["list", "목록"], ["card", "카드"]] as const).map(([v, t]) => (
+              <button key={v} type="button" aria-pressed={view === v} onClick={() => pick(v)}
+                      className={`rounded px-3 text-sm ${view === v ? "bg-accent font-semibold text-on-accent" : "text-muted hover:text-fg"} focus-visible:outline-2 focus-visible:outline-accent`}>{t}</button>
+            ))}
+          </div>
           <label className="flex flex-col gap-1 text-xs text-muted">
             이름이나 번호로 찾기
             <input type="search" value={q} onChange={(e) => setQ(e.target.value)}
                    className="h-10 w-64 rounded-md border border-border-input bg-sunken px-3 text-sm text-fg focus:border-accent focus:outline-2 focus:outline-accent/40" />
           </label>
+          </div>
         </div>
         {/* 탭이 가리키는 내용 영역(aria-controls 대상)이 있어야 한다: BUG-001 */}
         <TabsContent value={tab}>
-          {projects === undefined ? <div className="h-60 animate-pulse rounded-lg bg-surface" aria-busy="true" /> : <ProjectTable caption="프로젝트 목록" projects={shown} trash={tab === "trash"} pageSize={20} />}
+          {projects === undefined ? <div className="h-60 animate-pulse rounded-lg bg-surface" aria-busy="true" />
+            : view === "card" && tab !== "trash" ? <ProjectCards caption="프로젝트 카드" projects={shown} />
+            : <ProjectTable caption="프로젝트 목록" projects={shown} trash={tab === "trash"} pageSize={20} />}
         </TabsContent>
       </Tabs>
     </main>

@@ -1,0 +1,28 @@
+import { expect, expectNoA11yViolations, login, newProjectWithSite, state, test } from "./helpers";
+
+test.describe("F24 M2-27: 프로젝트 목록 보기 전환", () => {
+  test("F24-H1 카드 보기로 바꾸면 카드로 보이고, 다시 열어도 카드 보기다", async ({ page }) => {
+    await login(page, state().users[0]);
+    const id = await newProjectWithSite(page);
+    await page.goto("/projects");
+    await expect(page.getByRole("table", { name: "프로젝트 목록" })).toBeVisible();
+    await page.getByRole("button", { name: "카드" }).click();
+    await expect(page.getByRole("button", { name: "카드" })).toHaveAttribute("aria-pressed", "true");
+    const cards = page.getByRole("list", { name: "프로젝트 카드" });
+    const card = cards.getByRole("link").filter({ hasText: "태평로1가 31" }).first();
+    await expect(card).toBeVisible();
+    await expect(card.getByRole("img", { name: /배치 그림/ })).toBeVisible();
+    await expectNoA11yViolations(page);
+
+    await page.reload();
+    await expect(page.getByRole("list", { name: "프로젝트 카드" })).toBeVisible(); // 기억한다
+    await page.getByRole("tab", { name: "휴지통" }).click();
+    await expect(page.getByRole("table", { name: "프로젝트 목록" })).toBeVisible(); // 휴지통은 복원 버튼이 있는 목록으로
+    await page.getByRole("tab", { name: "전체" }).click();
+    await page.getByRole("list", { name: "프로젝트 카드" }).getByRole("link").filter({ hasText: "태평로1가 31" }).first().click();
+    await expect(page).toHaveURL(new RegExp(`/projects/${id}(/setup)?$`));
+    await page.goto("/projects");
+    await page.getByRole("button", { name: "목록" }).click(); // 다른 테스트를 위해 목록으로 되돌린다
+    await expect(page.getByRole("table", { name: "프로젝트 목록" })).toBeVisible();
+  });
+});

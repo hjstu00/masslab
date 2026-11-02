@@ -1,9 +1,11 @@
 "use client";
 import { RotateCcw, Star } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { updateProject } from "@/lib/data";
 import type { Project } from "@/lib/types";
 import { NewProjectButton } from "./app-header";
+import { PlanThumb } from "./plan-thumb";
 import { DataTable, type Column } from "./ui/data-table";
 import { StatusChip, TypeBadge } from "./ui/status";
 
@@ -46,5 +48,38 @@ export function ProjectTable({ projects, caption, trash, pageSize }: { projects:
         onRowClick={(r) => router.push(r.status === "draft" ? `/projects/${r.id}/setup` : `/projects/${r.id}`)}
         empty={trash ? <p>휴지통이 비어 있습니다.</p> : <div className="space-y-3"><p>아직 만든 프로젝트가 없어요.</p><NewProjectButton label="첫 프로젝트 만들기" /></div>} />
     </div>
+  );
+}
+
+// 카드 보기: 대지와 최고 용적률 안의 배치 그림, 번호·방식·상태·이름·대지면적·최고 용적률·만든 날
+export function ProjectCards({ projects, caption }: { projects: Project[]; caption: string }) {
+  if (!projects.length) {
+    return <div className="space-y-3 rounded-lg border border-border bg-bg p-10 text-center text-sm"><p>아직 만든 프로젝트가 없어요.</p><NewProjectButton label="첫 프로젝트 만들기" /></div>;
+  }
+  return (
+    <ul aria-label={caption} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {projects.map((p) => {
+        const best = p.results.reduce<Project["results"][number] | undefined>((a, r) => (!a || r.far > a.far ? r : a), undefined);
+        return (
+          <li key={p.id}>
+            <Link href={p.status === "draft" ? `/projects/${p.id}/setup` : `/projects/${p.id}`}
+                  className="block h-full rounded-lg border border-border bg-surface hover:border-accent focus-visible:outline-2 focus-visible:outline-accent">
+              <div className="aspect-[4/3] rounded-t-lg bg-sunken p-2">
+                {p.site ? <PlanThumb site={p.site.local} buildings={best?.buildings ?? []} label={`${p.name} 배치 그림`} />
+                  : <div className="grid size-full place-items-center text-xs text-muted">대지 없음</div>}
+              </div>
+              <div className="space-y-1.5 p-3 text-sm">
+                <div className="flex items-center gap-2 text-xs"><span className="text-muted">#{p.no}</span><TypeBadge type={p.type} /><StatusChip status={p.status} />
+                  {p.favorite && <Star className="size-3.5 fill-warning text-warning" aria-label="즐겨찾기" />}</div>
+                <p className="line-clamp-2 break-all font-semibold">{p.name}</p>
+                <p className="text-xs text-muted tabular-nums">
+                  {p.site ? `${p.site.areaM2.toLocaleString("ko-KR", { maximumFractionDigits: 1 })}㎡` : "-"} · 최고 용적률 {best ? `${best.far.toFixed(2)}%` : "-"} · {new Date(p.createdAt).toLocaleDateString("ko-KR")}
+                </p>
+              </div>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
