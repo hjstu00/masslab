@@ -9,9 +9,10 @@ import { ConfirmDialog } from "@/components/ui/dialog";
 import { NumberField } from "@/components/ui/field";
 import { Banner } from "@/components/ui/status";
 import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs";
-import { getProject, mergeParcels, saveSettings, saveSite, startRun } from "@/lib/data";
+import { getProject, mergeParcels, saveCadFile, saveSettings, saveSite, startRun } from "@/lib/data";
 import { adjacentOpenParcels, CAD_CRS, OPEN_SPACE_JIMOK, ringArea, siteEdges, toLocal, toLonLat, toLonLatFrom } from "@/lib/geo";
 import { fetchCadastral } from "@/lib/report";
+import { CadPick } from "@/components/cad-pick";
 import { PlanThumb } from "@/components/plan-thumb";
 import { largestPolygon, unitPlanFromDxf } from "@/lib/dxf-import";
 import { KINDS, SHAPES, type BuildingKind, type Settings, type Shape, type Site } from "@/lib/types";
@@ -130,6 +131,7 @@ export default function SetupPage() {
       return setMsg(`${CAD_CRS[crs]} 로 바꾸면 대한민국 밖입니다. 도면의 좌표계를 확인해 고르세요.`);
     }
     await applyRing(ring, "DXF 사업영역");
+    saveCadFile("site", file.name.replace(/\.dxf$/i, ""), { local: toLocal(ring) }).catch(() => undefined); // 자료함에 둔다(실패해도 불러오기는 그대로)
   }
 
   async function detectRoads() {
@@ -315,6 +317,7 @@ export default function SetupPage() {
             DXF 불러오기
             <input type="file" accept=".dxf" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importDxf(f); }} />
           </label>
+          <CadPick kind="site" onPick={(f) => applyRing(toLonLat(f.data.local), `자료함 사업영역: ${f.name}`)} />
           {!!(site?.restricted.length || site?.openSpaces.length) && (
             <Button size="sm" variant={editR ? "primary" : "secondary"} aria-pressed={editR} onClick={() => { setDraw(null); setEditR(!editR); }}>
               {editR ? "편집 끝" : "영역 편집"}
@@ -497,10 +500,12 @@ export default function SetupPage() {
                     const u = unitPlanFromDxf(await f.text());
                     if (!u || u.area < 30 || u.area > 5000) return setMsg(u ? `동 외곽선 면적 ${n1(u.area)}㎡ 는 쓸 수 없습니다(30~5,000㎡).` : "동평면 DXF 에서 닫힌 도형을 찾지 못했습니다.");
                     set("customPlan")({ coords: u.coords, unitsPerFloor: u.unitsPerFloor, name: f.name.replace(/\.dxf$/i, "").slice(0, 60) });
+                    saveCadFile("unit_plan", f.name.replace(/\.dxf$/i, ""), { coords: u.coords, unitsPerFloor: u.unitsPerFloor }).catch(() => undefined);
                     setMsg(undefined);
                     setNote(`나의 동평면: ${n1(u.area)}㎡, 세대 도형 ${u.units}개${u.units ? "" : "(없어서 층당 4세대로 둠)"}${u.mm ? ", mm 도면으로 보고 1/1000 로 줄임" : ""}. 층당 세대수는 고칠 수 있습니다.`);
                   }} />
                 </label>
+                <CadPick kind="unit_plan" className="ml-2" onPick={(f) => set("customPlan")({ coords: f.data.coords, unitsPerFloor: f.data.unitsPerFloor, name: f.name.slice(0, 60) })} />
               </div>
             </TabsContent>
             <TabsContent value="mix" className="space-y-3">

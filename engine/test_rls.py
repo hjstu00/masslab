@@ -96,6 +96,17 @@ def main():
         st, _ = call("POST", "/rest/v1/rpc/merge_parcels", {"p_rings": [SQUARE, SQUARE]})
         assert st in (401, 403, 404), f"merge_parcels 가 비로그인에 열려 있다: {st}"
         assert call("GET", "/rest/v1/results?select=id", token=b)[1] == []
+        # CAD 자료함(M2-28): 남의 파일은 보지도, 고치지도, 남의 이름으로 넣지도 못한다
+        st, rows = call("POST", "/rest/v1/cad_files", {"kind": "site", "name": "a 사업영역", "data": {"local": SQUARE}}, a, prefer="return=representation")
+        assert st == 201 and rows[0]["user_id"] == a_id, (st, rows)
+        fid = rows[0]["id"]
+        assert call("GET", "/rest/v1/cad_files?select=id", token=b)[1] == []
+        call("PATCH", f"/rest/v1/cad_files?id=eq.{fid}", {"name": "b 가 바꿈"}, b)
+        assert call("GET", f"/rest/v1/cad_files?select=name&id=eq.{fid}", token=a)[1] == [{"name": "a 사업영역"}]
+        st, _ = call("POST", "/rest/v1/cad_files", {"user_id": a_id, "kind": "site", "name": "남의 이름", "data": {"local": SQUARE}}, b)
+        assert 400 <= st < 500, f"남의 user_id 로 자료함에 넣어졌다: {st}"
+        st, _ = call("POST", "/rest/v1/cad_files", {"kind": "dwg", "name": "x", "data": {}}, a)
+        assert st == 400, f"없는 종류가 들어갔다: {st}"
         st, notes = call("GET", "/rest/v1/notifications?select=kind", token=a)
         assert [n["kind"] for n in notes] == ["run_done"], notes
         print(f"ok: RLS 격리, 중복 실행 방지, 워커 결과 {len(res[0]['results'])}개, 알림")

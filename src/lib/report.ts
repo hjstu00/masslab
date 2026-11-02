@@ -1,7 +1,7 @@
 "use client";
 import { getSunUnits } from "./data";
-import { cadastralDxf, dxf } from "./dxf";
-import { INFO_FIELDS, KINDS, type Project, type Result, SHAPE_NAMES } from "./types";
+import { cadastralDxf, cadFileDxf, dxf } from "./dxf";
+import { type CadFile, INFO_FIELDS, KINDS, type Project, type Result, SHAPE_NAMES } from "./types";
 import { xlsx } from "./xlsx";
 
 // 결과 파일 내려받기(결과 화면·파일 화면에서 같이 쓴다). 모두 브라우저에서 만든다.
@@ -77,6 +77,10 @@ export async function downloadCadastral(p: Project) {
   const j = await fetchCadastral(p.site!.ring);
   save(new Blob([cadastralDxf(p.site!, j.parcels)], { type: "application/dxf" }), `MASSLAB_${p.no}_연속지적도.dxf`);
   return { count: j.parcels.length, truncated: j.truncated };
+}
+
+export function downloadCadFile(f: CadFile) {
+  save(new Blob([cadFileDxf(f)], { type: "application/dxf" }), `${f.name.replace(/[\\/:*?"<>|]/g, "_")}.dxf`);
 }
 
 export function downloadDxf(p: Project, r: Result) {

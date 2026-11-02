@@ -1,4 +1,4 @@
-import type { Result, Site } from "./types";
+import type { CadFile, Result, Site } from "./types";
 
 // 배치도 DXF(R12, ENTITIES 만). 좌표는 EPSG:5179(UTM-K) 미터 그대로라 GIS 자료와 겹쳐 볼 수 있다.
 // 한글은 R12 코드페이지 문제로 깨질 수 있어 글자는 영문·숫자만 쓴다.
@@ -38,4 +38,13 @@ export function dxf(site: Site, r: Result) {
     }),
     ...r.buildings.flatMap((b, i) => [...poly("MASSLAB_BUILDING", b.coords), ...text("MASSLAB_TEXT", mid(b.coords), 3, `${i + 1} / ${b.floors}F`)]),
     "0", "ENDSEC", "0", "EOF", ""].join("\r\n");
+}
+
+// 자료함 파일을 DXF 로: 배치안은 동마다 '15F' 글자를 넣어 '배치안 DXF 검토'로 다시 불러올 수 있게 한다.
+export function cadFileDxf(f: CadFile) {
+  const body = f.kind === "unit_plan" ? [...poly("MASSLAB_PLAN", f.data.coords), ...text("MASSLAB_TEXT", mid(f.data.coords), 1, `UNITS ${f.data.unitsPerFloor}`)]
+    : f.kind === "site" ? poly("MASSLAB_SITE", f.data.local)
+    : f.data.buildings.flatMap((b) => [...poly("MASSLAB_BUILDING", b.coords), ...text("MASSLAB_TEXT", mid(b.coords), 3, `${b.floors}F`)]);
+  const crs = f.kind === "unit_plan" ? "local meters, origin at plan centre" : "EPSG:5179 meters";
+  return ["999", `MASSLAB ${f.kind}, ${crs}`, "0", "SECTION", "2", "ENTITIES", ...body, "0", "ENDSEC", "0", "EOF", ""].join("\r\n");
 }

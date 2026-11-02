@@ -8,7 +8,8 @@ import { ResultGraph } from "@/components/result-charts";
 import { Button } from "@/components/ui/button";
 import { ResultCard } from "@/components/ui/result-card";
 import { Banner, StatusChip, TypeBadge } from "@/components/ui/status";
-import { copyProject, createPlanning, getProject, startRun, updateProject } from "@/lib/data";
+import { copyProject, createPlanning, getProject, saveCadFile, startRun, updateProject } from "@/lib/data";
+import { CadPick } from "@/components/cad-pick";
 import { layoutFromDxf } from "@/lib/dxf-import";
 import { CAD_CRS, toLocal, toLonLatFrom } from "@/lib/geo";
 import { DESIGN_STAGES, INFO_FIELDS, KINDS, type ProjectInfo, SHAPE_NAMES, SHAPES } from "@/lib/types";
@@ -41,6 +42,7 @@ export default function ResultPage() {
     if (!buildings.length) return setCad({ msg: "배치안 DXF 에서 닫힌 도형(동 외곽선)을 찾지 못했습니다." });
     try {
       const layout = buildings.map((b) => ({ coords: toLocal(toLonLatFrom(crs, b.coords)), floors: b.floors }));
+      saveCadFile("layout", file.name.replace(/\.dxf$/i, ""), { buildings: layout }).catch(() => undefined); // 자료함에 둔다
       setCad({ msg: `배치안 ${buildings.length}동(층수 글자 ${labelled}동${skipped ? `, 감싸는 도형 ${skipped}개 제외` : ""})을 검토합니다.` });
       router.push(`/projects/${await createPlanning(p, layout)}`);
     } catch (e) {
@@ -113,6 +115,14 @@ export default function ResultPage() {
                 <Upload className="size-4" aria-hidden />배치안 DXF 검토
                 <input type="file" accept=".dxf" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importLayout(f); }} />
               </label>
+              <CadPick kind="layout" onPick={async (f) => {
+                try {
+                  setCad({ msg: `자료함의 배치안 '${f.name}'(${f.data.buildings.length}동)을 검토합니다.` });
+                  router.push(`/projects/${await createPlanning(p, f.data.buildings)}`);
+                } catch (e) {
+                  setCad({ msg: (e as Error).message });
+                }
+              }} />
             </span>
           )}
           <Link href={`/projects/${id}/setup`}><Button variant="secondary" size="sm"><Settings2 className="size-4" aria-hidden />조건 수정</Button></Link>

@@ -1,7 +1,7 @@
 "use client";
 import { parkingRule } from "./parking";
 import { supabase } from "./supabase/client";
-import type { Project, ProjectInfo, ProjectType, Result, Settings, Site } from "./types";
+import type { CadFile, CadKind, Project, ProjectInfo, ProjectType, Result, Settings, Site } from "./types";
 
 // 화면이 쓰는 데이터 함수. 저장소는 Supabase(RLS 로 본인 것만 보임).
 export const emit = () => window.dispatchEvent(new Event("masslab:change"));
@@ -153,5 +153,27 @@ export async function startRun(id: string, layout?: { coords: [number, number][]
     emit();
     throw new Error(error.code === "23505" ? "이미 계산 중입니다." : error.message);
   }
+  emit();
+}
+
+// ---------- CAD 자료함 ----------
+type Row2 = { id: string; kind: CadKind; name: string; data: unknown; created_at: string };
+export async function listCadFiles(kind?: CadKind): Promise<CadFile[]> {
+  const q = supabase.from("cad_files").select("id,kind,name,data,created_at").order("created_at", { ascending: false });
+  const rows = must(await (kind ? q.eq("kind", kind) : q)) as Row2[];
+  return rows.map((r) => ({ id: r.id, kind: r.kind, name: r.name, data: r.data, createdAt: r.created_at }) as CadFile);
+}
+// 불러온 DXF 를 자료함에 둔다. 실패해도 불러오기 자체는 막지 않도록 호출한 쪽에서 오류를 삼킨다.
+export async function saveCadFile(kind: CadKind, name: string, data: CadFile["data"]) {
+  must(await supabase.from("cad_files").insert({ kind, name: (name.trim() || CAD_DEFAULT[kind]).slice(0, 100), data }));
+  emit();
+}
+const CAD_DEFAULT: Record<CadKind, string> = { unit_plan: "동평면", site: "사업영역", layout: "배치안" };
+export async function renameCadFile(id: string, name: string) {
+  must(await supabase.from("cad_files").update({ name: name.trim().slice(0, 100) }).eq("id", id));
+  emit();
+}
+export async function deleteCadFiles(ids: string[]) {
+  must(await supabase.from("cad_files").delete().in("id", ids));
   emit();
 }
