@@ -99,6 +99,41 @@ export function Viewer3D({ site, buildings, floorHeight, label, name, link, neig
     nbs.visible = showNbRef.current;
     nbGroup.current = nbs;
     scene.add(nbs);
+    // 코어(계단·승강기): 엔진 규칙대로 판상·L형 2세대당 1개, 복도식 6세대당 1개, 타워 가운데 1개를 지붕 위 옥탑(3m)으로 그린다.
+    // 근사: 동 외곽선만 있으므로 가장 긴 변을 따라 동 깊이의 가운데에 고르게 놓는다(L형은 긴 날개에만, 타워는 외곽선 무게중심).
+    const coreMat = new THREE.MeshLambertMaterial({ color: color("--ml-mass-edge") });
+    const upf = unitsPerFloor ?? 4;
+    for (const b of buildings) {
+      const c = b.coords, n = c.length;
+      const [gx, gy] = [c.reduce((s, p) => s + p[0], 0) / n, c.reduce((s, p) => s + p[1], 0) / n];
+      let pts: [number, number][] = [[gx, gy]], ang = 0;
+      if (!b.shape?.startsWith("tower")) {
+        const i = c.reduce((bi, _, k) => (Math.hypot(c[(k + 1) % n][0] - c[k][0], c[(k + 1) % n][1] - c[k][1]) >
+          Math.hypot(c[(bi + 1) % n][0] - c[bi][0], c[(bi + 1) % n][1] - c[bi][1]) ? k : bi), 0);
+        const [a, e] = [c[i], c[(i + 1) % n]], len = Math.hypot(e[0] - a[0], e[1] - a[1]);
+        const [ux, uy] = [(e[0] - a[0]) / len, (e[1] - a[1]) / len];
+        const side = Math.sign((gx - a[0]) * -uy + (gy - a[1]) * ux) || 1; // 안쪽 법선 방향
+        const half = (b.shape?.startsWith("corridor") ? 10 : 11) / 2;
+        const k = Math.max(1, Math.ceil(upf / (b.shape?.startsWith("corridor") ? 6 : 2)));
+        ang = Math.atan2(uy, ux);
+        pts = Array.from({ length: k }, (_, j) => [a[0] + ux * len * (j + 0.5) / k - uy * side * half, a[1] + uy * len * (j + 0.5) / k + ux * side * half] as [number, number])
+          .filter((q) => {
+            let inside = false;
+            for (let s = 0, r = n - 1; s < n; r = s++) {
+              const [xi, yi] = c[s], [xj, yj] = c[r];
+              if (yi > q[1] !== yj > q[1] && q[0] < ((xj - xi) * (q[1] - yi)) / (yj - yi) + xi) inside = !inside;
+            }
+            return inside;
+          });
+      }
+      for (const [x, y] of pts) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(4.5, 3, 5), coreMat);
+        m.position.set(x - cx, b.floors * floorHeight + 1.5, -(y - cy));
+        m.rotation.y = ang;
+        scene.add(m);
+      }
+    }
+
     // 동 번호: 지붕 위 글자(DXF·세대별 일조표와 같은 번호)
     buildings.forEach((b, i) => {
       const c = document.createElement("canvas");
