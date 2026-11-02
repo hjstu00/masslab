@@ -284,6 +284,31 @@ def test_open_space_moves_boundary():
         raise AssertionError("두 점짜리 공지가 통과함")
 
 
+def test_evaluate_layout():
+    # 사용자 배치안: 대지 안 판상 2동(남북으로 30m 띄움). 뒤 동은 층수를 지나치게 높여 인동거리 위반을 만든다
+    snap = {"local": SITE, "zone": "제2종일반주거지역", "settings": {
+        "bcr": 60, "far": 250, "minFloors": 5, "maxFloors": 25, "floorHeight": 2.8, "setback": 3, "spacingRatio": 0.8, "sideGap": 8,
+        "northSunlight": False, "buildingKind": "apartment", "shapes": [{"shape": "slab_I", "unitsPerFloor": 4}], "unitMix": MIX}}
+    a = [[20, 10], [80, 10], [80, 22], [20, 22]]
+    b = [[20, 52], [80, 52], [80, 64], [20, 64]]
+    ok = plan(from_app({**snap, "layout": [{"coords": a, "floors": 5}, {"coords": b, "floors": 5}]}))
+    r = ok["results"][0]
+    assert ok["status"] == "done" and len(ok["results"]) == 1 and r["building_count"] == 2
+    assert abs(r["gfa_m2"] - 720 * 2 * 5) < 1e-6 and r["metrics"]["checks"] == [], r["metrics"]["checks"]
+    assert [x["floors"] for x in r["buildings"]] == [5, 5] and r["households"] > 0 and 0 <= r["metrics"]["sun_avg_h"] <= 8
+    assert r["angle"] == 0  # 동서로 긴 동 = 정남향
+    # 앞뒤 간격 30m, 인동거리 0.8H: 높이 37.5m(13층)까지. 앞 동 20층 → 위반, 대지 밖으로 나간 동 → 위반
+    bad = plan(from_app({**snap, "layout": [{"coords": a, "floors": 20}, {"coords": b, "floors": 5}, {"coords": [[100, 80], [130, 80], [130, 95], [100, 95]], "floors": 5}]}))
+    checks = bad["results"][0]["metrics"]["checks"]
+    assert any(c.startswith("1동: 인동거리") for c in checks) and any(c.startswith("3동: 대지안의 공지") for c in checks), checks
+    for wrong in ([], [{"coords": a, "floors": 0}], [{"coords": [[0, 0], [1, 1]], "floors": 5}]):
+        try:
+            from_app({**snap, "layout": wrong})
+        except ValueError:
+            continue
+        raise AssertionError(wrong)
+
+
 if __name__ == "__main__":
     import time
     t = time.time()
@@ -298,6 +323,7 @@ if __name__ == "__main__":
     test_parking_rules()
     test_sunlight_matches_reference()
     test_open_space_moves_boundary()
+    test_evaluate_layout()
     out = plan({"site": SITE, "zone": "제2종일반주거지역", "settings": SETTINGS})
     for r in out["results"]:
         print(r["idx"], r["shape"], r["angle"], "deg", sorted(b["floors"] for b in r["buildings"]), "F", r["building_count"], "동", r["far"], "%", r["households"], "세대", r["metrics"]["parking"], "대", r["metrics"]["sun_avg_h"], "h", r["metrics"]["sun_lt2_pct"], "%")

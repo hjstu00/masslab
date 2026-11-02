@@ -73,6 +73,14 @@ export default function ResultDetailPage() {
               </div>
             ))}
           </dl>
+          {m?.checks && (
+            <section aria-labelledby="checks" className="mt-6 space-y-2">
+              <h2 id="checks" className="text-sm font-semibold">검토 결과 (불러온 배치안)</h2>
+              {m.checks.length ? <ul className="list-disc space-y-1 pl-5 text-sm text-warning">{m.checks.map((c) => <li key={c}>{c}</li>)}</ul>
+                : <p className="text-sm">대지안의 공지·정북일조·채광사선·인동거리·건폐율·용적률·최고층수 기준 위반이 없습니다.</p>}
+              <p className="text-xs text-muted">동마다 긴 변을 장축으로 보고 판정했습니다. 세대수는 동 바닥면적을 평균 세대면적(공용 포함)으로 나눈 근사값입니다.</p>
+            </section>
+          )}
           {m && (
             <section aria-labelledby="mix" className="mt-6 space-y-3">
               <h2 id="mix" className="text-sm font-semibold">세대비율</h2>

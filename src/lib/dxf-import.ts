@@ -36,3 +36,46 @@ export function largestPolygon(text: string) {
   const polys = dxfPolygons(text);
   return polys.length ? polys.reduce((a, b) => (area(b) > area(a) ? b : a)) : null;
 }
+
+/** TEXT·MTEXT 의 글자와 삽입점. MTEXT 서식 코드(\P 등)는 거칠게 지운다. */
+export function dxfTexts(text: string) {
+  const lines = text.split(/\r?\n/);
+  const out: { x: number; y: number; s: string }[] = [];
+  let cur: { x?: number; y?: number; s?: string } | null = null;
+  const flush = () => { if (cur && cur.x !== undefined && cur.y !== undefined && cur.s) out.push({ x: cur.x, y: cur.y, s: cur.s }); cur = null; };
+  for (let i = 0; i + 1 < lines.length; i += 2) {
+    const code = Number(lines[i].trim()), v = lines[i + 1].trim();
+    if (code === 0) { flush(); if (v === "TEXT" || v === "MTEXT") cur = {}; continue; }
+    if (!cur) continue;
+    if (code === 10) cur.x = Number(v);
+    if (code === 20) cur.y = Number(v);
+    if (code === 1) cur.s = v.replace(/\[A-Za-z][^;]*;|\P|[{}]/g, " ").trim();
+  }
+  flush();
+  return out;
+}
+
+const centroid = (r: Pt[]): Pt => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
+const inside = ([x, y]: Pt, r: Pt[]) => {
+  let c = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const [xi, yi] = r[i], [xj, yj] = r[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+};
+
+/** 배치안 DXF: 닫힌 도형 하나 = 동 하나. 다른 도형을 감싸는 도형(대지 외곽선 등)은 뺀다.
+ *  동 안의 '15F'·'15층' 글자를 층수로 쓰고, 없으면 defaultFloors. 좌표는 DXF 좌표계 그대로(호출한 쪽에서 바꾼다). */
+export function layoutFromDxf(text: string, defaultFloors: number) {
+  const polys = dxfPolygons(text);
+  const shapes = polys.filter((p) => !polys.some((q) => q !== p && inside(centroid(q), p)));
+  const texts = dxfTexts(text).flatMap((t) => { const m = t.s.match(/(\d{1,2})\s*(F|층)/i); return m ? [{ x: t.x, y: t.y, floors: Number(m[1]) }] : []; });
+  let labelled = 0;
+  const buildings = shapes.map((coords) => {
+    const t = texts.find((q) => inside([q.x, q.y], coords));
+    if (t) labelled++;
+    return { coords, floors: Math.min(80, Math.max(1, t?.floors ?? defaultFloors)) };
+  });
+  return { buildings, labelled, skipped: polys.length - shapes.length };
+}

@@ -1,5 +1,5 @@
 "use client";
-import { Box, Copy, Download, Pencil, RotateCcw, Settings2, Star, Trash2 } from "lucide-react";
+import { Box, Copy, Download, Pencil, RotateCcw, Settings2, Star, Trash2, Upload } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -8,7 +8,9 @@ import { ResultGraph } from "@/components/result-charts";
 import { Button } from "@/components/ui/button";
 import { ResultCard } from "@/components/ui/result-card";
 import { Banner, StatusChip, TypeBadge } from "@/components/ui/status";
-import { copyProject, getProject, startRun, updateProject } from "@/lib/data";
+import { copyProject, createPlanning, getProject, startRun, updateProject } from "@/lib/data";
+import { layoutFromDxf } from "@/lib/dxf-import";
+import { CAD_CRS, toLocal, toLonLatFrom } from "@/lib/geo";
 import { DESIGN_STAGES, INFO_FIELDS, KINDS, SHAPES, type ProjectInfo } from "@/lib/types";
 import { downloadCadastral, downloadCadastralPng, downloadReport } from "@/lib/report";
 import { useData } from "@/lib/use-store";
@@ -31,6 +33,20 @@ export default function ResultPage() {
   const [sort, setSort] = useState<keyof typeof SORTS>("idx");
   const [editing, setEditing] = useState(false);
   const [cad, setCad] = useState<{ busy?: "DXF" | "PNG"; msg?: string }>({});
+  const [crs, setCrs] = useState<keyof typeof CAD_CRS>("EPSG:5186");
+  // 배치안 DXF: 동 외곽선·층수를 읽어 PLANNING 프로젝트로 평가한다(층수 글자가 없으면 최고층수).
+  async function importLayout(file: File) {
+    if (!p?.site || !p.settings) return;
+    const { buildings, labelled, skipped } = layoutFromDxf(await file.text(), p.settings.maxFloors);
+    if (!buildings.length) return setCad({ msg: "배치안 DXF 에서 닫힌 도형(동 외곽선)을 찾지 못했습니다." });
+    try {
+      const layout = buildings.map((b) => ({ coords: toLocal(toLonLatFrom(crs, b.coords)), floors: b.floors }));
+      setCad({ msg: `배치안 ${buildings.length}동(층수 글자 ${labelled}동${skipped ? `, 감싸는 도형 ${skipped}개 제외` : ""})을 검토합니다.` });
+      router.push(`/projects/${await createPlanning(p, layout)}`);
+    } catch (e) {
+      setCad({ msg: (e as Error).message });
+    }
+  }
   // 프로젝트 정보는 칸마다 따로 저장하므로, 화면이 새로 불러오기 전에 이어 저장해도 앞 칸 값이 지워지지 않게 마지막 저장값에 합친다.
   const info = useRef<{ id: string; v: ProjectInfo } | null>(null);
   const [layers, setLayers] = useState({ roads: true, restricted: true, open: true, plan: false }); // 입력개요 레이어 켜고 끄기
@@ -86,11 +102,30 @@ export default function ResultPage() {
               }
             }}><Download className="size-4" aria-hidden />연속지적도 {kind}</Button>
           ))}
+          {p.site && p.settings && (
+            <span className="inline-flex items-center gap-1">
+              <label className="sr-only" htmlFor="layout-crs">배치안 DXF 좌표계</label>
+              <select id="layout-crs" value={crs} onChange={(e) => setCrs(e.target.value as keyof typeof CAD_CRS)}
+                      className="h-8 rounded-md border border-border-input bg-sunken px-2 text-xs">
+                {Object.entries(CAD_CRS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
+              <label className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border border-border-input px-3 text-sm font-semibold focus-within:outline-2 focus-within:outline-accent hover:bg-bg-alt">
+                <Upload className="size-4" aria-hidden />배치안 DXF 검토
+                <input type="file" accept=".dxf" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importLayout(f); }} />
+              </label>
+            </span>
+          )}
           <Link href={`/projects/${id}/setup`}><Button variant="secondary" size="sm"><Settings2 className="size-4" aria-hidden />조건 수정</Button></Link>
           <Button size="sm" disabled={!checked.length} onClick={() => open3D(checked)}><Box className="size-4" aria-hidden />선택안 3D</Button>
         </div>
       </header>
       {cad.msg && <p role="status" className="-mt-2 mb-4 text-xs text-muted">{cad.msg}</p>}
+      {p.type === "PLANNING" && p.results[0]?.metrics?.checks && (
+        <Banner kind={p.results[0].metrics.checks.length ? "warning" : "info"}
+                title={p.results[0].metrics.checks.length ? `배치안 검토: 기준 위반 ${p.results[0].metrics.checks.length}건` : "배치안 검토: 기준 위반 없음"}>
+          {p.results[0].metrics.checks.length > 0 && <ul className="list-disc pl-5">{p.results[0].metrics.checks.map((c) => <li key={c}>{c}</li>)}</ul>}
+        </Banner>
+      )}
 
       {p.deletedAt && (
         <Banner kind="warning" title="휴지통에 있는 프로젝트입니다">

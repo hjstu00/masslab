@@ -213,6 +213,11 @@ def from_app(snapshot: dict) -> dict:
             isinstance(r, list) and 3 <= len(r) <= 500 and all(isinstance(p, list) and len(p) == 2 and all(num(v, -1e8, 1e8) for v in p) for p in r)
             for r in restricted):
         raise ValueError("배치제한영역이 올바르지 않습니다.")
+    layout = snapshot.get("layout")
+    if layout is not None and (not isinstance(layout, list) or not 1 <= len(layout) <= 200 or not all(
+            isinstance(b, dict) and num(b.get("floors"), 1, 80) and isinstance(b.get("coords"), list) and 3 <= len(b["coords"]) <= 500
+            and all(isinstance(p, list) and len(p) == 2 and all(num(v, -1e8, 1e8) for v in p) for p in b["coords"]) for b in layout)):
+        raise ValueError("배치안(동 외곽선·층수)이 올바르지 않습니다.")
     open_spaces = snapshot.get("openSpaces") or []
     if not isinstance(open_spaces, list) or len(open_spaces) > 20 or not all(
             isinstance(r, list) and 3 <= len(r) <= 500 and all(isinstance(p, list) and len(p) == 2 and all(num(v, -1e8, 1e8) for v in p) for p in r)
@@ -260,7 +265,8 @@ def from_app(snapshot: dict) -> dict:
     else:
         s["parking"] = {"a85": p["a85"], "a_over": p["aOver"], "unit": p["unit"], "unit_small": p["unitSmall"], "f": p["f"], "f_small": p["fSmall"],
                         "label": str(p.get("label", ""))[:200]}
-    return {"site": local, "roads": roads, "restricted": restricted, "open_spaces": open_spaces, "neighbors": neighbors, "zone": str(snapshot.get("zone", ""))[:40], "settings": s}
+    return {"site": local, "roads": roads, "restricted": restricted, "open_spaces": open_spaces, "neighbors": neighbors,
+            "layout": [{"coords": b["coords"], "floors": int(b["floors"])} for b in layout] if layout else None, "zone": str(snapshot.get("zone", ""))[:40], "settings": s}
 
 
 def kind_for(want: str, floors: int, gfa_one: float):
@@ -349,6 +355,8 @@ def plan(req: dict) -> dict:
         return [int(g / (s["spacing_ratio"] * s["floor_height"]) + 1e-9) if np.isfinite(g) else 10 ** 6 for g in gap]
 
     cache = {}
+    if req.get("layout"):
+        return evaluate(req["layout"], s, site, gross_area, site_area, base, avg_area, max_gfa, buildable, spacing_caps, req.get("neighbors") or [])
     cands = []
     # '추천'(건물종류 auto)이면 고르지 않은 판상·타워형도 층당 4세대로 함께 시도해 안을 다양하게 한다(원본도 다른 형태를 섞는다).
     # 복도식은 소형 세대용이라 사용자가 고른 경우에만 쓴다.
@@ -441,6 +449,58 @@ def plan(req: dict) -> dict:
         r["idx"] = i
         r["metrics"].update(sunlight(r["buildings"], r["metrics"]["units_per_floor"], s["floor_height"], lat, req.get("neighbors") or []))
     return {"status": "done", "site_area_m2": round(site_area, 2), "results": picked}
+
+
+def long_axis(p: Polygon) -> int:
+    """동의 장축 방향(도, 0~179). 최소 외접 사각형의 긴 변으로 본다."""
+    c = list(p.minimum_rotated_rectangle.exterior.coords)
+    e = max(((c[i], c[i + 1]) for i in range(2)), key=lambda ab: math.dist(*ab))
+    return int(round(math.degrees(math.atan2(e[1][1] - e[0][1], e[1][0] - e[0][0])))) % 180
+
+
+def evaluate(layout, s, site, gross_area, site_area, base, avg_area, max_gfa, buildable, spacing_caps, neighbors) -> dict:
+    """사용자 배치안(CAD 에서 불러온 동 외곽선·층수)을 배치를 바꾸지 않고 평가한다.
+    동마다 대지안의 공지·배치제한영역, 정북일조·채광사선(장축 기준), 인동거리를 보고, 전체로 용적률·건폐율·최고층수 한도를 본다.
+    shortcut: 세대수는 동 바닥면적 ÷ (평균 전용면적 × 공용 포함 계수)로 근사한다. 동평면이 따로 있으면 그 세대수를 넣도록 바꾼다."""
+    polys = [Polygon(b["coords"]).buffer(0) for b in layout]
+    fl = [b["floors"] for b in layout]
+    upfs = [max(1, round(p.area / (avg_area * GROSS_FACTOR))) for p in polys]
+    fp = sum(p.area for p in polys)
+    gfa = sum(p.area * f for p, f in zip(polys, fl))
+    kind = kind_for(s["kind"], max(fl), max(p.area * f for p, f in zip(polys, fl))) or "apartment"
+    checks = []
+    for i, (p, f) in enumerate(zip(polys, fl), 1):
+        ang = long_axis(p)
+        if not base.buffer(0.01).contains(p):
+            checks.append(f"{i}동: 대지안의 공지({s['setback']}m)·배치제한영역 밖으로 나감")
+        elif not buildable(f, ang, kind)[0].buffer(0.01).contains(p):
+            checks.append(f"{i}동: {f}층이면 정북일조·채광사선 기준을 넘음")
+        cap = spacing_caps(polys, ang)[i - 1]
+        if f > cap:
+            checks.append(f"{i}동: 인동거리 기준으로는 {cap}층까지")
+    far, bcr = gfa / site_area * 100, fp / site_area * 100
+    if far > s["far"] + 1e-6:
+        checks.append(f"용적률 {far:.1f}%가 한도 {s['far']}%를 넘음")
+    if bcr > s["bcr"] + 1e-6:
+        checks.append(f"건폐율 {bcr:.1f}%가 한도 {s['bcr']}%를 넘음")
+    if max(fl) > s["max_floors"]:
+        checks.append(f"최고 {max(fl)}층이 설정한 최고층수 {s['max_floors']}층을 넘음")
+    households = sum(u * f for u, f in zip(upfs, fl))
+    mix = split_mix(households, s["mix"])
+    upf = max(1, round(sum(upfs) / len(upfs)))
+    angs = [(long_axis(p) + 90) % 180 - 90 for p in polys]  # 화면의 '동 방향'과 같은 -90~89°(양수 = 동쪽)
+    r = {"idx": 1, "shape": None, "building_type": kind, "angle": max(set(angs), key=angs.count), "floors": max(fl), "height": round(max(fl) * s["floor_height"], 2),
+         "building_count": len(polys), "footprint_m2": round(fp, 2), "gfa_m2": round(gfa, 2), "far": round(far, 2), "bcr": round(bcr, 2),
+         "households": households,
+         "metrics": {"site_area_m2": round(gross_area, 2), "net_site_area_m2": round(site_area, 2),
+                     "parking": parking(kind, mix, gfa, s.get("parking", SPECIAL_CITY)), "parking_rule": s.get("parking", SPECIAL_CITY)["label"],
+                     "cost_kkrw": round(gfa * s.get("cost_per_m2", COST_PER_M2) * 10), "cost_per_m2": s.get("cost_per_m2", COST_PER_M2),
+                     "min_floors": min(fl), "avg_floors": round(sum(fl) / len(fl), 1), "floor_height": s["floor_height"],
+                     "units_per_floor": upf, "mix": mix, "checks": checks, "layout_import": True},
+         "buildings": [{"coords": [[round(x, 3), round(y, 3)] for x, y in p.exterior.coords[:-1]], "floors": f} for p, f in zip(polys, fl)]}
+    lat = min(39.0, max(33.0, 38 + (site.centroid.y - 2_000_000) / 110_950))
+    r["metrics"].update(sunlight(r["buildings"], upf, s["floor_height"], lat, neighbors))
+    return {"status": "done", "site_area_m2": round(site_area, 2), "results": [r]}
 
 
 if __name__ == "__main__":

@@ -50,6 +50,8 @@ export type Metrics = {
   cost_kkrw: number;
   cost_per_m2?: number; // 계산에 쓴 공사비 단가(만원/㎡, M2-12 부터)
   parking_rule?: string; // 주차대수 기준(지역 구분 + 조례, M2-13 부터)
+  checks?: string[]; // 배치안 검토(PLANNING)의 기준 위반 목록. 빈 배열이면 위반 없음
+  layout_import?: boolean; // CAD 에서 불러온 배치안을 평가한 결과
   min_floors: number;
   avg_floors: number;
   floor_height: number;
