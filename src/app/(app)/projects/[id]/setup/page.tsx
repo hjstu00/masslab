@@ -14,7 +14,7 @@ import { CAD_CRS, ringArea, siteEdges, toLocal, toLonLat, toLonLatFrom } from "@
 import { largestPolygon } from "@/lib/dxf-import";
 import { KINDS, SHAPES, type BuildingKind, type Settings, type Shape, type Site } from "@/lib/types";
 import { parkingRule } from "@/lib/parking";
-import { defaultSettings, ordinanceLimit, ZONES } from "@/lib/zones";
+import { defaultSettings, ordinanceLimit, ordinanceProvisos, ZONES } from "@/lib/zones";
 
 const SiteMap = dynamic(() => import("@/components/site-map").then((m) => m.SiteMap), {
   ssr: false,
@@ -149,6 +149,7 @@ export default function SetupPage() {
   const zoneLimit = site ? ZONES[site.zone] : undefined;
   const ord = site ? ordinanceLimit(site.address, site.zone) : null;
   const park = site ? parkingRule(site.address) : null;
+  const provisos = site ? ordinanceProvisos(site.address, site.zone, site.keywords) : [];
 
   // 입력칸 표시와 계산 버튼 비활성에 같은 범위를 쓴다(DB 제약·워커 검증과 같은 값).
   type NumKey = "bcr" | "far" | "minFloors" | "maxFloors" | "floorHeight" | "setback" | "spacingRatio" | "sideGap" | "costPerM2";
@@ -328,6 +329,24 @@ export default function SetupPage() {
                 </>
               ) : <span className="text-muted">조례 표에 없는 지역이라 국토계획법 시행령 상한을 넣었습니다. 지자체 조례를 확인하세요.</span>}
             </dd>
+            {provisos.length > 0 && (
+              <>
+                <dt className="text-muted">단서 해당</dt>
+                <dd className="space-y-2 text-xs">
+                  {provisos.map((p) => (
+                    <div key={p.kind} className="rounded-md border border-warning/60 p-2">
+                      <p>토지이용계획에 &apos;{p.term}&apos;이(가) 있어 {p.label} 단서가 적용될 수 있습니다.</p>
+                      <p className="mt-1 text-muted">{p.note.length > 160 ? `${p.note.slice(0, 160)}…` : p.note}</p>
+                      {p.pct !== undefined && s && (
+                        <Button size="sm" variant="secondary" className="mt-2" disabled={s[p.kind] === p.pct} onClick={() => set(p.kind)(p.pct!)}>
+                          {s[p.kind] === p.pct ? `${p.label} ${p.pct}% 적용됨` : `${p.label} ${p.pct}% 적용`}
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </dd>
+              </>
+            )}
             {park && (
               <>
                 <dt className="text-muted">주차 기준</dt>

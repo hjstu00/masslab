@@ -22,6 +22,25 @@ export function ordinanceLimit(address: string, zone: string) {
   };
 }
 
+// 조례 단서에 나오는 구역 이름 중 토지이용계획(브이월드 용도지구·구역, 지구단위계획 이름)으로 알 수 있는 것.
+// 서울도심처럼 도면으로만 정한 구역, 시장정비사업구역·산업단지처럼 토지이용계획 응답에 없는 구역은 판정하지 않는다.
+const PROVISO_TERMS = ["지구단위계획", "자연취락지구", "취락지구", "방화지구", "성장관리계획", "택지개발", "도시개발구역", "정비구역", "고도지구", "경관지구", "역사문화환경보존지역"];
+
+/** 대지의 토지이용계획에 단서의 구역 이름이 있으면 그 단서. 퍼센트가 하나뿐이면 pct(사용자가 적용 여부를 고른다). */
+export function ordinanceProvisos(address: string, zone: string, keywords: string[]) {
+  const key = Object.keys(ORD).filter((k) => address.startsWith(k + " ")).sort((a, b) => b.length - a.length)[0];
+  if (!key) return [];
+  const o = (ORD as Record<string, Ordinance>)[key];
+  const have = keywords.map((k) => k.replace(/\s/g, ""));
+  return (["bcr", "far"] as const).flatMap((kind) => {
+    const note = o[kind][zone]?.note;
+    const term = note && PROVISO_TERMS.find((t) => note.replace(/\s/g, "").includes(t) && have.some((k) => k.includes(t)));
+    if (!note || !term) return [];
+    const pcts = [...note.matchAll(/([\d,]+(?:\.\d+)?)\s*퍼센트/g)].map((m) => Number(m[1].replace(/,/g, "")));
+    return [{ kind, label: kind === "bcr" ? "건폐율" : "용적률", term, note, pct: pcts.length === 1 ? pcts[0] : undefined }];
+  });
+}
+
 // 국토계획법 시행령 제84·85조 상한(%). 실제 한도는 지자체 조례가 더 낮을 수 있어 사용자가 고칠 수 있게 둔다.
 // 키는 브이월드 용도지역(LT_C_UQ111) uname 값과 같다.
 export const ZONES: Record<string, { bcr: number; far: number }> = {
