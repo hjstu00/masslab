@@ -28,7 +28,7 @@ test.describe("F15 M2-14: 배치제한영역 하나씩 지우기·옮기기", ()
     await expect.poll(async () => (await restricted()).length).toBe(1);
     expect((await restricted())[0]).toEqual(second); // 남은 것은 두 번째 영역
 
-    await page.getByRole("button", { name: "배치제한영역 편집" }).click();
+    await page.getByRole("button", { name: "영역 편집" }).click();
     await expect(page.getByRole("button", { name: "편집 끝" })).toHaveAttribute("aria-pressed", "true");
     await expectNoA11yViolations(page);
     // 남은 영역(cx+60~cx+120)의 안쪽을 잡아 오른쪽 아래로 40px 끈다
@@ -42,6 +42,6 @@ test.describe("F15 M2-14: 배치제한영역 하나씩 지우기·옮기기", ()
     expect(moved[0][1]).toBeLessThan(second[0][1] - 1); // 남쪽(-y)으로 옮겨짐
     expect(moved).toHaveLength(second.length);
     await page.getByRole("button", { name: "편집 끝" }).click();
-    await expect(page.getByRole("button", { name: "배치제한영역 편집" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "영역 편집" })).toBeVisible();
   });
 });

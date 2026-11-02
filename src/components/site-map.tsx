@@ -24,24 +24,25 @@ const SEOUL_CITY_HALL: [number, number] = [126.9779, 37.5663];
 // 지도 클릭 → onPick(경위도). 선택된 필지(ring)는 빨간 점선으로 그리고, 변마다 번호를 단다. 도로로 정한 변(roads[i] > 0)은 굵게.
 // draw 가 있으면 클릭 선택 대신 다각형 그리기(더블클릭으로 끝) → onDraw(경위도 외곽선). 배치제한영역(restricted)은 회색으로 덮는다.
 // 오른쪽 위 '거리 재기·면적 재기'는 지도 위에서 바로 잰다(측지 거리·면적이라 웹 메르카토르 왜곡이 없다).
-// editRestricted 이면 배치제한영역을 끌어 옮기거나(안쪽) 꼭짓점을 고칠 수 있고(테두리), 놓을 때 onEditRestricted(번호, 경위도 외곽선).
-export function SiteMap({ ring, roads, restricted, openSpaces, draw, onDraw, onPick, editRestricted, onEditRestricted, label }: {
+// editAreas 이면 배치제한영역·인접공지영역을 끌어 옮기거나(안쪽) 꼭짓점을 고칠 수 있고(테두리), 놓을 때 onEditArea(종류, 번호, 경위도 외곽선).
+export type AreaKind = "restricted" | "open";
+export function SiteMap({ ring, roads, restricted, openSpaces, draw, onDraw, onPick, editAreas, onEditArea, label }: {
   ring: [number, number][] | null; roads?: number[]; restricted?: [number, number][][]; openSpaces?: [number, number][][]; draw?: boolean;
   onDraw?: (ring: [number, number][]) => void; onPick?: (lonlat: [number, number]) => void;
-  editRestricted?: boolean; onEditRestricted?: (i: number, ring: [number, number][]) => void; label: string;
+  editAreas?: boolean; onEditArea?: (kind: AreaKind, i: number, ring: [number, number][]) => void; label: string;
 }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<Map | null>(null);
   const src = useRef(new VectorSource());
-  const rsrc = useRef(new VectorSource()); // 배치제한영역만(편집 대상)
+  const rsrc = useRef(new VectorSource()); // 배치제한영역·인접공지영역(편집 대상)
   const rlayer = useRef<VectorLayer | null>(null);
   const pickRef = useRef(onPick);
   const [measure, setMeasure] = useState<"length" | "area" | null>(null);
   const [measured, setMeasured] = useState("");
   const msrc = useRef(new VectorSource()); // 잰 선·면(마지막 하나만)
-  pickRef.current = draw || editRestricted || measure ? undefined : onPick;
-  const editRef = useRef(onEditRestricted);
-  editRef.current = onEditRestricted;
+  pickRef.current = draw || editAreas || measure ? undefined : onPick;
+  const editRef = useRef(onEditArea);
+  editRef.current = onEditArea;
   const drawRef = useRef(onDraw);
   drawRef.current = onDraw;
   const base = useRef<TileLayer | null>(null);
@@ -78,17 +79,14 @@ export function SiteMap({ ring, roads, restricted, openSpaces, draw, onDraw, onP
     src.current.addFeature(new Feature(poly));
     const css = getComputedStyle(document.documentElement);
     const [fg, bg, road, muted, green] = ["--ml-text", "--ml-bg", "--ml-accent", "--ml-text-muted", "--ml-success"].map((v) => css.getPropertyValue(v).trim());
-    for (const r of openSpaces ?? []) { // 인접공지영역: 초록
-      const f = new Feature(new Polygon([[...r, r[0]].map((p) => fromLonLat(p))]));
-      f.setStyle(new Style({ stroke: new Stroke({ color: green, width: 2 }), fill: new Fill({ color: `${green}59` }) })); // 59 = 35% 불투명
-      src.current.addFeature(f);
-    }
-    (restricted ?? []).forEach((r, i) => {
+    const area = (kind: AreaKind, color: string, alpha: string) => (r: [number, number][], i: number) => {
       const f = new Feature(new Polygon([[...r, r[0]].map((p) => fromLonLat(p))])); // 닫힌 외곽선: 편집 끝에 마지막(=첫) 점을 뺀다
-      f.set("ri", i);
-      f.setStyle(new Style({ stroke: new Stroke({ color: muted, width: 2 }), fill: new Fill({ color: `${muted}73` }) })); // 73 = 45% 불투명
+      f.setProperties({ kind, i });
+      f.setStyle(new Style({ stroke: new Stroke({ color, width: 2 }), fill: new Fill({ color: `${color}${alpha}` }) }));
       rsrc.current.addFeature(f);
-    });
+    };
+    (openSpaces ?? []).forEach(area("open", green, "59")); // 인접공지영역: 초록 35%
+    (restricted ?? []).forEach(area("restricted", muted, "73")); // 배치제한영역: 회색 45%
     ring.forEach((p, i) => {
       const f = new Feature(new LineString([fromLonLat(p), fromLonLat(ring[(i + 1) % ring.length])]));
       const isRoad = (roads?.[i] ?? 0) > 0;
@@ -112,7 +110,7 @@ export function SiteMap({ ring, roads, restricted, openSpaces, draw, onDraw, onP
     return () => { map.current?.removeInteraction(d); };
   }, [draw]);
 
-  useEffect(() => { if (draw || editRestricted) setMeasure(null); }, [draw, editRestricted]);
+  useEffect(() => { if (draw || editAreas) setMeasure(null); }, [draw, editAreas]);
 
   useEffect(() => {
     msrc.current.clear();
@@ -133,8 +131,8 @@ export function SiteMap({ ring, roads, restricted, openSpaces, draw, onDraw, onP
   }, [measure]);
 
   useEffect(() => {
-    if (!editRestricted || !map.current) return;
-    const done = (fs: Feature[]) => fs.forEach((f) => editRef.current?.(f.get("ri"),
+    if (!editAreas || !map.current) return;
+    const done = (fs: Feature[]) => fs.forEach((f) => editRef.current?.(f.get("kind"), f.get("i"),
       (f.getGeometry() as Polygon).getCoordinates()[0].slice(0, -1).map((c) => toLonLat(c) as [number, number])));
     // Modify 를 나중에 넣어 먼저 받게 한다: 테두리 근처는 꼭짓점 편집, 안쪽은 Translate 가 통째로 옮긴다.
     const t = new Translate({ layers: [rlayer.current!] });
@@ -144,7 +142,7 @@ export function SiteMap({ ring, roads, restricted, openSpaces, draw, onDraw, onP
     map.current.addInteraction(t);
     map.current.addInteraction(m);
     return () => { map.current?.removeInteraction(m); map.current?.removeInteraction(t); };
-  }, [editRestricted]);
+  }, [editAreas]);
 
   useEffect(() => {
     if (!ring) return;
@@ -168,7 +166,7 @@ export function SiteMap({ ring, roads, restricted, openSpaces, draw, onDraw, onP
       <div className="absolute right-3 top-14 flex flex-col items-end gap-1">
         <div role="group" aria-label="재기" className="inline-flex rounded-md bg-surface/90 p-1 shadow-card">
           {([["length", "거리 재기"], ["area", "면적 재기"]] as const).map(([m, t]) => (
-            <button key={m} type="button" aria-pressed={measure === m} disabled={draw || editRestricted} onClick={() => setMeasure(measure === m ? null : m)}
+            <button key={m} type="button" aria-pressed={measure === m} disabled={draw || editAreas} onClick={() => setMeasure(measure === m ? null : m)}
                     className={`h-7 rounded px-3 text-xs disabled:opacity-50 ${measure === m ? "bg-accent font-semibold text-on-accent" : "text-muted hover:text-fg"} focus-visible:outline-2 focus-visible:outline-accent`}>
               {t}
             </button>

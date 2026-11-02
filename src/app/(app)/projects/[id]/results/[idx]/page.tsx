@@ -52,7 +52,7 @@ export default function ResultDetailPage() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,480px)_1fr]">
         <section className="space-y-3">
           <div className="aspect-square rounded-lg border border-border bg-sunken p-4">
-            <PlanThumb site={p.site.local} buildings={r.buildings} roads={p.site.roads} restricted={p.site.restricted} label={`${r.idx}안 배치도`} />
+            <PlanThumb site={p.site.local} buildings={r.buildings} roads={p.site.roads} restricted={p.site.restricted} open={p.site.openSpaces} label={`${r.idx}안 배치도`} />
           </div>
           <Button className="w-full" onClick={() => window.open(`/viewer/${id}?r=${r.idx}`, "_blank", "noopener")}>
             <Box className="size-4" aria-hidden />3D로 보기

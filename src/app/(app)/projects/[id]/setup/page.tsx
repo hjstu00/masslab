@@ -34,7 +34,7 @@ export default function SetupPage() {
   const [note, setNote] = useState<string>();
   const [merge, setMerge] = useState(false);
   const [draw, setDraw] = useState<"site" | "restricted" | "open" | null>(null);
-  const [editR, setEditR] = useState(false); // 배치제한영역 옮기기·꼭짓점 편집
+  const [editR, setEditR] = useState(false); // 배치제한영역·인접공지영역 옮기기·꼭짓점 편집
   const [finding, setFinding] = useState(false);
   const [openNote, setOpenNote] = useState<string>();
   const [allRoads, setAllRoads] = useState(6);
@@ -268,10 +268,16 @@ export default function SetupPage() {
     <main className="grid min-h-[calc(100dvh-var(--ml-header-h))] lg:grid-cols-[1fr_420px]">
       <section aria-label="대지 선택" className="relative lg:sticky lg:top-[var(--ml-header-h)] lg:h-[calc(100dvh-var(--ml-header-h))] lg:self-start">
         <SiteMap ring={site?.ring ?? null} roads={site?.roads} restricted={restrictedLonLat} openSpaces={openLonLat} draw={!!draw} onDraw={drawn} onPick={pick}
-                 editRestricted={editR} onEditRestricted={(i, r) => site && setRestricted(site.restricted.map((x, j) => (j === i ? toLocal(r) : x)))} label="지도. 클릭하면 그 위치의 필지를 대지로 고릅니다." />
+                 editAreas={editR} onEditArea={(kind, i, r) => {
+                   if (!site) return;
+                   if (kind === "restricted") return setRestricted(site.restricted.map((x, j) => (j === i ? toLocal(r) : x)));
+                   const next = { ...site, openSpaces: site.openSpaces.map((x, j) => (j === i ? toLocal(r) : x)) };
+                   setSite(next);
+                   saveSite(id, next).catch((e) => setMsg((e as Error).message));
+                 }} label="지도. 클릭하면 그 위치의 필지를 대지로 고릅니다." />
         <p className="pointer-events-none absolute left-3 top-3 rounded-md bg-surface/90 px-3 py-2 text-xs text-muted shadow-card">
           {draw ? `${{ site: "사업영역", restricted: "배치제한영역", open: "인접공지영역(대지에 붙은 공원·광장 등)" }[draw]}의 꼭짓점을 차례로 클릭하고, 마지막 점에서 더블클릭해 끝내세요.`
-            : editR ? "회색 배치제한영역의 안쪽을 끌면 옮겨지고, 테두리를 끌면 꼭짓점이 바뀝니다. 놓으면 저장됩니다."
+            : editR ? "회색 배치제한영역·초록 인접공지영역의 안쪽을 끌면 옮겨지고, 테두리를 끌면 꼭짓점이 바뀝니다. 놓으면 저장됩니다."
             : picking ? "필지를 찾는 중…" : merge ? "맞닿은 필지를 클릭하면 대지에 더합니다." : "지도를 확대해 대지로 쓸 필지를 클릭하세요."}
         </p>
       </section>
@@ -308,15 +314,15 @@ export default function SetupPage() {
             DXF 불러오기
             <input type="file" accept=".dxf" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importDxf(f); }} />
           </label>
+          {!!(site?.restricted.length || site?.openSpaces.length) && (
+            <Button size="sm" variant={editR ? "primary" : "secondary"} aria-pressed={editR} onClick={() => { setDraw(null); setEditR(!editR); }}>
+              {editR ? "편집 끝" : "영역 편집"}
+            </Button>
+          )}
           {!!site?.restricted.length && (
-            <>
-              <Button size="sm" variant={editR ? "primary" : "secondary"} aria-pressed={editR} onClick={() => { setDraw(null); setEditR(!editR); }}>
-                {editR ? "편집 끝" : "배치제한영역 편집"}
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => { setEditR(false); setRestricted([]); }}>
-                배치제한영역 지우기 ({site.restricted.length})
-              </Button>
-            </>
+            <Button size="sm" variant="ghost" onClick={() => { setEditR(false); setRestricted([]); }}>
+              배치제한영역 지우기 ({site.restricted.length})
+            </Button>
           )}
         </div>
         {openNote && <p role="status" className="text-xs text-muted">{openNote}</p>}
