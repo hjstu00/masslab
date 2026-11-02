@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { Camera, Navigation } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Building, Ground, Neighbor } from "@/lib/types";
 
 /** 분할 화면끼리 시점을 맞추는 묶음. 같은 묶음의 뷰어는 하나를 돌리면 함께 돈다. */
@@ -17,6 +17,10 @@ export function Viewer3D({ site, buildings, floorHeight, label, name, link, neig
   const el = useRef<HTMLDivElement>(null);
   const north = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const nbGroup = useRef<THREE.Group | null>(null);
+  const [showNb, setShowNb] = useState(true);
+  const showNbRef = useRef(showNb);
+  showNbRef.current = showNb;
 
   useEffect(() => {
     const host = el.current!;
@@ -84,13 +88,17 @@ export function Viewer3D({ site, buildings, floorHeight, label, name, link, neig
       }
     }
 
-    // 주변 기존 건물: 반투명 회색 덩어리
+    // 주변 기존 건물: 반투명 회색 덩어리(한 그룹이라 '주변 건물' 버튼으로 통째로 켜고 끈다)
     const nbMat = new THREE.MeshLambertMaterial({ color: color("--ml-mass-edge"), transparent: true, opacity: 0.35 });
+    const nbs = new THREE.Group();
     for (const nb of neighbors) {
       const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shape(nb.coords), { depth: nb.height, bevelEnabled: false }), nbMat);
       m.rotation.x = -Math.PI / 2;
-      scene.add(m);
+      nbs.add(m);
     }
+    nbs.visible = showNbRef.current;
+    nbGroup.current = nbs;
+    scene.add(nbs);
     // 동 번호: 지붕 위 글자(DXF·세대별 일조표와 같은 번호)
     buildings.forEach((b, i) => {
       const c = document.createElement("canvas");
@@ -161,6 +169,8 @@ export function Viewer3D({ site, buildings, floorHeight, label, name, link, neig
     };
   }, [site, buildings, floorHeight, link, neighbors, ground, unitsPerFloor]);
 
+  useEffect(() => { if (nbGroup.current) nbGroup.current.visible = showNb; }, [showNb]);
+
   const save = () => {
     const a = document.createElement("a");
     a.href = canvas.current!.toDataURL("image/png");
@@ -174,10 +184,18 @@ export function Viewer3D({ site, buildings, floorHeight, label, name, link, neig
       <div className="absolute right-3 top-3 flex flex-col items-center gap-0.5 rounded-md bg-surface/90 px-2 py-1.5 text-xs font-semibold shadow-card" aria-hidden>
         <div ref={north}><Navigation className="size-4 fill-[var(--ml-site-boundary)] text-[var(--ml-site-boundary)]" /></div>N
       </div>
-      <button type="button" onClick={save} aria-label={`${name} 이미지 저장`}
-              className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-md bg-surface/90 px-2 py-1.5 text-xs shadow-card hover:text-accent focus-visible:outline-2 focus-visible:outline-accent">
-        <Camera className="size-4" aria-hidden />이미지 저장
-      </button>
+      <div className="absolute bottom-3 right-3 flex gap-2">
+        {neighbors.length > 0 && (
+          <button type="button" aria-pressed={showNb} onClick={() => setShowNb(!showNb)} aria-label={`${name} 주변 건물 보기`}
+                  className={`rounded-md px-2 py-1.5 text-xs shadow-card focus-visible:outline-2 focus-visible:outline-accent ${showNb ? "bg-accent font-semibold text-on-accent" : "bg-surface/90 text-muted hover:text-fg"}`}>
+            주변 건물 {neighbors.length}동
+          </button>
+        )}
+        <button type="button" onClick={save} aria-label={`${name} 이미지 저장`}
+                className="inline-flex items-center gap-1 rounded-md bg-surface/90 px-2 py-1.5 text-xs shadow-card hover:text-accent focus-visible:outline-2 focus-visible:outline-accent">
+          <Camera className="size-4" aria-hidden />이미지 저장
+        </button>
+      </div>
     </div>
   );
 }

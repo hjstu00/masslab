@@ -13,5 +13,10 @@ test.describe("F11 M2-9: 3D 주변 지면·세대 격자", () => {
     expect(site.ground.some((g: { kind: string }) => g.kind === "road")).toBe(true); // 시청 둘레는 도로
     await page.goto(`/viewer/${id}?r=1`);
     await expect(page.locator("canvas")).toHaveCount(1);
+    // 주변 건물은 켜진 채로 시작하고 버튼으로 끈다(M2-17)
+    const nb = page.getByRole("button", { name: /주변 건물 보기/ });
+    await expect(nb).toHaveAttribute("aria-pressed", "true");
+    await nb.click();
+    await expect(nb).toHaveAttribute("aria-pressed", "false");
   });
 });

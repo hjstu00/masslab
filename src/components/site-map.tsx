@@ -15,6 +15,7 @@ import Draw from "ol/interaction/Draw";
 import Modify from "ol/interaction/Modify";
 import Translate from "ol/interaction/Translate";
 import { fromLonLat, toLonLat } from "ol/proj";
+import { getArea, getLength } from "ol/sphere";
 import { Fill, Stroke, Style, Text } from "ol/style";
 import { useEffect, useRef, useState } from "react";
 
@@ -22,6 +23,7 @@ const SEOUL_CITY_HALL: [number, number] = [126.9779, 37.5663];
 
 // 지도 클릭 → onPick(경위도). 선택된 필지(ring)는 빨간 점선으로 그리고, 변마다 번호를 단다. 도로로 정한 변(roads[i] > 0)은 굵게.
 // draw 가 있으면 클릭 선택 대신 다각형 그리기(더블클릭으로 끝) → onDraw(경위도 외곽선). 배치제한영역(restricted)은 회색으로 덮는다.
+// 오른쪽 위 '거리 재기·면적 재기'는 지도 위에서 바로 잰다(측지 거리·면적이라 웹 메르카토르 왜곡이 없다).
 // editRestricted 이면 배치제한영역을 끌어 옮기거나(안쪽) 꼭짓점을 고칠 수 있고(테두리), 놓을 때 onEditRestricted(번호, 경위도 외곽선).
 export function SiteMap({ ring, roads, restricted, draw, onDraw, onPick, editRestricted, onEditRestricted, label }: {
   ring: [number, number][] | null; roads?: number[]; restricted?: [number, number][][]; draw?: boolean;
@@ -34,7 +36,10 @@ export function SiteMap({ ring, roads, restricted, draw, onDraw, onPick, editRes
   const rsrc = useRef(new VectorSource()); // 배치제한영역만(편집 대상)
   const rlayer = useRef<VectorLayer | null>(null);
   const pickRef = useRef(onPick);
-  pickRef.current = draw || editRestricted ? undefined : onPick;
+  const [measure, setMeasure] = useState<"length" | "area" | null>(null);
+  const [measured, setMeasured] = useState("");
+  const msrc = useRef(new VectorSource()); // 잰 선·면(마지막 하나만)
+  pickRef.current = draw || editRestricted || measure ? undefined : onPick;
   const editRef = useRef(onEditRestricted);
   editRef.current = onEditRestricted;
   const drawRef = useRef(onDraw);
@@ -55,6 +60,9 @@ export function SiteMap({ ring, roads, restricted, draw, onDraw, onPick, editRes
           style: new Style({ stroke: new Stroke({ color: site, width: 3, lineDash: [8, 6] }), fill: new Fill({ color: `${site}26` }) }), // 26 = 15% 불투명
         }),
         (rlayer.current = new VectorLayer({ source: rsrc.current })),
+        new VectorLayer({ source: msrc.current, style: new Style({
+          stroke: new Stroke({ color: css.getPropertyValue("--ml-accent").trim(), width: 3, lineDash: [4, 4] }),
+          fill: new Fill({ color: `${css.getPropertyValue("--ml-accent").trim()}33` }) }) }),
       ],
       view: new View({ center: fromLonLat(SEOUL_CITY_HALL), zoom: 17, maxZoom: 19 }),
     });
@@ -99,6 +107,26 @@ export function SiteMap({ ring, roads, restricted, draw, onDraw, onPick, editRes
     return () => { map.current?.removeInteraction(d); };
   }, [draw]);
 
+  useEffect(() => { if (draw || editRestricted) setMeasure(null); }, [draw, editRestricted]);
+
+  useEffect(() => {
+    msrc.current.clear();
+    setMeasured("");
+    if (!measure || !map.current) return;
+    const d = new Draw({ source: msrc.current, type: measure === "length" ? "LineString" : "Polygon" });
+    const show = (g: LineString | Polygon) => setMeasured(measure === "length"
+      ? `거리 ${getLength(g).toLocaleString("ko-KR", { maximumFractionDigits: 1 })} m`
+      : `면적 ${getArea(g).toLocaleString("ko-KR", { maximumFractionDigits: 1 })} ㎡`);
+    d.on("drawstart", (e) => {
+      msrc.current.clear();
+      const g = e.feature.getGeometry() as LineString | Polygon;
+      g.on("change", () => show(g));
+    });
+    d.on("drawend", (e) => show(e.feature.getGeometry() as LineString | Polygon));
+    map.current.addInteraction(d);
+    return () => { map.current?.removeInteraction(d); };
+  }, [measure]);
+
   useEffect(() => {
     if (!editRestricted || !map.current) return;
     const done = (fs: Feature[]) => fs.forEach((f) => editRef.current?.(f.get("ri"),
@@ -131,6 +159,21 @@ export function SiteMap({ ring, roads, restricted, draw, onDraw, onPick, editRes
             {t}
           </button>
         ))}
+      </div>
+      <div className="absolute right-3 top-14 flex flex-col items-end gap-1">
+        <div role="group" aria-label="재기" className="inline-flex rounded-md bg-surface/90 p-1 shadow-card">
+          {([["length", "거리 재기"], ["area", "면적 재기"]] as const).map(([m, t]) => (
+            <button key={m} type="button" aria-pressed={measure === m} disabled={draw || editRestricted} onClick={() => setMeasure(measure === m ? null : m)}
+                    className={`h-7 rounded px-3 text-xs disabled:opacity-50 ${measure === m ? "bg-accent font-semibold text-on-accent" : "text-muted hover:text-fg"} focus-visible:outline-2 focus-visible:outline-accent`}>
+              {t}
+            </button>
+          ))}
+        </div>
+        {measure && (
+          <p role="status" aria-live="polite" className="rounded-md bg-surface/90 px-3 py-1.5 text-xs shadow-card tabular-nums">
+            {measured || "점을 차례로 찍고, 마지막 점에서 더블클릭해 끝내세요."}
+          </p>
+        )}
       </div>
     </div>
   );
