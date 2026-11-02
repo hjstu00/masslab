@@ -10,7 +10,7 @@ import { ResultCard } from "@/components/ui/result-card";
 import { Banner, StatusChip, TypeBadge } from "@/components/ui/status";
 import { copyProject, getProject, startRun, updateProject } from "@/lib/data";
 import { DESIGN_STAGES, INFO_FIELDS, KINDS, SHAPES, type ProjectInfo } from "@/lib/types";
-import { downloadCadastral, downloadReport } from "@/lib/report";
+import { downloadCadastral, downloadCadastralPng, downloadReport } from "@/lib/report";
 import { useData } from "@/lib/use-store";
 
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString("ko-KR") : "-");
@@ -30,7 +30,7 @@ export default function ResultPage() {
   const [checked, setChecked] = useState<number[]>([]);
   const [sort, setSort] = useState<keyof typeof SORTS>("idx");
   const [editing, setEditing] = useState(false);
-  const [cad, setCad] = useState<{ busy?: boolean; msg?: string }>({});
+  const [cad, setCad] = useState<{ busy?: "DXF" | "PNG"; msg?: string }>({});
   // 프로젝트 정보는 칸마다 따로 저장하므로, 화면이 새로 불러오기 전에 이어 저장해도 앞 칸 값이 지워지지 않게 마지막 저장값에 합친다.
   const info = useRef<{ id: string; v: ProjectInfo } | null>(null);
   const [layers, setLayers] = useState({ roads: true, restricted: true, open: true, plan: false }); // 입력개요 레이어 켜고 끄기
@@ -75,17 +75,17 @@ export default function ResultPage() {
             </Button>
           )}
           {p.results.length > 0 && <Button variant="secondary" size="sm" onClick={() => downloadReport(p)}><Download className="size-4" aria-hidden />건축개요 보고서</Button>}
-          {p.site && (
-            <Button variant="secondary" size="sm" loading={cad.busy} onClick={async () => {
-              setCad({ busy: true });
+          {p.site && ([["DXF", downloadCadastral], ["PNG", downloadCadastralPng]] as const).map(([kind, run]) => (
+            <Button key={kind} variant="secondary" size="sm" loading={cad.busy === kind} disabled={!!cad.busy} onClick={async () => {
+              setCad({ busy: kind });
               try {
-                const r = await downloadCadastral(p);
-                setCad({ msg: `연속지적도 DXF: 대지 둘레 약 200m, ${r.count}필지${r.truncated ? " (필지가 많아 일부만 받았습니다)" : ""}` });
+                const r = await run(p);
+                setCad({ msg: `연속지적도 ${kind}: 대지 둘레 약 200m, ${r.count}필지${r.truncated ? " (필지가 많아 일부만 받았습니다)" : ""}` });
               } catch (e) {
                 setCad({ msg: (e as Error).message });
               }
-            }}><Download className="size-4" aria-hidden />연속지적도 DXF</Button>
-          )}
+            }}><Download className="size-4" aria-hidden />연속지적도 {kind}</Button>
+          ))}
           <Link href={`/projects/${id}/setup`}><Button variant="secondary" size="sm"><Settings2 className="size-4" aria-hidden />조건 수정</Button></Link>
           <Button size="sm" disabled={!checked.length} onClick={() => open3D(checked)}><Box className="size-4" aria-hidden />선택안 3D</Button>
         </div>

@@ -19,5 +19,13 @@ test.describe("F18 M2-18: 연속지적도 DXF", () => {
     expect(lines.slice(at, at + 20)).toEqual(expect.arrayContaining([site[0][0].toFixed(3), site[0][1].toFixed(3)])); // 배치도 DXF 와 같은 좌표
     await expect(page.getByRole("status").filter({ hasText: /연속지적도 DXF: 대지 둘레 약 200m, \d+필지/ })).toBeVisible();
     await expectNoA11yViolations(page);
+
+    // 같은 지적도를 이미지로(M2-23): PNG, 폭 3000px
+    const [png] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "연속지적도 PNG" }).click()]);
+    expect(png.suggestedFilename()).toMatch(/^MASSLAB_\d+_연속지적도\.png$/);
+    const buf = fs.readFileSync((await png.path())!);
+    expect(buf.subarray(1, 4).toString()).toBe("PNG");
+    expect(buf.readUInt32BE(16)).toBe(3000);
+    await expect(page.getByRole("status").filter({ hasText: /연속지적도 PNG: 대지 둘레 약 200m, \d+필지/ })).toBeVisible();
   });
 });

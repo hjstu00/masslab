@@ -38,6 +38,40 @@ export async function fetchCadastral(ring: [number, number][]) {
   return j as { parcels: { jibun: string; coords: [number, number][] }[]; truncated: boolean };
 }
 
+// 연속지적도 이미지(PNG, 흰 바탕 3000px 폭): 필지 경계·지번(한글 지목 포함)·대지, 축척 막대와 북쪽 표시. 위가 북쪽.
+export async function downloadCadastralPng(p: Project) {
+  const j = await fetchCadastral(p.site!.ring);
+  const all = j.parcels.flatMap((x) => x.coords).concat(p.site!.local);
+  const xs = all.map((q) => q[0]), ys = all.map((q) => q[1]);
+  const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const W = 3000, pad = 80, s = (W - pad * 2) / (maxX - minX), H = Math.round((maxY - minY) * s + pad * 2 + 60);
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const g = c.getContext("2d")!;
+  const X = (x: number) => pad + (x - minX) * s, Y = (y: number) => pad + (maxY - y) * s;
+  const path = (r: [number, number][]) => { g.beginPath(); r.forEach(([x, y], i) => (i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)))); g.closePath(); };
+  g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+  g.strokeStyle = "#888"; g.lineWidth = 1.5;
+  g.fillStyle = "#555"; g.font = "16px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+  for (const x of j.parcels) {
+    path(x.coords); g.stroke();
+    const [cx, cy] = [x.coords.reduce((a, q) => a + q[0], 0) / x.coords.length, x.coords.reduce((a, q) => a + q[1], 0) / x.coords.length];
+    g.fillText(x.jibun, X(cx), Y(cy));
+  }
+  path(p.site!.local); g.strokeStyle = "#d32f2f"; g.lineWidth = 5; g.stroke();
+  // 축척 막대(50m)·북쪽·제목
+  const bar = 50 * s, by = H - 40;
+  g.fillStyle = "#000"; g.fillRect(pad, by, bar, 8);
+  g.font = "22px sans-serif"; g.textAlign = "left";
+  g.fillText(`50m`, pad + bar + 12, by + 4);
+  g.fillText(`${p.site!.address} · 연속지적도 ${j.parcels.length}필지 · EPSG:5179 · MASSLAB`, pad + bar + 90, by + 4);
+  g.textAlign = "center"; g.font = "bold 28px sans-serif";
+  g.fillText("N ↑", W - pad, pad / 2);
+  const blob = await new Promise<Blob>((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error("이미지를 만들지 못했습니다."))), "image/png"));
+  save(blob, `MASSLAB_${p.no}_연속지적도.png`);
+  return { count: j.parcels.length, truncated: j.truncated };
+}
+
 // 연속지적도 DXF. 필지가 너무 많아 일부만 받았으면 truncated 를 돌려준다(화면에서 알린다).
 export async function downloadCadastral(p: Project) {
   const j = await fetchCadastral(p.site!.ring);
