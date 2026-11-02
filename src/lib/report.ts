@@ -1,7 +1,7 @@
 "use client";
 import { getSunUnits } from "./data";
 import { cadastralDxf, dxf } from "./dxf";
-import { KINDS, SHAPES, type Project, type Result } from "./types";
+import { INFO_FIELDS, KINDS, SHAPES, type Project, type Result } from "./types";
 import { xlsx } from "./xlsx";
 
 // 결과 파일 내려받기(결과 화면·파일 화면에서 같이 쓴다). 모두 브라우저에서 만든다.
@@ -17,7 +17,8 @@ function save(blob: Blob, name: string) {
 export function downloadReport(p: Project) {
   const s = p.site!, st = p.settings!;
   const rows: (string | number)[][] = [
-    ["MASSLAB 건축개요 보고서"], ["프로젝트", p.name], ["대지위치", s.address], ["용도지역", s.zone], ["대지면적(㎡)", s.areaM2],
+    ["MASSLAB 건축개요 보고서"], ["프로젝트", p.name],
+    ...Object.entries(INFO_FIELDS).flatMap(([k, label]) => (p.info[k as keyof typeof INFO_FIELDS] ? [[label, p.info[k as keyof typeof INFO_FIELDS]!]] : [])), ["대지위치", s.address], ["용도지역", s.zone], ["대지면적(㎡)", s.areaM2],
     ["건폐율·용적률 한도(%)", `${st.bcr} · ${st.far}`], ["층수", `${st.minFloors}~${st.maxFloors}`], ["건물종류", KINDS[st.buildingKind]], ["공사비 단가(만원/㎡)", p.results[0]?.metrics?.cost_per_m2 ?? 260], ["주차 기준", p.results[0]?.metrics?.parking_rule ?? "규정 제27조 가목(특별시)"],
     ["세대타입", st.unitMix.map((m) => `${m.area}㎡ ${m.ratio}%`).join(", ")], [],
     ["안", "건물종류", "동타입", "용적률(%)", "건폐율(%)", "용적률산정용연면적(㎡)", "건축면적(㎡)", "건물수", "최고층수", "최고높이(m)",

@@ -85,6 +85,7 @@ export type Project = {
   status: ProjectStatus;
   name: string;
   memo: string;
+  info: ProjectInfo;
   favorite: boolean;
   deletedAt?: string; // 있으면 휴지통
   site: Site | null;
@@ -97,3 +98,9 @@ export type Project = {
   analysisStartedAt?: string;
   analysisDoneAt?: string;
 };
+
+// 프로젝트 정보(결과 화면 표). 값은 모두 100자 이내 글자.
+export const INFO_FIELDS = { client: "발주처", clientContact: "발주담당자", author: "작성자", authorPhone: "작성자연락처",
+  stage: "건축설계단계", office: "건축설계사무소", builder: "시공사" } as const;
+export const DESIGN_STAGES = ["기획설계", "계획설계", "중간설계", "실시설계"] as const;
+export type ProjectInfo = Partial<Record<keyof typeof INFO_FIELDS, string>>;

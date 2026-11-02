@@ -1,7 +1,7 @@
 "use client";
 import { parkingRule } from "./parking";
 import { supabase } from "./supabase/client";
-import type { Project, ProjectType, Result, Settings, Site } from "./types";
+import type { Project, ProjectInfo, ProjectType, Result, Settings, Site } from "./types";
 
 // 화면이 쓰는 데이터 함수. 저장소는 Supabase(RLS 로 본인 것만 보임).
 export const emit = () => window.dispatchEvent(new Event("masslab:change"));
@@ -23,7 +23,7 @@ export async function signIn(email: string, password: string) {
 }
 
 // ---------- 프로젝트 ----------
-const PROJECT_COLS = `id,no,type,status,name,memo,favorite,deleted_at,created_at,updated_at,
+const PROJECT_COLS = `id,no,type,status,name,memo,info,favorite,deleted_at,created_at,updated_at,
   sites(pnus,address,zone,ring,local,area_m2,roads,restricted,open_spaces,neighbors,keywords,ground),
   design_settings(bcr,far,min_floors,max_floors,floor_height_m,site_setback_m,building_spacing,side_gap_m,cost_per_m2_manwon,north_sunlight,building_kind),
   building_types(shape,units_per_floor), unit_mixes(area_m2,ratio),
@@ -50,7 +50,7 @@ function toProject(p: Row): Project {
     households: r.households ?? 0, buildings: r.layout.buildings,
   })).sort((a: Result, b: Result) => a.idx - b.idx);
   return {
-    id: p.id, no: p.no, type: p.type, status: p.status, name: p.name, memo: p.memo, favorite: p.favorite, deletedAt: p.deleted_at ?? undefined, site, settings, results,
+    id: p.id, no: p.no, type: p.type, status: p.status, name: p.name, memo: p.memo, info: p.info ?? {}, favorite: p.favorite, deletedAt: p.deleted_at ?? undefined, site, settings, results,
     statusReason: run?.error ?? undefined, createdAt: p.created_at, updatedAt: p.updated_at,
     analysisRequestedAt: run?.created_at ?? undefined, analysisStartedAt: run?.started_at ?? undefined, analysisDoneAt: run?.finished_at ?? undefined,
   };
@@ -70,7 +70,7 @@ export async function createProject(type: ProjectType) {
   emit();
   return toProject(row as Row);
 }
-export async function updateProject(id: string, fields: { name?: string; memo?: string; favorite?: boolean; deleted_at?: string | null }) {
+export async function updateProject(id: string, fields: { name?: string; memo?: string; info?: ProjectInfo; favorite?: boolean; deleted_at?: string | null }) {
   must(await supabase.from("projects").update(fields).eq("id", id));
   emit();
 }
@@ -79,7 +79,7 @@ export async function copyProject(p: Project) {
   const c = await createProject(p.type);
   if (p.site) await saveSite(c.id, p.site);
   if (p.settings) await saveSettings(c.id, p.settings);
-  must(await supabase.from("projects").update({ name: `${p.name} 사본`.slice(0, 200), memo: p.memo }).eq("id", c.id));
+  must(await supabase.from("projects").update({ name: `${p.name} 사본`.slice(0, 200), memo: p.memo, info: p.info }).eq("id", c.id));
   emit();
   return c.id;
 }

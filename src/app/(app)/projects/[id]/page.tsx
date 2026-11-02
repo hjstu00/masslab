@@ -2,14 +2,14 @@
 import { Box, Copy, Download, Pencil, RotateCcw, Settings2, Star, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { PlanThumb } from "@/components/plan-thumb";
 import { ResultGraph } from "@/components/result-charts";
 import { Button } from "@/components/ui/button";
 import { ResultCard } from "@/components/ui/result-card";
 import { Banner, StatusChip, TypeBadge } from "@/components/ui/status";
 import { copyProject, getProject, startRun, updateProject } from "@/lib/data";
-import { KINDS, SHAPES } from "@/lib/types";
+import { DESIGN_STAGES, INFO_FIELDS, KINDS, SHAPES, type ProjectInfo } from "@/lib/types";
 import { downloadCadastral, downloadReport } from "@/lib/report";
 import { useData } from "@/lib/use-store";
 
@@ -31,6 +31,8 @@ export default function ResultPage() {
   const [sort, setSort] = useState<keyof typeof SORTS>("idx");
   const [editing, setEditing] = useState(false);
   const [cad, setCad] = useState<{ busy?: boolean; msg?: string }>({});
+  // 프로젝트 정보는 칸마다 따로 저장하므로, 화면이 새로 불러오기 전에 이어 저장해도 앞 칸 값이 지워지지 않게 마지막 저장값에 합친다.
+  const info = useRef<{ id: string; v: ProjectInfo } | null>(null);
   const [layers, setLayers] = useState({ roads: true, restricted: true, open: true, plan: false }); // 입력개요 레이어 켜고 끄기
 
   if (p === undefined) return <main className="mx-auto h-96 max-w-[var(--ml-content-max)] animate-pulse px-4 py-10" aria-busy="true" />;
@@ -100,6 +102,34 @@ export default function ResultPage() {
         <textarea key={p.memo} defaultValue={p.memo} maxLength={500} rows={2} onBlur={(e) => e.target.value !== p.memo && updateProject(id, { memo: e.target.value })}
                   className="w-full rounded-md border border-border-input bg-sunken px-3 py-2 text-sm focus:border-accent focus:outline-2 focus:outline-accent/40" />
       </label>
+      <details className="rounded-md border border-border bg-surface px-4 py-2" open={Object.values(p.info).some(Boolean) || undefined}>
+        <summary className="cursor-pointer text-sm font-semibold">프로젝트 정보</summary>
+        <div className="grid gap-3 py-3 sm:grid-cols-2 lg:grid-cols-4">
+          {(Object.entries(INFO_FIELDS) as [keyof typeof INFO_FIELDS, string][]).map(([k, label]) => {
+            const save = (v: string) => {
+              const cur = info.current?.id === id ? info.current.v : p.info;
+              if (v.trim() === (cur[k] ?? "")) return;
+              info.current = { id, v: { ...cur, [k]: v.trim() } };
+              updateProject(id, { info: info.current.v });
+            };
+            const cls = "h-9 w-full rounded-md border border-border-input bg-sunken px-2 text-sm focus:border-accent focus:outline-2 focus:outline-accent/40";
+            return (
+              <label key={k} className="space-y-1">
+                <span className="text-xs text-muted">{label}</span>
+                {k === "stage" ? (
+                  <select value={p.info.stage ?? ""} onChange={(e) => save(e.target.value)} className={cls}>
+                    <option value="">선택 안 함</option>
+                    {DESIGN_STAGES.map((s) => <option key={s}>{s}</option>)}
+                  </select>
+                ) : (
+                  <input key={p.info[k] ?? ""} defaultValue={p.info[k] ?? ""} maxLength={100} type={k === "authorPhone" ? "tel" : "text"}
+                         onBlur={(e) => save(e.target.value)} className={cls} />
+                )}
+              </label>
+            );
+          })}
+        </div>
+      </details>
 
       {p.status === "analyzing" && <Banner kind="progress" title="배치안을 계산하고 있습니다">끝나면 이 화면이 자동으로 바뀝니다.</Banner>}
       {(p.status === "needs_check" || p.status === "failed") && (
