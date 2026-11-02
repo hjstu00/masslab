@@ -30,13 +30,18 @@ export function downloadReport(p: Project) {
   save(xlsx(rows, "건축개요"), `MASSLAB_${p.no}_건축개요.xlsx`);
 }
 
-// 연속지적도 DXF. 필지가 너무 많아 일부만 받았으면 truncated 를 돌려준다(화면에서 알린다).
-export async function downloadCadastral(p: Project) {
-  const r = await fetch("/api/geo/cadastral", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ring: p.site!.ring }) });
+export async function fetchCadastral(ring: [number, number][]) {
+  const r = await fetch("/api/geo/cadastral", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ring }) });
   const j = await r.json();
   if (!r.ok) throw new Error(j.error ?? "지적도를 받지 못했습니다.");
+  return j as { parcels: { jibun: string; coords: [number, number][] }[]; truncated: boolean };
+}
+
+// 연속지적도 DXF. 필지가 너무 많아 일부만 받았으면 truncated 를 돌려준다(화면에서 알린다).
+export async function downloadCadastral(p: Project) {
+  const j = await fetchCadastral(p.site!.ring);
   save(new Blob([cadastralDxf(p.site!, j.parcels)], { type: "application/dxf" }), `MASSLAB_${p.no}_연속지적도.dxf`);
-  return { count: j.parcels.length as number, truncated: !!j.truncated };
+  return { count: j.parcels.length, truncated: j.truncated };
 }
 
 export function downloadDxf(p: Project, r: Result) {

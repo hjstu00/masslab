@@ -1,18 +1,9 @@
 import { requireUser } from "@/lib/supabase/server";
-import { toLocal } from "@/lib/geo";
+import { insideRing as inside, toLocal } from "@/lib/geo";
 import { getFeatures, siteBox } from "@/lib/vworld";
 
 type Pt = [number, number];
 const FLOOR_M = 3.3; // 높이 자료가 없는 건물: 지상층수 × 3.3m 로 추정
-
-function inside([x, y]: Pt, ring: Pt[]) {
-  let c = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i], [xj, yj] = ring[j];
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
-  }
-  return c;
-}
 
 // 대지 주변(약 110m) 기존 건물: 일조 장애물과 3D 표시용. 대지 안 건물은 철거한다고 보고 뺀다.
 // 같은 범위의 지면(지적도 지목 공=공원, 천·구·유=하천·구거·유지, 도=도로)도 3D 바닥 표시용으로 함께 돌려준다.

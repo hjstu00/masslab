@@ -40,3 +40,34 @@ export function siteEdges(local: [number, number][]) {
     return { length: Math.hypot(dx, dy), dir: DIRS[((Math.round(deg / 45) % 8) + 8) % 8], nx: nx / len, ny: ny / len }; // n = 바깥쪽 단위 법선
   });
 }
+
+type Pt = [number, number];
+const segDist = ([px, py]: Pt, [ax, ay]: Pt, [bx, by]: Pt) => {
+  const [dx, dy] = [bx - ax, by - ay];
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+};
+export function insideRing([x, y]: Pt, ring: Pt[]) {
+  let c = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+/** 두 다각형 사이 최단 거리(겹치면 0). 겹치지 않으면 최단 거리는 한쪽 꼭짓점에서 생긴다. */
+export function ringDistance(a: Pt[], b: Pt[]) {
+  if (a.some((p) => insideRing(p, b)) || b.some((p) => insideRing(p, a))) return 0;
+  const edges = (r: Pt[]) => r.map((p, i) => [p, r[(i + 1) % r.length]] as const);
+  return Math.min(...a.flatMap((p) => edges(b).map(([s, e]) => segDist(p, s, e))), ...b.flatMap((p) => edges(a).map(([s, e]) => segDist(p, s, e))));
+}
+
+// 건축법 시행령 제86조 제6항 제1호의 공지와 바로 대응되는 지목(지번 끝 글자). 도로(도)는 인접도로 설정으로 따로 반영한다.
+// 구거(구)·유지(유)는 원문의 '하천'·'유수지'와 같은지 확인되지 않아 넣지 않는다.
+export const OPEN_SPACE_JIMOK: Record<string, string> = { 공: "공원", 천: "하천", 철: "철도용지", 원: "유원지" };
+const mid = (r: Pt[]): Pt => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
+
+/** 대지에 붙은(1m 안) 공원·하천·철도·유원지 필지. 대지 안 필지는 뺀다. */
+export function adjacentOpenParcels(site: Pt[], parcels: { jibun: string; coords: Pt[] }[]) {
+  return parcels.filter((p) => OPEN_SPACE_JIMOK[p.jibun.slice(-1)] && !insideRing(mid(p.coords), site) && ringDistance(site, p.coords) <= 1);
+}

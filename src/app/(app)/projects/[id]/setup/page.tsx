@@ -10,7 +10,8 @@ import { NumberField } from "@/components/ui/field";
 import { Banner } from "@/components/ui/status";
 import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs";
 import { getProject, mergeParcels, saveSettings, saveSite, startRun } from "@/lib/data";
-import { CAD_CRS, ringArea, siteEdges, toLocal, toLonLat, toLonLatFrom } from "@/lib/geo";
+import { adjacentOpenParcels, CAD_CRS, OPEN_SPACE_JIMOK, ringArea, siteEdges, toLocal, toLonLat, toLonLatFrom } from "@/lib/geo";
+import { fetchCadastral } from "@/lib/report";
 import { largestPolygon } from "@/lib/dxf-import";
 import { KINDS, SHAPES, type BuildingKind, type Settings, type Shape, type Site } from "@/lib/types";
 import { parkingRule } from "@/lib/parking";
@@ -34,6 +35,8 @@ export default function SetupPage() {
   const [merge, setMerge] = useState(false);
   const [draw, setDraw] = useState<"site" | "restricted" | "open" | null>(null);
   const [editR, setEditR] = useState(false); // 배치제한영역 옮기기·꼭짓점 편집
+  const [finding, setFinding] = useState(false);
+  const [openNote, setOpenNote] = useState<string>();
   const [allRoads, setAllRoads] = useState(6);
   const [autoRoads, setAutoRoads] = useState(false);
   const [crs, setCrs] = useState<keyof typeof CAD_CRS>("EPSG:5186");
@@ -230,6 +233,30 @@ export default function SetupPage() {
   }
 
   const edges = site ? siteEdges(site.local) : [];
+  // 인접공지 자동 찾기: 대지에 붙은 공원·하천·철도·유원지 필지를 인접공지영역에 더한다(이미 있는 것은 건너뜀).
+  async function findOpenSpaces() {
+    if (!site) return;
+    setFinding(true);
+    setOpenNote(undefined);
+    try {
+      const found = adjacentOpenParcels(site.local, (await fetchCadastral(site.ring)).parcels);
+      const key = (r: [number, number][]) => r.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+      const have = new Set(site.openSpaces.map(key));
+      const add = found.filter((p) => !have.has(key(p.coords)));
+      if (add.length) {
+        const next = { ...site, openSpaces: [...site.openSpaces, ...add.map((p) => p.coords)] };
+        setSite(next);
+        await saveSite(id, next);
+      }
+      setOpenNote(found.length
+        ? `${found.map((p) => `${p.jibun}(${OPEN_SPACE_JIMOK[p.jibun.slice(-1)]})`).join(", ")} — ${add.length}곳을 더했습니다. 도시공원 중 일조 확보가 필요하다고 인정된 공원은 제외 대상이니 확인하세요.`
+        : "대지에 붙은 공원·하천·철도용지·유원지 필지가 없습니다. 도로는 인접도로 설정으로 반영됩니다.");
+    } catch (e) {
+      setOpenNote((e as Error).message);
+    } finally {
+      setFinding(false);
+    }
+  }
   const setRestricted = (restricted: Site["restricted"]) => {
     if (!site) return;
     const next = { ...site, restricted };
@@ -271,6 +298,7 @@ export default function SetupPage() {
                   onClick={() => { setEditR(false); setDraw(draw === "open" ? null : "open"); }}>
             <PenLine className="size-4" aria-hidden />인접공지영역 그리기
           </Button>
+          <Button size="sm" variant="secondary" disabled={!site || !!draw} loading={finding} onClick={findOpenSpaces}>인접공지 자동 찾기</Button>
           <label className="sr-only" htmlFor="dxf-crs">DXF 좌표계</label>
           <select id="dxf-crs" value={crs} onChange={(e) => setCrs(e.target.value as keyof typeof CAD_CRS)}
                   className="h-8 rounded-md border border-border-input bg-sunken px-2 text-xs">
@@ -291,6 +319,7 @@ export default function SetupPage() {
             </>
           )}
         </div>
+        {openNote && <p role="status" className="text-xs text-muted">{openNote}</p>}
         {!!site?.openSpaces.length && (
           <ul aria-label="인접공지영역 목록" className="space-y-1 text-sm">
             {site.openSpaces.map((r, i) => (
