@@ -1,0 +1,7842 @@
+{
+  "format": "we099-design-kit/1",
+  "exportedFrom": "we-099 box mvp",
+  "prototypes": [
+    {
+      "id": "tower-box-A",
+      "name": "Box Tower A",
+      "typology": "simple_box",
+      "footprint": {
+        "points": [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 32,
+            "y": 0
+          },
+          {
+            "x": 32,
+            "y": 20
+          },
+          {
+            "x": 0,
+            "y": 20
+          }
+        ]
+      },
+      "unitBoxes": [
+        {
+          "id": "u1",
+          "xM": 0,
+          "yM": 0,
+          "widthM": 13,
+          "depthM": 8
+        },
+        {
+          "id": "u2",
+          "xM": 19,
+          "yM": 0,
+          "widthM": 13,
+          "depthM": 8
+        },
+        {
+          "id": "u3",
+          "xM": 0,
+          "yM": 12,
+          "widthM": 13,
+          "depthM": 8
+        },
+        {
+          "id": "u4",
+          "xM": 19,
+          "yM": 12,
+          "widthM": 13,
+          "depthM": 8
+        }
+      ],
+      "coreBoxes": [
+        {
+          "id": "core",
+          "xM": 13,
+          "yM": 6,
+          "widthM": 6,
+          "depthM": 8
+        }
+      ],
+      "unitsPerTypicalFloor": 4,
+      "farIncludedAreaPerTypicalFloorM2": 600,
+      "grossAreaPerTypicalFloorM2": 640,
+      "supplyAreaPerTypicalFloorM2": 520,
+      "footprintAreaM2": 640,
+      "floorHeightM": 3,
+      "minFloors": 5,
+      "maxFloors": 200,
+      "allowedRotationsDeg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "allowMirror": true
+    },
+    {
+      "id": "tower-box-B",
+      "name": "Box Tower B",
+      "typology": "slab_box",
+      "footprint": {
+        "points": [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 44,
+            "y": 0
+          },
+          {
+            "x": 44,
+            "y": 14
+          },
+          {
+            "x": 0,
+            "y": 14
+          }
+        ]
+      },
+      "unitBoxes": [
+        {
+          "id": "u1",
+          "xM": 0,
+          "yM": 0,
+          "widthM": 10,
+          "depthM": 14
+        },
+        {
+          "id": "u2",
+          "xM": 10,
+          "yM": 0,
+          "widthM": 10,
+          "depthM": 14
+        },
+        {
+          "id": "u3",
+          "xM": 24,
+          "yM": 0,
+          "widthM": 10,
+          "depthM": 14
+        },
+        {
+          "id": "u4",
+          "xM": 34,
+          "yM": 0,
+          "widthM": 10,
+          "depthM": 14
+        }
+      ],
+      "coreBoxes": [
+        {
+          "id": "core",
+          "xM": 20,
+          "yM": 0,
+          "widthM": 4,
+          "depthM": 14
+        }
+      ],
+      "unitsPerTypicalFloor": 4,
+      "farIncludedAreaPerTypicalFloorM2": 560,
+      "grossAreaPerTypicalFloorM2": 616,
+      "supplyAreaPerTypicalFloorM2": 470,
+      "footprintAreaM2": 616,
+      "floorHeightM": 3,
+      "minFloors": 5,
+      "maxFloors": 200,
+      "allowedRotationsDeg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "allowMirror": true
+    },
+    {
+      "id": "tower-box-C",
+      "name": "Box Tower C",
+      "typology": "tower_box",
+      "footprint": {
+        "points": [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 26,
+            "y": 0
+          },
+          {
+            "x": 26,
+            "y": 26
+          },
+          {
+            "x": 0,
+            "y": 26
+          }
+        ]
+      },
+      "unitBoxes": [
+        {
+          "id": "u1",
+          "xM": 0,
+          "yM": 0,
+          "widthM": 12,
+          "depthM": 10
+        },
+        {
+          "id": "u2",
+          "xM": 14,
+          "yM": 0,
+          "widthM": 12,
+          "depthM": 10
+        },
+        {
+          "id": "u3",
+          "xM": 0,
+          "yM": 16,
+          "widthM": 12,
+          "depthM": 10
+        },
+        {
+          "id": "u4",
+          "xM": 14,
+          "yM": 16,
+          "widthM": 12,
+          "depthM": 10
+        }
+      ],
+      "coreBoxes": [
+        {
+          "id": "core",
+          "xM": 9,
+          "yM": 10,
+          "widthM": 8,
+          "depthM": 6
+        }
+      ],
+      "unitsPerTypicalFloor": 4,
+      "farIncludedAreaPerTypicalFloorM2": 500,
+      "grossAreaPerTypicalFloorM2": 540,
+      "supplyAreaPerTypicalFloorM2": 430,
+      "footprintAreaM2": 676,
+      "floorHeightM": 3.2,
+      "minFloors": 10,
+      "maxFloors": 200,
+      "allowedRotationsDeg": [
+        0,
+        90
+      ],
+      "allowMirror": false
+    },
+    {
+      "id": "tower-kit-L",
+      "name": "Kit L형 판상",
+      "typology": "l_slab",
+      "footprint": {
+        "points": [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 40,
+            "y": 0
+          },
+          {
+            "x": 40,
+            "y": 14
+          },
+          {
+            "x": 14,
+            "y": 14
+          },
+          {
+            "x": 14,
+            "y": 34
+          },
+          {
+            "x": 0,
+            "y": 34
+          }
+        ]
+      },
+      "unitBoxes": [
+        {
+          "id": "u1",
+          "xM": 0,
+          "yM": 0,
+          "widthM": 13,
+          "depthM": 13
+        },
+        {
+          "id": "u2",
+          "xM": 19,
+          "yM": 0,
+          "widthM": 10,
+          "depthM": 13
+        },
+        {
+          "id": "u3",
+          "xM": 29.5,
+          "yM": 0,
+          "widthM": 10,
+          "depthM": 13
+        },
+        {
+          "id": "u4",
+          "xM": 0,
+          "yM": 20,
+          "widthM": 13,
+          "depthM": 13
+        }
+      ],
+      "coreBoxes": [
+        {
+          "id": "core",
+          "xM": 14,
+          "yM": 1,
+          "widthM": 4,
+          "depthM": 12
+        }
+      ],
+      "unitsPerTypicalFloor": 4,
+      "farIncludedAreaPerTypicalFloorM2": 780,
+      "grossAreaPerTypicalFloorM2": 840,
+      "supplyAreaPerTypicalFloorM2": 660,
+      "footprintAreaM2": 840,
+      "floorHeightM": 2.9,
+      "minFloors": 5,
+      "maxFloors": 200,
+      "allowedRotationsDeg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "allowMirror": true
+    },
+    {
+      "id": "tower-kit-T",
+      "name": "Kit T형 탑상",
+      "typology": "t_tower",
+      "footprint": {
+        "points": [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 36,
+            "y": 0
+          },
+          {
+            "x": 36,
+            "y": 12
+          },
+          {
+            "x": 24,
+            "y": 12
+          },
+          {
+            "x": 24,
+            "y": 30
+          },
+          {
+            "x": 12,
+            "y": 30
+          },
+          {
+            "x": 12,
+            "y": 12
+          },
+          {
+            "x": 0,
+            "y": 12
+          }
+        ]
+      },
+      "unitBoxes": [
+        {
+          "id": "u1",
+          "xM": 0.5,
+          "yM": 0.5,
+          "widthM": 11,
+          "depthM": 11
+        },
+        {
+          "id": "u2",
+          "xM": 24.5,
+          "yM": 0.5,
+          "widthM": 11,
+          "depthM": 11
+        },
+        {
+          "id": "u3",
+          "xM": 12.5,
+          "yM": 18,
+          "widthM": 11,
+          "depthM": 11.5
+        }
+      ],
+      "coreBoxes": [
+        {
+          "id": "core",
+          "xM": 13,
+          "yM": 1,
+          "widthM": 10,
+          "depthM": 10
+        }
+      ],
+      "unitsPerTypicalFloor": 3,
+      "farIncludedAreaPerTypicalFloorM2": 600,
+      "grossAreaPerTypicalFloorM2": 648,
+      "supplyAreaPerTypicalFloorM2": 520,
+      "footprintAreaM2": 648,
+      "floorHeightM": 3.1,
+      "minFloors": 8,
+      "maxFloors": 200,
+      "allowedRotationsDeg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "allowMirror": true
+    },
+    {
+      "id": "office-core-300",
+      "name": "오피스 300평급 (센터코어)",
+      "typology": "office_center_core",
+      "footprint": {
+        "points": [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 40,
+            "y": 0
+          },
+          {
+            "x": 40,
+            "y": 25
+          },
+          {
+            "x": 0,
+            "y": 25
+          }
+        ]
+      },
+      "unitBoxes": [],
+      "coreBoxes": [
+        {
+          "id": "core",
+          "xM": 12.5,
+          "yM": 7.5,
+          "widthM": 15,
+          "depthM": 10
+        }
+      ],
+      "unitsPerTypicalFloor": 0,
+      "farIncludedAreaPerTypicalFloorM2": 1000,
+      "grossAreaPerTypicalFloorM2": 1000,
+      "supplyAreaPerTypicalFloorM2": 1000,
+      "footprintAreaM2": 1000,
+      "floorHeightM": 4,
+      "minFloors": 5,
+      "maxFloors": 200,
+      "allowedRotationsDeg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "allowMirror": true
+    },
+    {
+      "id": "office-core-500",
+      "name": "오피스 500평급 (센터코어)",
+      "typology": "office_center_core",
+      "footprint": {
+        "points": [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 50,
+            "y": 0
+          },
+          {
+            "x": 50,
+            "y": 33
+          },
+          {
+            "x": 0,
+            "y": 33
+          }
+        ]
+      },
+      "unitBoxes": [],
+      "coreBoxes": [
+        {
+          "id": "core",
+          "xM": 15,
+          "yM": 10.5,
+          "widthM": 20,
+          "depthM": 12
+        }
+      ],
+      "unitsPerTypicalFloor": 0,
+      "farIncludedAreaPerTypicalFloorM2": 1650,
+      "grossAreaPerTypicalFloorM2": 1650,
+      "supplyAreaPerTypicalFloorM2": 1650,
+      "footprintAreaM2": 1650,
+      "floorHeightM": 4,
+      "minFloors": 5,
+      "maxFloors": 200,
+      "allowedRotationsDeg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "allowMirror": true
+    },
+    {
+      "id": "office-core-750",
+      "name": "오피스 750평급 (센터코어)",
+      "typology": "office_center_core",
+      "footprint": {
+        "points": [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 61,
+            "y": 0
+          },
+          {
+            "x": 61,
+            "y": 41
+          },
+          {
+            "x": 0,
+            "y": 41
+          }
+        ]
+      },
+      "unitBoxes": [],
+      "coreBoxes": [
+        {
+          "id": "core",
+          "xM": 18,
+          "yM": 13,
+          "widthM": 25,
+          "depthM": 15
+        }
+      ],
+      "unitsPerTypicalFloor": 0,
+      "farIncludedAreaPerTypicalFloorM2": 2501,
+      "grossAreaPerTypicalFloorM2": 2501,
+      "supplyAreaPerTypicalFloorM2": 2501,
+      "footprintAreaM2": 2501,
+      "floorHeightM": 4,
+      "minFloors": 5,
+      "maxFloors": 200,
+      "allowedRotationsDeg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "allowMirror": true
+    },
+    {
+      "id": "office-l-650",
+      "name": "오피스 650평급 (직사각형 2개 결합)",
+      "typology": "office_two_rect",
+      "footprint": {
+        "points": [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 46,
+            "y": 0
+          },
+          {
+            "x": 46,
+            "y": 30
+          },
+          {
+            "x": 30,
+            "y": 30
+          },
+          {
+            "x": 30,
+            "y": 54
+          },
+          {
+            "x": 0,
+            "y": 54
+          }
+        ]
+      },
+      "unitBoxes": [],
+      "coreBoxes": [
+        {
+          "id": "core",
+          "xM": 8,
+          "yM": 20,
+          "widthM": 18,
+          "depthM": 14
+        }
+      ],
+      "unitsPerTypicalFloor": 0,
+      "farIncludedAreaPerTypicalFloorM2": 2100,
+      "grossAreaPerTypicalFloorM2": 2100,
+      "supplyAreaPerTypicalFloorM2": 2100,
+      "footprintAreaM2": 2100,
+      "floorHeightM": 4,
+      "minFloors": 5,
+      "maxFloors": 200,
+      "allowedRotationsDeg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "allowMirror": true
+    },
+    {
+      "id": "cad-mspo2a00",
+      "name": "33_10호",
+      "typology": "cad_import",
+      "footprint": {
+        "points": [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 0,
+            "y": 19.2
+          },
+          {
+            "x": 29.1,
+            "y": 19.2
+          },
+          {
+            "x": 29.1,
+            "y": 2.1
+          },
+          {
+            "x": 19.5,
+            "y": 2.1
+          },
+          {
+            "x": 19.5,
+            "y": 4.5
+          },
+          {
+            "x": 9.9,
+            "y": 4.5
+          },
+          {
+            "x": 9.9,
+            "y": 0
+          }
+        ]
+      },
+      "unitBoxes": [
+        {
+          "id": "u1",
+          "xM": -0.131,
+          "yM": 14.4,
+          "widthM": 7.8,
+          "depthM": 4.8
+        },
+        {
+          "id": "u2",
+          "xM": 19.5,
+          "yM": 11.4,
+          "widthM": 4.8,
+          "depthM": 7.8
+        },
+        {
+          "id": "u3",
+          "xM": 14.7,
+          "yM": 11.4,
+          "widthM": 4.8,
+          "depthM": 7.8
+        },
+        {
+          "id": "u4",
+          "xM": 9.9,
+          "yM": 11.4,
+          "widthM": 4.8,
+          "depthM": 7.8
+        },
+        {
+          "id": "u5",
+          "xM": 19.5,
+          "yM": 2.1,
+          "widthM": 4.8,
+          "depthM": 7.8
+        },
+        {
+          "id": "u6",
+          "xM": -0.131,
+          "yM": 4.8,
+          "widthM": 7.8,
+          "depthM": 4.8
+        },
+        {
+          "id": "u7",
+          "xM": -0.131,
+          "yM": 0,
+          "widthM": 7.8,
+          "depthM": 4.8
+        },
+        {
+          "id": "u8",
+          "xM": 24.3,
+          "yM": 11.4,
+          "widthM": 4.8,
+          "depthM": 7.8
+        },
+        {
+          "id": "u9",
+          "xM": 24.3,
+          "yM": 2.1,
+          "widthM": 4.8,
+          "depthM": 7.8
+        },
+        {
+          "id": "u10",
+          "xM": -0.131,
+          "yM": 9.6,
+          "widthM": 7.8,
+          "depthM": 4.8
+        }
+      ],
+      "coreBoxes": [
+        {
+          "id": "core1",
+          "xM": 9.769,
+          "yM": 4.5,
+          "widthM": 9.6,
+          "depthM": 5.4
+        }
+      ],
+      "unitShapes": [
+        {
+          "points": [
+            {
+              "x": -0.131,
+              "y": 14.4
+            },
+            {
+              "x": -0.131,
+              "y": 19.2
+            },
+            {
+              "x": 7.669,
+              "y": 19.2
+            },
+            {
+              "x": 7.669,
+              "y": 14.4
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 19.5,
+              "y": 19.2
+            },
+            {
+              "x": 24.3,
+              "y": 19.2
+            },
+            {
+              "x": 24.3,
+              "y": 11.4
+            },
+            {
+              "x": 19.5,
+              "y": 11.4
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 14.7,
+              "y": 19.2
+            },
+            {
+              "x": 19.5,
+              "y": 19.2
+            },
+            {
+              "x": 19.5,
+              "y": 11.4
+            },
+            {
+              "x": 14.7,
+              "y": 11.4
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 9.9,
+              "y": 19.2
+            },
+            {
+              "x": 14.7,
+              "y": 19.2
+            },
+            {
+              "x": 14.7,
+              "y": 11.4
+            },
+            {
+              "x": 9.9,
+              "y": 11.4
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 24.3,
+              "y": 2.1
+            },
+            {
+              "x": 19.5,
+              "y": 2.1
+            },
+            {
+              "x": 19.5,
+              "y": 9.9
+            },
+            {
+              "x": 24.3,
+              "y": 9.9
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": -0.131,
+              "y": 4.8
+            },
+            {
+              "x": -0.131,
+              "y": 9.6
+            },
+            {
+              "x": 7.669,
+              "y": 9.6
+            },
+            {
+              "x": 7.669,
+              "y": 4.8
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": -0.131,
+              "y": 0
+            },
+            {
+              "x": -0.131,
+              "y": 4.8
+            },
+            {
+              "x": 7.669,
+              "y": 4.8
+            },
+            {
+              "x": 7.669,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 24.3,
+              "y": 19.2
+            },
+            {
+              "x": 29.1,
+              "y": 19.2
+            },
+            {
+              "x": 29.1,
+              "y": 11.4
+            },
+            {
+              "x": 24.3,
+              "y": 11.4
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 29.1,
+              "y": 2.1
+            },
+            {
+              "x": 24.3,
+              "y": 2.1
+            },
+            {
+              "x": 24.3,
+              "y": 9.9
+            },
+            {
+              "x": 29.1,
+              "y": 9.9
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": -0.131,
+              "y": 9.6
+            },
+            {
+              "x": -0.131,
+              "y": 14.4
+            },
+            {
+              "x": 7.669,
+              "y": 14.4
+            },
+            {
+              "x": 7.669,
+              "y": 9.6
+            }
+          ]
+        }
+      ],
+      "coreShapes": [
+        {
+          "points": [
+            {
+              "x": 9.769,
+              "y": 9.9
+            },
+            {
+              "x": 9.769,
+              "y": 4.5
+            },
+            {
+              "x": 19.369,
+              "y": 4.5
+            },
+            {
+              "x": 19.369,
+              "y": 9.9
+            }
+          ]
+        }
+      ],
+      "unitsPerTypicalFloor": 10,
+      "unitSlots": [
+        {
+          "exclusiveAreaSqm": 33,
+          "countPerFloor": 10
+        }
+      ],
+      "farIncludedAreaPerTypicalFloorM2": 426.24,
+      "grossAreaPerTypicalFloorM2": 495.36,
+      "supplyAreaPerTypicalFloorM2": 374.4,
+      "footprintAreaM2": 495.36,
+      "floorHeightM": 2.9,
+      "minFloors": 5,
+      "maxFloors": 200,
+      "allowedRotationsDeg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "allowMirror": true
+    },
+    {
+      "id": "cad-mspo7x4d",
+      "name": "90_2-77_3-59-1",
+      "typology": "cad_import",
+      "footprint": {
+        "points": [
+          {
+            "x": 28.488,
+            "y": 0
+          },
+          {
+            "x": 28.488,
+            "y": 10.45
+          },
+          {
+            "x": 7.49,
+            "y": 10.45
+          },
+          {
+            "x": 7.49,
+            "y": 23.94
+          },
+          {
+            "x": 0,
+            "y": 23.94
+          },
+          {
+            "x": 0,
+            "y": 31.76
+          },
+          {
+            "x": 15.41,
+            "y": 31.76
+          },
+          {
+            "x": 15.41,
+            "y": 49.05
+          },
+          {
+            "x": 23.23,
+            "y": 49.05
+          },
+          {
+            "x": 23.23,
+            "y": 41.56
+          },
+          {
+            "x": 43.89,
+            "y": 41.56
+          },
+          {
+            "x": 43.89,
+            "y": 31.86
+          },
+          {
+            "x": 39.7,
+            "y": 31.86
+          },
+          {
+            "x": 39.7,
+            "y": 28.63
+          },
+          {
+            "x": 54.91,
+            "y": 28.63
+          },
+          {
+            "x": 54.91,
+            "y": 19.45
+          },
+          {
+            "x": 37.01,
+            "y": 19.45
+          },
+          {
+            "x": 37.01,
+            "y": 0
+          }
+        ]
+      },
+      "unitBoxes": [
+        {
+          "id": "u1",
+          "xM": 37.01,
+          "yM": 20.95,
+          "widthM": 16.4,
+          "depthM": 6.18
+        },
+        {
+          "id": "u2",
+          "xM": 26.96,
+          "yM": 31.86,
+          "widthM": 15.43,
+          "depthM": 8.2
+        },
+        {
+          "id": "u3",
+          "xM": 16.91,
+          "yM": 33.85,
+          "widthM": 10.05,
+          "depthM": 13.701
+        },
+        {
+          "id": "u4",
+          "xM": 1.51,
+          "yM": 20.14,
+          "widthM": 13.9,
+          "depthM": 10.121
+        },
+        {
+          "id": "u5",
+          "xM": 8.99,
+          "yM": 11.95,
+          "widthM": 15.43,
+          "depthM": 8.19
+        },
+        {
+          "id": "u6",
+          "xM": 24.408,
+          "yM": 0,
+          "widthM": 12.602,
+          "depthM": 18.4
+        }
+      ],
+      "coreBoxes": [
+        {
+          "id": "core1",
+          "xM": 31.76,
+          "yM": 19.45,
+          "widthM": 5.25,
+          "depthM": 5.85
+        },
+        {
+          "id": "core2",
+          "xM": 31.76,
+          "yM": 27.25,
+          "widthM": 5.25,
+          "depthM": 2.95
+        },
+        {
+          "id": "core3",
+          "xM": 31.76,
+          "yM": 17.14,
+          "widthM": 5.25,
+          "depthM": 2.31
+        },
+        {
+          "id": "core4",
+          "xM": 15.41,
+          "yM": 18.4,
+          "widthM": 5.55,
+          "depthM": 6.05
+        },
+        {
+          "id": "core5",
+          "xM": 15.41,
+          "yM": 26.75,
+          "widthM": 5.55,
+          "depthM": 5.01
+        },
+        {
+          "id": "core6",
+          "xM": 23.26,
+          "yM": 18.4,
+          "widthM": 6.2,
+          "depthM": 6.965
+        },
+        {
+          "id": "core7",
+          "xM": 23.26,
+          "yM": 28.6,
+          "widthM": 6.2,
+          "depthM": 5.25
+        },
+        {
+          "id": "core8",
+          "xM": 31.76,
+          "yM": 31.86,
+          "widthM": 5.25,
+          "depthM": 1.99
+        },
+        {
+          "id": "core9",
+          "xM": 15.41,
+          "yM": 31.76,
+          "widthM": 5.55,
+          "depthM": 2.09
+        }
+      ],
+      "unitShapes": [
+        {
+          "points": [
+            {
+              "x": 53.41,
+              "y": 23.25
+            },
+            {
+              "x": 52.41,
+              "y": 23.25
+            },
+            {
+              "x": 52.41,
+              "y": 20.95
+            },
+            {
+              "x": 37.01,
+              "y": 20.95
+            },
+            {
+              "x": 37.01,
+              "y": 27.13
+            },
+            {
+              "x": 53.41,
+              "y": 27.13
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 42.39,
+              "y": 40.06
+            },
+            {
+              "x": 26.96,
+              "y": 40.06
+            },
+            {
+              "x": 26.96,
+              "y": 33.85
+            },
+            {
+              "x": 37.01,
+              "y": 33.85
+            },
+            {
+              "x": 37.01,
+              "y": 31.86
+            },
+            {
+              "x": 41.39,
+              "y": 31.86
+            },
+            {
+              "x": 41.39,
+              "y": 35.86
+            },
+            {
+              "x": 42.39,
+              "y": 35.86
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 26.96,
+              "y": 33.851
+            },
+            {
+              "x": 23.26,
+              "y": 33.85
+            },
+            {
+              "x": 23.26,
+              "y": 35.966
+            },
+            {
+              "x": 20.96,
+              "y": 35.966
+            },
+            {
+              "x": 20.96,
+              "y": 33.851
+            },
+            {
+              "x": 16.91,
+              "y": 33.851
+            },
+            {
+              "x": 16.91,
+              "y": 46.681
+            },
+            {
+              "x": 18.99,
+              "y": 46.681
+            },
+            {
+              "x": 18.99,
+              "y": 47.551
+            },
+            {
+              "x": 21.73,
+              "y": 47.551
+            },
+            {
+              "x": 21.73,
+              "y": 40.061
+            },
+            {
+              "x": 26.96,
+              "y": 40.06
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 8.99,
+              "y": 25.441
+            },
+            {
+              "x": 8.99,
+              "y": 20.14
+            },
+            {
+              "x": 15.41,
+              "y": 20.14
+            },
+            {
+              "x": 15.41,
+              "y": 30.261
+            },
+            {
+              "x": 2.05,
+              "y": 30.261
+            },
+            {
+              "x": 2.05,
+              "y": 27.991
+            },
+            {
+              "x": 1.51,
+              "y": 27.991
+            },
+            {
+              "x": 1.51,
+              "y": 25.44
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 24.42,
+              "y": 11.978
+            },
+            {
+              "x": 24.42,
+              "y": 18.4
+            },
+            {
+              "x": 15.41,
+              "y": 18.4
+            },
+            {
+              "x": 15.41,
+              "y": 20.14
+            },
+            {
+              "x": 9.98,
+              "y": 20.14
+            },
+            {
+              "x": 9.98,
+              "y": 16.21
+            },
+            {
+              "x": 8.99,
+              "y": 16.21
+            },
+            {
+              "x": 8.99,
+              "y": 11.95
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 37.01,
+              "y": 0
+            },
+            {
+              "x": 32.16,
+              "y": 0
+            },
+            {
+              "x": 32.16,
+              "y": 2.69
+            },
+            {
+              "x": 29.988,
+              "y": 2.69
+            },
+            {
+              "x": 29.988,
+              "y": 11.95
+            },
+            {
+              "x": 24.42,
+              "y": 11.978
+            },
+            {
+              "x": 24.408,
+              "y": 18.389
+            },
+            {
+              "x": 31.76,
+              "y": 18.4
+            },
+            {
+              "x": 31.76,
+              "y": 17.14
+            },
+            {
+              "x": 37.01,
+              "y": 17.14
+            }
+          ]
+        }
+      ],
+      "coreShapes": [
+        {
+          "points": [
+            {
+              "x": 31.76,
+              "y": 19.45
+            },
+            {
+              "x": 31.76,
+              "y": 25.3
+            },
+            {
+              "x": 37.01,
+              "y": 25.3
+            },
+            {
+              "x": 37.01,
+              "y": 19.45
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 37.01,
+              "y": 27.25
+            },
+            {
+              "x": 37.01,
+              "y": 30.2
+            },
+            {
+              "x": 31.76,
+              "y": 30.2
+            },
+            {
+              "x": 31.76,
+              "y": 27.25
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 31.76,
+              "y": 19.45
+            },
+            {
+              "x": 31.76,
+              "y": 17.14
+            },
+            {
+              "x": 37.01,
+              "y": 17.14
+            },
+            {
+              "x": 37.01,
+              "y": 19.45
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 20.96,
+              "y": 24.45
+            },
+            {
+              "x": 20.96,
+              "y": 18.4
+            },
+            {
+              "x": 15.41,
+              "y": 18.4
+            },
+            {
+              "x": 15.41,
+              "y": 24.45
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 20.96,
+              "y": 26.75
+            },
+            {
+              "x": 20.96,
+              "y": 31.76
+            },
+            {
+              "x": 15.41,
+              "y": 31.76
+            },
+            {
+              "x": 15.41,
+              "y": 26.75
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 23.26,
+              "y": 25.365
+            },
+            {
+              "x": 29.46,
+              "y": 25.365
+            },
+            {
+              "x": 29.46,
+              "y": 18.4
+            },
+            {
+              "x": 23.26,
+              "y": 18.4
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 23.26,
+              "y": 33.85
+            },
+            {
+              "x": 29.46,
+              "y": 33.85
+            },
+            {
+              "x": 29.46,
+              "y": 28.6
+            },
+            {
+              "x": 23.26,
+              "y": 28.6
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 31.76,
+              "y": 33.85
+            },
+            {
+              "x": 37.01,
+              "y": 33.85
+            },
+            {
+              "x": 37.01,
+              "y": 31.86
+            },
+            {
+              "x": 31.76,
+              "y": 31.86
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 15.41,
+              "y": 33.85
+            },
+            {
+              "x": 20.96,
+              "y": 33.85
+            },
+            {
+              "x": 20.96,
+              "y": 31.76
+            },
+            {
+              "x": 15.41,
+              "y": 31.76
+            }
+          ]
+        }
+      ],
+      "unitsPerTypicalFloor": 6,
+      "unitSlots": [
+        {
+          "exclusiveAreaSqm": 90,
+          "countPerFloor": 2
+        },
+        {
+          "exclusiveAreaSqm": 77,
+          "countPerFloor": 3
+        },
+        {
+          "exclusiveAreaSqm": 59,
+          "countPerFloor": 1
+        }
+      ],
+      "farIncludedAreaPerTypicalFloorM2": 720,
+      "grossAreaPerTypicalFloorM2": 1286.696,
+      "supplyAreaPerTypicalFloorM2": 652.4,
+      "footprintAreaM2": 1286.696,
+      "floorHeightM": 2.9,
+      "minFloors": 5,
+      "maxFloors": 200,
+      "allowedRotationsDeg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "allowMirror": true
+    },
+    {
+      "id": "cad-msppj2mf",
+      "name": "59_4호",
+      "typology": "cad_import",
+      "footprint": {
+        "points": [
+          {
+            "x": 8.59,
+            "y": 23.872
+          },
+          {
+            "x": 0.515,
+            "y": 15.797
+          },
+          {
+            "x": 3.754,
+            "y": 12.558
+          },
+          {
+            "x": 0,
+            "y": 8.803
+          },
+          {
+            "x": 2.262,
+            "y": 6.541
+          },
+          {
+            "x": 1.188,
+            "y": 5.466
+          },
+          {
+            "x": 2.185,
+            "y": 4.469
+          },
+          {
+            "x": 1.428,
+            "y": 3.712
+          },
+          {
+            "x": 3.719,
+            "y": 1.421
+          },
+          {
+            "x": 4.893,
+            "y": 2.595
+          },
+          {
+            "x": 6.561,
+            "y": 0.926
+          },
+          {
+            "x": 7.484,
+            "y": 1.849
+          },
+          {
+            "x": 6.738,
+            "y": 2.595
+          },
+          {
+            "x": 7.145,
+            "y": 3.001
+          },
+          {
+            "x": 6.618,
+            "y": 3.528
+          },
+          {
+            "x": 8.739,
+            "y": 5.649
+          },
+          {
+            "x": 9.263,
+            "y": 5.126
+          },
+          {
+            "x": 11.03,
+            "y": 6.894
+          },
+          {
+            "x": 10.357,
+            "y": 8.982
+          },
+          {
+            "x": 13.913,
+            "y": 8.982
+          },
+          {
+            "x": 14.535,
+            "y": 8.189
+          },
+          {
+            "x": 16.797,
+            "y": 5.926
+          },
+          {
+            "x": 14.761,
+            "y": 3.889
+          },
+          {
+            "x": 17.165,
+            "y": 1.485
+          },
+          {
+            "x": 17.78,
+            "y": 2.1
+          },
+          {
+            "x": 19.88,
+            "y": 0
+          },
+          {
+            "x": 23.211,
+            "y": 3.331
+          },
+          {
+            "x": 22.794,
+            "y": 3.748
+          },
+          {
+            "x": 25.679,
+            "y": 6.633
+          },
+          {
+            "x": 23.013,
+            "y": 9.299
+          },
+          {
+            "x": 24.681,
+            "y": 10.968
+          },
+          {
+            "x": 21.804,
+            "y": 13.846
+          },
+          {
+            "x": 23.755,
+            "y": 15.797
+          },
+          {
+            "x": 15.68,
+            "y": 23.872
+          },
+          {
+            "x": 13.601,
+            "y": 21.793
+          },
+          {
+            "x": 10.669,
+            "y": 21.793
+          }
+        ]
+      },
+      "unitBoxes": [
+        {
+          "id": "u1",
+          "xM": 14.535,
+          "yM": 0,
+          "widthM": 11.144,
+          "depthM": 13.846
+        },
+        {
+          "id": "u2",
+          "xM": 0.515,
+          "yM": 10.961,
+          "widthM": 11.62,
+          "depthM": 12.911
+        },
+        {
+          "id": "u3",
+          "xM": 12.135,
+          "yM": 10.961,
+          "widthM": 11.62,
+          "depthM": 12.911
+        },
+        {
+          "id": "u4",
+          "xM": 0,
+          "yM": 0.926,
+          "widthM": 11.03,
+          "depthM": 12.098
+        }
+      ],
+      "coreBoxes": [
+        {
+          "id": "core1",
+          "xM": 6.285,
+          "yM": 8.896,
+          "widthM": 12.485,
+          "depthM": 7.506
+        }
+      ],
+      "unitShapes": [
+        {
+          "points": [
+            {
+              "x": 17.49,
+              "y": 8.896
+            },
+            {
+              "x": 16.366,
+              "y": 10.02
+            },
+            {
+              "x": 14.535,
+              "y": 8.189
+            },
+            {
+              "x": 16.797,
+              "y": 5.926
+            },
+            {
+              "x": 14.761,
+              "y": 3.889
+            },
+            {
+              "x": 17.165,
+              "y": 1.485
+            },
+            {
+              "x": 17.78,
+              "y": 2.1
+            },
+            {
+              "x": 19.88,
+              "y": 0
+            },
+            {
+              "x": 23.211,
+              "y": 3.331
+            },
+            {
+              "x": 22.794,
+              "y": 3.748
+            },
+            {
+              "x": 25.679,
+              "y": 6.633
+            },
+            {
+              "x": 23.013,
+              "y": 9.299
+            },
+            {
+              "x": 24.681,
+              "y": 10.968
+            },
+            {
+              "x": 21.804,
+              "y": 13.846
+            },
+            {
+              "x": 20.516,
+              "y": 12.558
+            },
+            {
+              "x": 20.049,
+              "y": 13.024
+            },
+            {
+              "x": 17.985,
+              "y": 10.961
+            },
+            {
+              "x": 18.77,
+              "y": 10.176
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 6.285,
+              "y": 10.961
+            },
+            {
+              "x": 8.166,
+              "y": 12.841
+            },
+            {
+              "x": 7.056,
+              "y": 13.952
+            },
+            {
+              "x": 8.272,
+              "y": 15.168
+            },
+            {
+              "x": 8.968,
+              "y": 14.471
+            },
+            {
+              "x": 9.558,
+              "y": 13.882
+            },
+            {
+              "x": 9.935,
+              "y": 13.882
+            },
+            {
+              "x": 9.935,
+              "y": 16.402
+            },
+            {
+              "x": 12.135,
+              "y": 16.402
+            },
+            {
+              "x": 12.135,
+              "y": 19.312
+            },
+            {
+              "x": 10.682,
+              "y": 19.312
+            },
+            {
+              "x": 9.434,
+              "y": 20.559
+            },
+            {
+              "x": 10.669,
+              "y": 21.793
+            },
+            {
+              "x": 8.59,
+              "y": 23.872
+            },
+            {
+              "x": 4.107,
+              "y": 19.389
+            },
+            {
+              "x": 5.253,
+              "y": 18.244
+            },
+            {
+              "x": 4.298,
+              "y": 17.289
+            },
+            {
+              "x": 3.153,
+              "y": 18.435
+            },
+            {
+              "x": 0.515,
+              "y": 15.797
+            },
+            {
+              "x": 3.754,
+              "y": 12.558
+            },
+            {
+              "x": 4.221,
+              "y": 13.024
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 17.985,
+              "y": 10.961
+            },
+            {
+              "x": 16.104,
+              "y": 12.841
+            },
+            {
+              "x": 17.214,
+              "y": 13.952
+            },
+            {
+              "x": 15.998,
+              "y": 15.168
+            },
+            {
+              "x": 15.302,
+              "y": 14.471
+            },
+            {
+              "x": 14.712,
+              "y": 13.882
+            },
+            {
+              "x": 14.335,
+              "y": 13.882
+            },
+            {
+              "x": 14.335,
+              "y": 16.402
+            },
+            {
+              "x": 12.135,
+              "y": 16.402
+            },
+            {
+              "x": 12.135,
+              "y": 19.312
+            },
+            {
+              "x": 13.589,
+              "y": 19.312
+            },
+            {
+              "x": 14.836,
+              "y": 20.559
+            },
+            {
+              "x": 13.601,
+              "y": 21.793
+            },
+            {
+              "x": 15.68,
+              "y": 23.872
+            },
+            {
+              "x": 20.163,
+              "y": 19.389
+            },
+            {
+              "x": 19.018,
+              "y": 18.244
+            },
+            {
+              "x": 19.972,
+              "y": 17.289
+            },
+            {
+              "x": 21.118,
+              "y": 18.435
+            },
+            {
+              "x": 23.755,
+              "y": 15.797
+            },
+            {
+              "x": 20.516,
+              "y": 12.558
+            },
+            {
+              "x": 20.049,
+              "y": 13.024
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 7.904,
+              "y": 10.02
+            },
+            {
+              "x": 11.03,
+              "y": 6.894
+            },
+            {
+              "x": 9.263,
+              "y": 5.126
+            },
+            {
+              "x": 8.739,
+              "y": 5.649
+            },
+            {
+              "x": 6.618,
+              "y": 3.528
+            },
+            {
+              "x": 7.145,
+              "y": 3.001
+            },
+            {
+              "x": 6.738,
+              "y": 2.595
+            },
+            {
+              "x": 7.484,
+              "y": 1.849
+            },
+            {
+              "x": 6.561,
+              "y": 0.926
+            },
+            {
+              "x": 4.893,
+              "y": 2.595
+            },
+            {
+              "x": 3.719,
+              "y": 1.421
+            },
+            {
+              "x": 1.428,
+              "y": 3.712
+            },
+            {
+              "x": 2.185,
+              "y": 4.469
+            },
+            {
+              "x": 1.188,
+              "y": 5.466
+            },
+            {
+              "x": 2.262,
+              "y": 6.541
+            },
+            {
+              "x": 0,
+              "y": 8.803
+            },
+            {
+              "x": 4.221,
+              "y": 13.024
+            },
+            {
+              "x": 7.565,
+              "y": 9.681
+            }
+          ]
+        }
+      ],
+      "coreShapes": [
+        {
+          "points": [
+            {
+              "x": 6.285,
+              "y": 10.961
+            },
+            {
+              "x": 7.565,
+              "y": 9.681
+            },
+            {
+              "x": 9.724,
+              "y": 11.84
+            },
+            {
+              "x": 9.724,
+              "y": 9.614
+            },
+            {
+              "x": 10.357,
+              "y": 8.982
+            },
+            {
+              "x": 13.913,
+              "y": 8.982
+            },
+            {
+              "x": 14.546,
+              "y": 9.614
+            },
+            {
+              "x": 14.552,
+              "y": 11.834
+            },
+            {
+              "x": 17.49,
+              "y": 8.896
+            },
+            {
+              "x": 18.77,
+              "y": 10.176
+            },
+            {
+              "x": 16.104,
+              "y": 12.841
+            },
+            {
+              "x": 17.214,
+              "y": 13.952
+            },
+            {
+              "x": 15.998,
+              "y": 15.168
+            },
+            {
+              "x": 14.712,
+              "y": 13.882
+            },
+            {
+              "x": 14.335,
+              "y": 13.882
+            },
+            {
+              "x": 14.335,
+              "y": 16.402
+            },
+            {
+              "x": 9.935,
+              "y": 16.402
+            },
+            {
+              "x": 9.935,
+              "y": 13.882
+            },
+            {
+              "x": 9.558,
+              "y": 13.882
+            },
+            {
+              "x": 8.272,
+              "y": 15.168
+            },
+            {
+              "x": 7.056,
+              "y": 13.952
+            },
+            {
+              "x": 8.166,
+              "y": 12.841
+            }
+          ]
+        }
+      ],
+      "unitsPerTypicalFloor": 4,
+      "unitSlots": [
+        {
+          "exclusiveAreaSqm": 59,
+          "countPerFloor": 4
+        }
+      ],
+      "farIncludedAreaPerTypicalFloorM2": 337,
+      "grossAreaPerTypicalFloorM2": 371.572,
+      "supplyAreaPerTypicalFloorM2": 292.57,
+      "footprintAreaM2": 371.572,
+      "floorHeightM": 2.9,
+      "minFloors": 5,
+      "maxFloors": 200,
+      "allowedRotationsDeg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "allowMirror": true
+    },
+    {
+      "id": "cad-mspro87n",
+      "name": "109_4호",
+      "typology": "cad_import",
+      "footprint": {
+        "points": [
+          {
+            "x": 3.3,
+            "y": 1.703
+          },
+          {
+            "x": 1.8,
+            "y": 1.703
+          },
+          {
+            "x": 1.8,
+            "y": 4.903
+          },
+          {
+            "x": 0.56,
+            "y": 4.903
+          },
+          {
+            "x": 0.56,
+            "y": 11.233
+          },
+          {
+            "x": 0,
+            "y": 11.233
+          },
+          {
+            "x": 0,
+            "y": 17.893
+          },
+          {
+            "x": 1.5,
+            "y": 17.893
+          },
+          {
+            "x": 1.5,
+            "y": 19.393
+          },
+          {
+            "x": 26.7,
+            "y": 19.393
+          },
+          {
+            "x": 34.038,
+            "y": 21.127
+          },
+          {
+            "x": 33.798,
+            "y": 22.139
+          },
+          {
+            "x": 41.759,
+            "y": 24.021
+          },
+          {
+            "x": 42.035,
+            "y": 22.853
+          },
+          {
+            "x": 43.495,
+            "y": 23.198
+          },
+          {
+            "x": 44.309,
+            "y": 19.753
+          },
+          {
+            "x": 43.764,
+            "y": 19.625
+          },
+          {
+            "x": 47.399,
+            "y": 4.248
+          },
+          {
+            "x": 45.939,
+            "y": 3.903
+          },
+          {
+            "x": 46.284,
+            "y": 2.443
+          },
+          {
+            "x": 39.803,
+            "y": 0.911
+          },
+          {
+            "x": 39.674,
+            "y": 1.456
+          },
+          {
+            "x": 33.514,
+            "y": 0
+          },
+          {
+            "x": 33.229,
+            "y": 1.207
+          },
+          {
+            "x": 30.115,
+            "y": 0.471
+          },
+          {
+            "x": 28.095,
+            "y": 9.013
+          },
+          {
+            "x": 26.7,
+            "y": 8.683
+          },
+          {
+            "x": 24.17,
+            "y": 8.683
+          },
+          {
+            "x": 24.17,
+            "y": 7.243
+          },
+          {
+            "x": 20.97,
+            "y": 7.243
+          },
+          {
+            "x": 20.97,
+            "y": 8.933
+          },
+          {
+            "x": 14.07,
+            "y": 8.933
+          },
+          {
+            "x": 14.07,
+            "y": 1.703
+          }
+        ]
+      },
+      "unitBoxes": [
+        {
+          "id": "u1",
+          "xM": 1.5,
+          "yM": 1.703,
+          "widthM": 9.46,
+          "depthM": 16.19
+        },
+        {
+          "id": "u2",
+          "xM": 29.017,
+          "yM": 1.46,
+          "widthM": 16.922,
+          "depthM": 11.65
+        },
+        {
+          "id": "u3",
+          "xM": 10.96,
+          "yM": 8.443,
+          "widthM": 15.74,
+          "depthM": 9.7
+        },
+        {
+          "id": "u4",
+          "xM": 27.091,
+          "yM": 11.702,
+          "widthM": 16.672,
+          "depthM": 11.151
+        }
+      ],
+      "coreBoxes": [
+        {
+          "id": "core1",
+          "xM": 6.57,
+          "yM": 1.703,
+          "widthM": 2.8,
+          "depthM": 5.1
+        },
+        {
+          "id": "core2",
+          "xM": 11.72,
+          "yM": 1.703,
+          "widthM": 2.35,
+          "depthM": 2.5
+        },
+        {
+          "id": "core3",
+          "xM": 26.7,
+          "yM": 9.436,
+          "widthM": 2.974,
+          "depthM": 2.989
+        },
+        {
+          "id": "core4",
+          "xM": 28.373,
+          "yM": 5.113,
+          "widthM": 5.607,
+          "depthM": 3.898
+        }
+      ],
+      "unitShapes": [
+        {
+          "points": [
+            {
+              "x": 8.54,
+              "y": 6.803
+            },
+            {
+              "x": 8.54,
+              "y": 8.713
+            },
+            {
+              "x": 10.96,
+              "y": 8.713
+            },
+            {
+              "x": 10.96,
+              "y": 17.893
+            },
+            {
+              "x": 1.5,
+              "y": 17.893
+            },
+            {
+              "x": 1.5,
+              "y": 11.233
+            },
+            {
+              "x": 2.06,
+              "y": 11.233
+            },
+            {
+              "x": 2.06,
+              "y": 4.903
+            },
+            {
+              "x": 3.3,
+              "y": 4.903
+            },
+            {
+              "x": 3.3,
+              "y": 1.703
+            },
+            {
+              "x": 6.57,
+              "y": 1.703
+            },
+            {
+              "x": 6.57,
+              "y": 6.803
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 33.527,
+              "y": 8.203
+            },
+            {
+              "x": 35.386,
+              "y": 8.643
+            },
+            {
+              "x": 34.829,
+              "y": 10.998
+            },
+            {
+              "x": 43.763,
+              "y": 13.11
+            },
+            {
+              "x": 45.939,
+              "y": 3.903
+            },
+            {
+              "x": 39.458,
+              "y": 2.371
+            },
+            {
+              "x": 39.329,
+              "y": 2.916
+            },
+            {
+              "x": 33.169,
+              "y": 1.46
+            },
+            {
+              "x": 32.884,
+              "y": 2.667
+            },
+            {
+              "x": 29.769,
+              "y": 1.93
+            },
+            {
+              "x": 29.017,
+              "y": 5.113
+            },
+            {
+              "x": 33.98,
+              "y": 6.286
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 10.96,
+              "y": 17.643
+            },
+            {
+              "x": 10.96,
+              "y": 14.213
+            },
+            {
+              "x": 12.135,
+              "y": 14.213
+            },
+            {
+              "x": 12.135,
+              "y": 10.683
+            },
+            {
+              "x": 14.07,
+              "y": 10.683
+            },
+            {
+              "x": 14.07,
+              "y": 11.463
+            },
+            {
+              "x": 16.27,
+              "y": 11.463
+            },
+            {
+              "x": 16.27,
+              "y": 10.433
+            },
+            {
+              "x": 20.97,
+              "y": 10.433
+            },
+            {
+              "x": 20.97,
+              "y": 8.443
+            },
+            {
+              "x": 24.17,
+              "y": 8.443
+            },
+            {
+              "x": 24.17,
+              "y": 10.183
+            },
+            {
+              "x": 26.7,
+              "y": 10.183
+            },
+            {
+              "x": 26.7,
+              "y": 18.143
+            },
+            {
+              "x": 22.3,
+              "y": 18.143
+            },
+            {
+              "x": 22.3,
+              "y": 17.643
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 43.763,
+              "y": 13.11
+            },
+            {
+              "x": 42.305,
+              "y": 19.279
+            },
+            {
+              "x": 42.85,
+              "y": 19.408
+            },
+            {
+              "x": 42.035,
+              "y": 22.853
+            },
+            {
+              "x": 35.554,
+              "y": 21.321
+            },
+            {
+              "x": 35.761,
+              "y": 20.445
+            },
+            {
+              "x": 31.197,
+              "y": 19.366
+            },
+            {
+              "x": 31.344,
+              "y": 18.744
+            },
+            {
+              "x": 27.091,
+              "y": 17.738
+            },
+            {
+              "x": 28.389,
+              "y": 12.25
+            },
+            {
+              "x": 37.186,
+              "y": 14.329
+            },
+            {
+              "x": 37.807,
+              "y": 11.702
+            }
+          ]
+        }
+      ],
+      "coreShapes": [
+        {
+          "points": [
+            {
+              "x": 6.57,
+              "y": 6.803
+            },
+            {
+              "x": 9.37,
+              "y": 6.803
+            },
+            {
+              "x": 9.37,
+              "y": 1.703
+            },
+            {
+              "x": 6.57,
+              "y": 1.703
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 14.07,
+              "y": 4.203
+            },
+            {
+              "x": 11.72,
+              "y": 4.203
+            },
+            {
+              "x": 11.72,
+              "y": 1.703
+            },
+            {
+              "x": 14.07,
+              "y": 1.703
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 29.674,
+              "y": 10.139
+            },
+            {
+              "x": 26.7,
+              "y": 9.436
+            },
+            {
+              "x": 26.7,
+              "y": 11.85
+            },
+            {
+              "x": 29.133,
+              "y": 12.425
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 33.336,
+              "y": 9.011
+            },
+            {
+              "x": 33.98,
+              "y": 6.286
+            },
+            {
+              "x": 29.017,
+              "y": 5.113
+            },
+            {
+              "x": 28.373,
+              "y": 7.838
+            }
+          ]
+        }
+      ],
+      "unitsPerTypicalFloor": 4,
+      "unitSlots": [
+        {
+          "exclusiveAreaSqm": 109,
+          "countPerFloor": 4
+        }
+      ],
+      "farIncludedAreaPerTypicalFloorM2": 600,
+      "grossAreaPerTypicalFloorM2": 747.867,
+      "supplyAreaPerTypicalFloorM2": 465.58,
+      "footprintAreaM2": 747.867,
+      "floorHeightM": 2.9,
+      "minFloors": 5,
+      "maxFloors": 200,
+      "allowedRotationsDeg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "allowMirror": true
+    },
+    {
+      "id": "cad-msr2erqf",
+      "name": "84_6호",
+      "typology": "cad_import",
+      "footprint": {
+        "points": [
+          {
+            "x": 8.938,
+            "y": 0
+          },
+          {
+            "x": 1.33,
+            "y": 7.608
+          },
+          {
+            "x": 5.042,
+            "y": 11.321
+          },
+          {
+            "x": 5.325,
+            "y": 11.038
+          },
+          {
+            "x": 10.734,
+            "y": 16.447
+          },
+          {
+            "x": 8.641,
+            "y": 18.54
+          },
+          {
+            "x": 6.081,
+            "y": 15.98
+          },
+          {
+            "x": 0,
+            "y": 22.061
+          },
+          {
+            "x": 3.642,
+            "y": 25.703
+          },
+          {
+            "x": 3.925,
+            "y": 25.42
+          },
+          {
+            "x": 11.597,
+            "y": 33.092
+          },
+          {
+            "x": 11.597,
+            "y": 39.332
+          },
+          {
+            "x": 9.547,
+            "y": 39.332
+          },
+          {
+            "x": 9.547,
+            "y": 46.692
+          },
+          {
+            "x": 18.497,
+            "y": 46.692
+          },
+          {
+            "x": 18.497,
+            "y": 47.092
+          },
+          {
+            "x": 26.957,
+            "y": 47.092
+          },
+          {
+            "x": 26.957,
+            "y": 46.692
+          },
+          {
+            "x": 35.907,
+            "y": 46.692
+          },
+          {
+            "x": 35.907,
+            "y": 39.332
+          },
+          {
+            "x": 33.857,
+            "y": 39.332
+          },
+          {
+            "x": 33.857,
+            "y": 33.092
+          },
+          {
+            "x": 41.529,
+            "y": 25.42
+          },
+          {
+            "x": 41.812,
+            "y": 25.703
+          },
+          {
+            "x": 45.453,
+            "y": 22.061
+          },
+          {
+            "x": 39.372,
+            "y": 15.98
+          },
+          {
+            "x": 36.812,
+            "y": 18.54
+          },
+          {
+            "x": 34.719,
+            "y": 16.447
+          },
+          {
+            "x": 40.129,
+            "y": 11.038
+          },
+          {
+            "x": 40.412,
+            "y": 11.321
+          },
+          {
+            "x": 44.124,
+            "y": 7.608
+          },
+          {
+            "x": 36.516,
+            "y": 0
+          },
+          {
+            "x": 28.603,
+            "y": 7.912
+          },
+          {
+            "x": 29.628,
+            "y": 8.938
+          },
+          {
+            "x": 25.202,
+            "y": 13.364
+          },
+          {
+            "x": 28.518,
+            "y": 16.68
+          },
+          {
+            "x": 25.57,
+            "y": 19.628
+          },
+          {
+            "x": 19.883,
+            "y": 19.628
+          },
+          {
+            "x": 16.935,
+            "y": 16.68
+          },
+          {
+            "x": 20.252,
+            "y": 13.364
+          },
+          {
+            "x": 15.825,
+            "y": 8.938
+          },
+          {
+            "x": 16.851,
+            "y": 7.912
+          }
+        ]
+      },
+      "unitBoxes": [
+        {
+          "id": "u1",
+          "xM": 11.047,
+          "yM": 33.092,
+          "widthM": 11.68,
+          "depthM": 12.2
+        },
+        {
+          "id": "u2",
+          "xM": 22.727,
+          "yM": 33.092,
+          "widthM": 11.68,
+          "depthM": 12.2
+        },
+        {
+          "id": "u3",
+          "xM": 1.909,
+          "yM": 17.642,
+          "widthM": 14.68,
+          "depthM": 14.46
+        },
+        {
+          "id": "u4",
+          "xM": 28.865,
+          "yM": 17.642,
+          "widthM": 14.679,
+          "depthM": 14.46
+        },
+        {
+          "id": "u5",
+          "xM": 3.663,
+          "yM": 2.263,
+          "widthM": 15.107,
+          "depthM": 15.181
+        },
+        {
+          "id": "u6",
+          "xM": 26.683,
+          "yM": 2.263,
+          "widthM": 15.108,
+          "depthM": 15.181
+        }
+      ],
+      "coreBoxes": [
+        {
+          "id": "core1",
+          "xM": 11.201,
+          "yM": 14.46,
+          "widthM": 23.052,
+          "depthM": 23.722
+        }
+      ],
+      "unitShapes": [
+        {
+          "points": [
+            {
+              "x": 12.747,
+              "y": 33.092
+            },
+            {
+              "x": 12.747,
+              "y": 39.332
+            },
+            {
+              "x": 11.047,
+              "y": 39.332
+            },
+            {
+              "x": 11.047,
+              "y": 45.292
+            },
+            {
+              "x": 22.727,
+              "y": 45.292
+            },
+            {
+              "x": 22.727,
+              "y": 38.182
+            },
+            {
+              "x": 18.657,
+              "y": 38.182
+            },
+            {
+              "x": 18.657,
+              "y": 33.092
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 32.707,
+              "y": 33.092
+            },
+            {
+              "x": 32.707,
+              "y": 39.332
+            },
+            {
+              "x": 34.407,
+              "y": 39.332
+            },
+            {
+              "x": 34.407,
+              "y": 45.292
+            },
+            {
+              "x": 22.727,
+              "y": 45.292
+            },
+            {
+              "x": 22.727,
+              "y": 38.182
+            },
+            {
+              "x": 26.797,
+              "y": 38.182
+            },
+            {
+              "x": 26.797,
+              "y": 33.092
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 12.587,
+              "y": 32.102
+            },
+            {
+              "x": 1.909,
+              "y": 21.425
+            },
+            {
+              "x": 4.71,
+              "y": 18.625
+            },
+            {
+              "x": 5.735,
+              "y": 19.65
+            },
+            {
+              "x": 7.743,
+              "y": 17.642
+            },
+            {
+              "x": 10.126,
+              "y": 20.025
+            },
+            {
+              "x": 11.689,
+              "y": 18.462
+            },
+            {
+              "x": 14.842,
+              "y": 21.616
+            },
+            {
+              "x": 13.149,
+              "y": 23.31
+            },
+            {
+              "x": 15.603,
+              "y": 25.763
+            },
+            {
+              "x": 14.927,
+              "y": 26.438
+            },
+            {
+              "x": 16.589,
+              "y": 28.1
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 32.867,
+              "y": 32.102
+            },
+            {
+              "x": 43.544,
+              "y": 21.425
+            },
+            {
+              "x": 40.744,
+              "y": 18.625
+            },
+            {
+              "x": 39.719,
+              "y": 19.65
+            },
+            {
+              "x": 37.711,
+              "y": 17.642
+            },
+            {
+              "x": 35.328,
+              "y": 20.025
+            },
+            {
+              "x": 33.765,
+              "y": 18.462
+            },
+            {
+              "x": 30.611,
+              "y": 21.616
+            },
+            {
+              "x": 32.305,
+              "y": 23.31
+            },
+            {
+              "x": 29.851,
+              "y": 25.763
+            },
+            {
+              "x": 30.526,
+              "y": 26.438
+            },
+            {
+              "x": 28.865,
+              "y": 28.1
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 8.797,
+              "y": 2.263
+            },
+            {
+              "x": 11.886,
+              "y": 5.352
+            },
+            {
+              "x": 11.462,
+              "y": 5.776
+            },
+            {
+              "x": 18.088,
+              "y": 12.402
+            },
+            {
+              "x": 17.208,
+              "y": 13.283
+            },
+            {
+              "x": 18.77,
+              "y": 14.845
+            },
+            {
+              "x": 16.935,
+              "y": 16.68
+            },
+            {
+              "x": 14.715,
+              "y": 14.46
+            },
+            {
+              "x": 11.731,
+              "y": 17.444
+            },
+            {
+              "x": 8.174,
+              "y": 13.887
+            },
+            {
+              "x": 9.164,
+              "y": 12.897
+            },
+            {
+              "x": 3.663,
+              "y": 7.396
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 36.657,
+              "y": 2.263
+            },
+            {
+              "x": 33.568,
+              "y": 5.352
+            },
+            {
+              "x": 33.992,
+              "y": 5.776
+            },
+            {
+              "x": 27.366,
+              "y": 12.402
+            },
+            {
+              "x": 28.246,
+              "y": 13.283
+            },
+            {
+              "x": 26.683,
+              "y": 14.845
+            },
+            {
+              "x": 28.518,
+              "y": 16.68
+            },
+            {
+              "x": 30.738,
+              "y": 14.46
+            },
+            {
+              "x": 33.722,
+              "y": 17.444
+            },
+            {
+              "x": 37.279,
+              "y": 13.887
+            },
+            {
+              "x": 36.289,
+              "y": 12.897
+            },
+            {
+              "x": 41.791,
+              "y": 7.396
+            }
+          ]
+        }
+      ],
+      "coreShapes": [
+        {
+          "points": [
+            {
+              "x": 14.842,
+              "y": 21.616
+            },
+            {
+              "x": 11.201,
+              "y": 17.974
+            },
+            {
+              "x": 14.715,
+              "y": 14.46
+            },
+            {
+              "x": 19.883,
+              "y": 19.628
+            },
+            {
+              "x": 25.57,
+              "y": 19.628
+            },
+            {
+              "x": 30.738,
+              "y": 14.46
+            },
+            {
+              "x": 34.253,
+              "y": 17.974
+            },
+            {
+              "x": 30.611,
+              "y": 21.616
+            },
+            {
+              "x": 32.305,
+              "y": 23.31
+            },
+            {
+              "x": 29.851,
+              "y": 25.763
+            },
+            {
+              "x": 30.526,
+              "y": 26.438
+            },
+            {
+              "x": 28.865,
+              "y": 28.1
+            },
+            {
+              "x": 33.857,
+              "y": 33.092
+            },
+            {
+              "x": 26.797,
+              "y": 33.092
+            },
+            {
+              "x": 26.797,
+              "y": 38.182
+            },
+            {
+              "x": 18.657,
+              "y": 38.182
+            },
+            {
+              "x": 18.657,
+              "y": 33.092
+            },
+            {
+              "x": 11.597,
+              "y": 33.092
+            },
+            {
+              "x": 16.589,
+              "y": 28.1
+            },
+            {
+              "x": 14.927,
+              "y": 26.438
+            },
+            {
+              "x": 15.603,
+              "y": 25.763
+            },
+            {
+              "x": 13.149,
+              "y": 23.31
+            }
+          ]
+        }
+      ],
+      "unitsPerTypicalFloor": 6,
+      "unitSlots": [
+        {
+          "exclusiveAreaSqm": 84,
+          "countPerFloor": 6
+        }
+      ],
+      "farIncludedAreaPerTypicalFloorM2": 750,
+      "grossAreaPerTypicalFloorM2": 1221.625,
+      "supplyAreaPerTypicalFloorM2": 641.09,
+      "footprintAreaM2": 1221.625,
+      "floorHeightM": 2.9,
+      "minFloors": 5,
+      "maxFloors": 200,
+      "allowedRotationsDeg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "allowMirror": true
+    },
+    {
+      "id": "cad-msr2g7rk",
+      "name": "84_4호",
+      "typology": "cad_import",
+      "footprint": {
+        "points": [
+          {
+            "x": 28.6,
+            "y": 5.95
+          },
+          {
+            "x": 28.6,
+            "y": 4.45
+          },
+          {
+            "x": 11.4,
+            "y": 4.45
+          },
+          {
+            "x": 11.4,
+            "y": 0
+          },
+          {
+            "x": 3.1,
+            "y": 0
+          },
+          {
+            "x": 3.1,
+            "y": 16.2
+          },
+          {
+            "x": 0,
+            "y": 16.2
+          },
+          {
+            "x": 0,
+            "y": 24.383
+          },
+          {
+            "x": 1.249,
+            "y": 26.166
+          },
+          {
+            "x": 4.771,
+            "y": 23.7
+          },
+          {
+            "x": 6.44,
+            "y": 26.084
+          },
+          {
+            "x": 9.962,
+            "y": 23.617
+          },
+          {
+            "x": 11.529,
+            "y": 25.854
+          },
+          {
+            "x": 14.615,
+            "y": 23.7
+          },
+          {
+            "x": 15,
+            "y": 23.7
+          },
+          {
+            "x": 15,
+            "y": 24.383
+          },
+          {
+            "x": 16.249,
+            "y": 26.166
+          },
+          {
+            "x": 19.771,
+            "y": 23.7
+          },
+          {
+            "x": 21.44,
+            "y": 26.084
+          },
+          {
+            "x": 24.963,
+            "y": 23.617
+          },
+          {
+            "x": 26.529,
+            "y": 25.854
+          },
+          {
+            "x": 30.1,
+            "y": 23.362
+          },
+          {
+            "x": 30.1,
+            "y": 5.95
+          }
+        ]
+      },
+      "unitBoxes": [
+        {
+          "id": "u1",
+          "xM": 4.6,
+          "yM": 0,
+          "widthM": 10.4,
+          "depthM": 14.35
+        },
+        {
+          "id": "u2",
+          "xM": 15,
+          "yM": 5.95,
+          "widthM": 13.6,
+          "depthM": 8.4
+        },
+        {
+          "id": "u3",
+          "xM": 0,
+          "yM": 16.2,
+          "widthM": 15,
+          "depthM": 8.884
+        },
+        {
+          "id": "u4",
+          "xM": 15,
+          "yM": 14.35,
+          "widthM": 13.6,
+          "depthM": 10.734
+        }
+      ],
+      "coreBoxes": [
+        {
+          "id": "core1",
+          "xM": 9.6,
+          "yM": 9.65,
+          "widthM": 12.6,
+          "depthM": 9.25
+        }
+      ],
+      "unitShapes": [
+        {
+          "points": [
+            {
+              "x": 4.6,
+              "y": 14.35
+            },
+            {
+              "x": 9.6,
+              "y": 14.35
+            },
+            {
+              "x": 9.6,
+              "y": 9.65
+            },
+            {
+              "x": 15,
+              "y": 9.65
+            },
+            {
+              "x": 15,
+              "y": 5.95
+            },
+            {
+              "x": 9.9,
+              "y": 5.95
+            },
+            {
+              "x": 9.9,
+              "y": 0
+            },
+            {
+              "x": 4.6,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 15,
+              "y": 5.95
+            },
+            {
+              "x": 15,
+              "y": 11.15
+            },
+            {
+              "x": 22.2,
+              "y": 11.15
+            },
+            {
+              "x": 22.2,
+              "y": 14.35
+            },
+            {
+              "x": 28.6,
+              "y": 14.35
+            },
+            {
+              "x": 28.6,
+              "y": 5.95
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 0,
+              "y": 17.7
+            },
+            {
+              "x": 3.65,
+              "y": 17.7
+            },
+            {
+              "x": 3.65,
+              "y": 16.2
+            },
+            {
+              "x": 11.95,
+              "y": 16.2
+            },
+            {
+              "x": 11.95,
+              "y": 18.9
+            },
+            {
+              "x": 15,
+              "y": 18.9
+            },
+            {
+              "x": 15,
+              "y": 22.2
+            },
+            {
+              "x": 14.132,
+              "y": 22.2
+            },
+            {
+              "x": 10.668,
+              "y": 24.625
+            },
+            {
+              "x": 9.102,
+              "y": 22.388
+            },
+            {
+              "x": 5.58,
+              "y": 24.855
+            },
+            {
+              "x": 4.013,
+              "y": 22.618
+            },
+            {
+              "x": 0.491,
+              "y": 25.084
+            },
+            {
+              "x": 0,
+              "y": 24.383
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 22.2,
+              "y": 14.35
+            },
+            {
+              "x": 28.6,
+              "y": 14.35
+            },
+            {
+              "x": 28.6,
+              "y": 22.573
+            },
+            {
+              "x": 25.669,
+              "y": 24.625
+            },
+            {
+              "x": 24.102,
+              "y": 22.388
+            },
+            {
+              "x": 20.58,
+              "y": 24.855
+            },
+            {
+              "x": 19.014,
+              "y": 22.618
+            },
+            {
+              "x": 15.491,
+              "y": 25.084
+            },
+            {
+              "x": 15,
+              "y": 24.383
+            },
+            {
+              "x": 15,
+              "y": 17.55
+            },
+            {
+              "x": 22.2,
+              "y": 17.55
+            }
+          ]
+        }
+      ],
+      "coreShapes": [
+        {
+          "points": [
+            {
+              "x": 15,
+              "y": 9.65
+            },
+            {
+              "x": 9.6,
+              "y": 9.65
+            },
+            {
+              "x": 9.6,
+              "y": 16.2
+            },
+            {
+              "x": 11.95,
+              "y": 16.2
+            },
+            {
+              "x": 11.95,
+              "y": 18.9
+            },
+            {
+              "x": 15,
+              "y": 18.9
+            },
+            {
+              "x": 15,
+              "y": 17.55
+            },
+            {
+              "x": 22.2,
+              "y": 17.55
+            },
+            {
+              "x": 22.2,
+              "y": 11.15
+            },
+            {
+              "x": 15,
+              "y": 11.15
+            }
+          ]
+        }
+      ],
+      "unitsPerTypicalFloor": 4,
+      "unitSlots": [
+        {
+          "exclusiveAreaSqm": 84,
+          "countPerFloor": 4
+        }
+      ],
+      "farIncludedAreaPerTypicalFloorM2": 470,
+      "grossAreaPerTypicalFloorM2": 612.198,
+      "supplyAreaPerTypicalFloorM2": 386.07,
+      "footprintAreaM2": 612.198,
+      "floorHeightM": 2.9,
+      "minFloors": 5,
+      "maxFloors": 200,
+      "allowedRotationsDeg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "allowMirror": true
+    },
+    {
+      "id": "cad-msr2ejzm",
+      "name": "84_5",
+      "typology": "cad_import",
+      "footprint": {
+        "points": [
+          {
+            "x": 17.727,
+            "y": 9.55
+          },
+          {
+            "x": 8.782,
+            "y": 0.605
+          },
+          {
+            "x": 2.581,
+            "y": 6.806
+          },
+          {
+            "x": 5.813,
+            "y": 10.038
+          },
+          {
+            "x": 4.504,
+            "y": 11.346
+          },
+          {
+            "x": 7.467,
+            "y": 14.309
+          },
+          {
+            "x": 8.012,
+            "y": 13.764
+          },
+          {
+            "x": 9.249,
+            "y": 15.002
+          },
+          {
+            "x": 7.51,
+            "y": 16.741
+          },
+          {
+            "x": 6.131,
+            "y": 15.362
+          },
+          {
+            "x": 0,
+            "y": 21.493
+          },
+          {
+            "x": 10.536,
+            "y": 32.029
+          },
+          {
+            "x": 11.49,
+            "y": 31.075
+          },
+          {
+            "x": 12.572,
+            "y": 32.156
+          },
+          {
+            "x": 11.689,
+            "y": 33.04
+          },
+          {
+            "x": 17.826,
+            "y": 39.178
+          },
+          {
+            "x": 18.982,
+            "y": 38.021
+          },
+          {
+            "x": 20.255,
+            "y": 39.294
+          },
+          {
+            "x": 24.851,
+            "y": 34.698
+          },
+          {
+            "x": 23.692,
+            "y": 33.538
+          },
+          {
+            "x": 27.319,
+            "y": 29.911
+          },
+          {
+            "x": 28.832,
+            "y": 31.424
+          },
+          {
+            "x": 39.368,
+            "y": 20.888
+          },
+          {
+            "x": 33.238,
+            "y": 14.758
+          },
+          {
+            "x": 31.859,
+            "y": 16.136
+          },
+          {
+            "x": 30.119,
+            "y": 14.397
+          },
+          {
+            "x": 31.357,
+            "y": 13.16
+          },
+          {
+            "x": 31.901,
+            "y": 13.704
+          },
+          {
+            "x": 34.864,
+            "y": 10.741
+          },
+          {
+            "x": 33.556,
+            "y": 9.433
+          },
+          {
+            "x": 36.787,
+            "y": 6.202
+          },
+          {
+            "x": 30.586,
+            "y": 0
+          },
+          {
+            "x": 21.641,
+            "y": 8.945
+          },
+          {
+            "x": 23.239,
+            "y": 10.543
+          },
+          {
+            "x": 21.542,
+            "y": 12.24
+          },
+          {
+            "x": 22.504,
+            "y": 13.202
+          },
+          {
+            "x": 20.126,
+            "y": 15.579
+          },
+          {
+            "x": 18.567,
+            "y": 15.579
+          },
+          {
+            "x": 16.829,
+            "y": 13.842
+          },
+          {
+            "x": 17.826,
+            "y": 12.845
+          },
+          {
+            "x": 16.129,
+            "y": 11.148
+          }
+        ]
+      },
+      "unitBoxes": [
+        {
+          "id": "u1",
+          "xM": 12.375,
+          "yM": 24.502,
+          "widthM": 14.244,
+          "depthM": 12.936
+        },
+        {
+          "id": "u2",
+          "xM": 3.677,
+          "yM": 1.715,
+          "widthM": 13.089,
+          "depthM": 15.224
+        },
+        {
+          "id": "u3",
+          "xM": 22.603,
+          "yM": 1.11,
+          "widthM": 13.088,
+          "depthM": 15.224
+        },
+        {
+          "id": "u4",
+          "xM": 1.789,
+          "yM": 17.462,
+          "widthM": 14.567,
+          "depthM": 13.428
+        },
+        {
+          "id": "u5",
+          "xM": 23.154,
+          "yM": 16.858,
+          "widthM": 14.425,
+          "depthM": 13.505
+        }
+      ],
+      "coreBoxes": [
+        {
+          "id": "core1",
+          "xM": 8.683,
+          "yM": 13.202,
+          "widthM": 22.002,
+          "depthM": 14.725
+        }
+      ],
+      "unitShapes": [
+        {
+          "points": [
+            {
+              "x": 19.127,
+              "y": 27.722
+            },
+            {
+              "x": 18.081,
+              "y": 26.676
+            },
+            {
+              "x": 16.829,
+              "y": 27.927
+            },
+            {
+              "x": 15.655,
+              "y": 26.754
+            },
+            {
+              "x": 12.375,
+              "y": 30.035
+            },
+            {
+              "x": 13.555,
+              "y": 31.215
+            },
+            {
+              "x": 12.721,
+              "y": 32.05
+            },
+            {
+              "x": 15.358,
+              "y": 34.687
+            },
+            {
+              "x": 15.132,
+              "y": 34.914
+            },
+            {
+              "x": 17.657,
+              "y": 37.438
+            },
+            {
+              "x": 18.735,
+              "y": 36.36
+            },
+            {
+              "x": 19.484,
+              "y": 37.109
+            },
+            {
+              "x": 22.118,
+              "y": 34.518
+            },
+            {
+              "x": 21.496,
+              "y": 33.895
+            },
+            {
+              "x": 26.619,
+              "y": 28.772
+            },
+            {
+              "x": 22.49,
+              "y": 24.643
+            },
+            {
+              "x": 22.348,
+              "y": 24.502
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 12.247,
+              "y": 6.191
+            },
+            {
+              "x": 11.038,
+              "y": 7.4
+            },
+            {
+              "x": 9.475,
+              "y": 5.837
+            },
+            {
+              "x": 10.635,
+              "y": 4.678
+            },
+            {
+              "x": 7.672,
+              "y": 1.715
+            },
+            {
+              "x": 3.677,
+              "y": 5.71
+            },
+            {
+              "x": 7.075,
+              "y": 9.108
+            },
+            {
+              "x": 5.83,
+              "y": 10.352
+            },
+            {
+              "x": 8.627,
+              "y": 13.149
+            },
+            {
+              "x": 8.012,
+              "y": 13.764
+            },
+            {
+              "x": 10.494,
+              "y": 16.246
+            },
+            {
+              "x": 11.766,
+              "y": 14.973
+            },
+            {
+              "x": 13.732,
+              "y": 16.939
+            },
+            {
+              "x": 16.766,
+              "y": 13.906
+            },
+            {
+              "x": 14.938,
+              "y": 12.078
+            },
+            {
+              "x": 15.998,
+              "y": 11.017
+            },
+            {
+              "x": 16.129,
+              "y": 11.148
+            },
+            {
+              "x": 16.667,
+              "y": 10.61
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 27.121,
+              "y": 5.586
+            },
+            {
+              "x": 28.33,
+              "y": 6.796
+            },
+            {
+              "x": 29.893,
+              "y": 5.233
+            },
+            {
+              "x": 28.733,
+              "y": 4.073
+            },
+            {
+              "x": 31.696,
+              "y": 1.11
+            },
+            {
+              "x": 34.383,
+              "y": 3.797
+            },
+            {
+              "x": 34.39,
+              "y": 3.805
+            },
+            {
+              "x": 35.691,
+              "y": 5.106
+            },
+            {
+              "x": 32.294,
+              "y": 8.503
+            },
+            {
+              "x": 33.538,
+              "y": 9.748
+            },
+            {
+              "x": 30.742,
+              "y": 12.544
+            },
+            {
+              "x": 31.357,
+              "y": 13.16
+            },
+            {
+              "x": 28.875,
+              "y": 15.641
+            },
+            {
+              "x": 27.602,
+              "y": 14.369
+            },
+            {
+              "x": 25.636,
+              "y": 16.334
+            },
+            {
+              "x": 22.603,
+              "y": 13.301
+            },
+            {
+              "x": 24.431,
+              "y": 11.473
+            },
+            {
+              "x": 23.37,
+              "y": 10.412
+            },
+            {
+              "x": 23.239,
+              "y": 10.543
+            },
+            {
+              "x": 22.702,
+              "y": 10.006
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 11.201,
+              "y": 21.776
+            },
+            {
+              "x": 13.046,
+              "y": 19.93
+            },
+            {
+              "x": 10.578,
+              "y": 17.462
+            },
+            {
+              "x": 8.733,
+              "y": 19.308
+            },
+            {
+              "x": 7.064,
+              "y": 17.639
+            },
+            {
+              "x": 6.166,
+              "y": 18.537
+            },
+            {
+              "x": 5.339,
+              "y": 17.71
+            },
+            {
+              "x": 1.789,
+              "y": 21.259
+            },
+            {
+              "x": 3.843,
+              "y": 23.314
+            },
+            {
+              "x": 3.893,
+              "y": 23.264
+            },
+            {
+              "x": 11.519,
+              "y": 30.89
+            },
+            {
+              "x": 16.356,
+              "y": 26.054
+            },
+            {
+              "x": 14.687,
+              "y": 24.385
+            },
+            {
+              "x": 14.248,
+              "y": 24.823
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 30.636,
+              "y": 18.703
+            },
+            {
+              "x": 28.79,
+              "y": 16.858
+            },
+            {
+              "x": 26.322,
+              "y": 19.325
+            },
+            {
+              "x": 28.168,
+              "y": 21.171
+            },
+            {
+              "x": 25.12,
+              "y": 24.219
+            },
+            {
+              "x": 24.682,
+              "y": 23.78
+            },
+            {
+              "x": 23.154,
+              "y": 25.308
+            },
+            {
+              "x": 27.538,
+              "y": 29.692
+            },
+            {
+              "x": 27.319,
+              "y": 29.911
+            },
+            {
+              "x": 27.772,
+              "y": 30.363
+            },
+            {
+              "x": 35.476,
+              "y": 22.66
+            },
+            {
+              "x": 37.579,
+              "y": 20.655
+            },
+            {
+              "x": 34.03,
+              "y": 17.105
+            },
+            {
+              "x": 33.202,
+              "y": 17.932
+            },
+            {
+              "x": 32.304,
+              "y": 17.034
+            }
+          ]
+        }
+      ],
+      "coreShapes": [
+        {
+          "points": [
+            {
+              "x": 9.249,
+              "y": 15.002
+            },
+            {
+              "x": 8.683,
+              "y": 15.567
+            },
+            {
+              "x": 13.046,
+              "y": 19.93
+            },
+            {
+              "x": 11.201,
+              "y": 21.776
+            },
+            {
+              "x": 14.248,
+              "y": 24.823
+            },
+            {
+              "x": 14.687,
+              "y": 24.385
+            },
+            {
+              "x": 16.356,
+              "y": 26.054
+            },
+            {
+              "x": 15.655,
+              "y": 26.754
+            },
+            {
+              "x": 16.829,
+              "y": 27.927
+            },
+            {
+              "x": 18.081,
+              "y": 26.676
+            },
+            {
+              "x": 19.127,
+              "y": 27.722
+            },
+            {
+              "x": 22.348,
+              "y": 24.502
+            },
+            {
+              "x": 23.154,
+              "y": 25.308
+            },
+            {
+              "x": 24.682,
+              "y": 23.78
+            },
+            {
+              "x": 25.12,
+              "y": 24.219
+            },
+            {
+              "x": 28.168,
+              "y": 21.171
+            },
+            {
+              "x": 26.322,
+              "y": 19.325
+            },
+            {
+              "x": 30.685,
+              "y": 14.963
+            },
+            {
+              "x": 30.119,
+              "y": 14.397
+            },
+            {
+              "x": 28.875,
+              "y": 15.641
+            },
+            {
+              "x": 27.602,
+              "y": 14.369
+            },
+            {
+              "x": 25.636,
+              "y": 16.334
+            },
+            {
+              "x": 22.504,
+              "y": 13.202
+            },
+            {
+              "x": 20.126,
+              "y": 15.579
+            },
+            {
+              "x": 18.567,
+              "y": 15.579
+            },
+            {
+              "x": 16.829,
+              "y": 13.842
+            },
+            {
+              "x": 13.732,
+              "y": 16.939
+            },
+            {
+              "x": 11.766,
+              "y": 14.973
+            },
+            {
+              "x": 10.494,
+              "y": 16.246
+            }
+          ]
+        }
+      ],
+      "unitsPerTypicalFloor": 5,
+      "farIncludedAreaPerTypicalFloorM2": 637.871,
+      "grossAreaPerTypicalFloorM2": 836.183,
+      "supplyAreaPerTypicalFloorM2": 473.6,
+      "footprintAreaM2": 836.183,
+      "floorHeightM": 2.9,
+      "minFloors": 5,
+      "maxFloors": 200,
+      "allowedRotationsDeg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "allowMirror": true,
+      "unitSlots": [
+        {
+          "exclusiveAreaSqm": 84,
+          "countPerFloor": 5
+        }
+      ]
+    },
+    {
+      "id": "cad-mtb1l5r2",
+      "name": "84_3-59_4",
+      "typology": "cad_import",
+      "footprint": {
+        "points": [
+          {
+            "x": 15.719,
+            "y": 4.094
+          },
+          {
+            "x": 14.701,
+            "y": 5.112
+          },
+          {
+            "x": 17.564,
+            "y": 7.976
+          },
+          {
+            "x": 19.29,
+            "y": 7.976
+          },
+          {
+            "x": 22.663,
+            "y": 4.603
+          },
+          {
+            "x": 21.645,
+            "y": 3.585
+          },
+          {
+            "x": 25.018,
+            "y": 0.212
+          },
+          {
+            "x": 25.866,
+            "y": 1.061
+          },
+          {
+            "x": 26.927,
+            "y": 0
+          },
+          {
+            "x": 32.188,
+            "y": 5.261
+          },
+          {
+            "x": 30.491,
+            "y": 6.958
+          },
+          {
+            "x": 36.855,
+            "y": 13.322
+          },
+          {
+            "x": 35.837,
+            "y": 14.34
+          },
+          {
+            "x": 36.855,
+            "y": 15.358
+          },
+          {
+            "x": 33.63,
+            "y": 18.583
+          },
+          {
+            "x": 35.37,
+            "y": 20.322
+          },
+          {
+            "x": 34.352,
+            "y": 21.34
+          },
+          {
+            "x": 36.077,
+            "y": 23.066
+          },
+          {
+            "x": 28.157,
+            "y": 30.985
+          },
+          {
+            "x": 26.531,
+            "y": 29.359
+          },
+          {
+            "x": 19.488,
+            "y": 36.402
+          },
+          {
+            "x": 18.427,
+            "y": 35.342
+          },
+          {
+            "x": 17.367,
+            "y": 36.402
+          },
+          {
+            "x": 10.324,
+            "y": 29.359
+          },
+          {
+            "x": 8.697,
+            "y": 30.985
+          },
+          {
+            "x": 0.778,
+            "y": 23.066
+          },
+          {
+            "x": 2.503,
+            "y": 21.34
+          },
+          {
+            "x": 1.485,
+            "y": 20.322
+          },
+          {
+            "x": 3.224,
+            "y": 18.583
+          },
+          {
+            "x": 0,
+            "y": 15.358
+          },
+          {
+            "x": 1.018,
+            "y": 14.34
+          },
+          {
+            "x": 0,
+            "y": 13.322
+          },
+          {
+            "x": 6.364,
+            "y": 6.958
+          },
+          {
+            "x": 4.667,
+            "y": 5.261
+          },
+          {
+            "x": 9.928,
+            "y": 0
+          },
+          {
+            "x": 10.988,
+            "y": 1.061
+          },
+          {
+            "x": 11.837,
+            "y": 0.212
+          }
+        ]
+      },
+      "unitBoxes": [
+        {
+          "id": "u1",
+          "xM": 11.342,
+          "yM": 23.511,
+          "widthM": 14.171,
+          "depthM": 10.855
+        },
+        {
+          "id": "u2",
+          "xM": 22.848,
+          "yM": 15.401,
+          "widthM": 12.211,
+          "depthM": 14.566
+        },
+        {
+          "id": "u3",
+          "xM": 1.796,
+          "yM": 15.401,
+          "widthM": 12.211,
+          "depthM": 14.566
+        },
+        {
+          "id": "u4",
+          "xM": 24.594,
+          "yM": 7.976,
+          "widthM": 11.243,
+          "depthM": 11.625
+        },
+        {
+          "id": "u5",
+          "xM": 1.018,
+          "yM": 7.976,
+          "widthM": 11.243,
+          "depthM": 11.625
+        },
+        {
+          "id": "u6",
+          "xM": 19.29,
+          "yM": 2.036,
+          "widthM": 11.88,
+          "depthM": 10.395
+        },
+        {
+          "id": "u7",
+          "xM": 5.685,
+          "yM": 2.036,
+          "widthM": 11.879,
+          "depthM": 10.395
+        }
+      ],
+      "coreBoxes": [
+        {
+          "id": "core1",
+          "xM": 19.427,
+          "yM": 11.711,
+          "widthM": 5.5,
+          "depthM": 10
+        },
+        {
+          "id": "core2",
+          "xM": 11.927,
+          "yM": 11.711,
+          "widthM": 5.5,
+          "depthM": 10
+        }
+      ],
+      "unitShapes": [
+        {
+          "points": [
+            {
+              "x": 22.848,
+              "y": 25.676
+            },
+            {
+              "x": 22.848,
+              "y": 23.511
+            },
+            {
+              "x": 14.007,
+              "y": 23.511
+            },
+            {
+              "x": 14.007,
+              "y": 25.676
+            },
+            {
+              "x": 11.342,
+              "y": 28.341
+            },
+            {
+              "x": 17.367,
+              "y": 34.366
+            },
+            {
+              "x": 18.427,
+              "y": 33.305
+            },
+            {
+              "x": 19.488,
+              "y": 34.366
+            },
+            {
+              "x": 25.513,
+              "y": 28.341
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 35.059,
+              "y": 22.048
+            },
+            {
+              "x": 28.412,
+              "y": 15.401
+            },
+            {
+              "x": 23.321,
+              "y": 20.492
+            },
+            {
+              "x": 24.594,
+              "y": 21.765
+            },
+            {
+              "x": 22.848,
+              "y": 23.511
+            },
+            {
+              "x": 22.848,
+              "y": 25.676
+            },
+            {
+              "x": 27.139,
+              "y": 29.967
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 1.796,
+              "y": 22.048
+            },
+            {
+              "x": 8.443,
+              "y": 15.401
+            },
+            {
+              "x": 13.534,
+              "y": 20.492
+            },
+            {
+              "x": 12.261,
+              "y": 21.765
+            },
+            {
+              "x": 14.007,
+              "y": 23.511
+            },
+            {
+              "x": 14.007,
+              "y": 25.676
+            },
+            {
+              "x": 9.716,
+              "y": 29.967
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 35.837,
+              "y": 14.34
+            },
+            {
+              "x": 29.473,
+              "y": 7.976
+            },
+            {
+              "x": 25.018,
+              "y": 12.431
+            },
+            {
+              "x": 25.866,
+              "y": 13.279
+            },
+            {
+              "x": 24.594,
+              "y": 14.552
+            },
+            {
+              "x": 26.927,
+              "y": 16.886
+            },
+            {
+              "x": 28.412,
+              "y": 15.401
+            },
+            {
+              "x": 32.612,
+              "y": 19.601
+            },
+            {
+              "x": 34.734,
+              "y": 17.48
+            },
+            {
+              "x": 33.715,
+              "y": 16.461
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 1.018,
+              "y": 14.34
+            },
+            {
+              "x": 7.382,
+              "y": 7.976
+            },
+            {
+              "x": 11.837,
+              "y": 12.431
+            },
+            {
+              "x": 10.988,
+              "y": 13.279
+            },
+            {
+              "x": 12.261,
+              "y": 14.552
+            },
+            {
+              "x": 9.928,
+              "y": 16.886
+            },
+            {
+              "x": 8.443,
+              "y": 15.401
+            },
+            {
+              "x": 4.243,
+              "y": 19.601
+            },
+            {
+              "x": 2.121,
+              "y": 17.48
+            },
+            {
+              "x": 3.139,
+              "y": 16.461
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 31.17,
+              "y": 6.279
+            },
+            {
+              "x": 26.927,
+              "y": 2.036
+            },
+            {
+              "x": 25.866,
+              "y": 3.097
+            },
+            {
+              "x": 25.018,
+              "y": 2.249
+            },
+            {
+              "x": 19.29,
+              "y": 7.976
+            },
+            {
+              "x": 21.225,
+              "y": 9.911
+            },
+            {
+              "x": 22.498,
+              "y": 9.911
+            },
+            {
+              "x": 25.018,
+              "y": 12.431
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 5.685,
+              "y": 6.279
+            },
+            {
+              "x": 9.928,
+              "y": 2.036
+            },
+            {
+              "x": 10.988,
+              "y": 3.097
+            },
+            {
+              "x": 11.837,
+              "y": 2.249
+            },
+            {
+              "x": 17.564,
+              "y": 7.976
+            },
+            {
+              "x": 15.63,
+              "y": 9.911
+            },
+            {
+              "x": 14.357,
+              "y": 9.911
+            },
+            {
+              "x": 11.837,
+              "y": 12.431
+            }
+          ]
+        }
+      ],
+      "coreShapes": [
+        {
+          "points": [
+            {
+              "x": 24.927,
+              "y": 18.885
+            },
+            {
+              "x": 22.102,
+              "y": 21.711
+            },
+            {
+              "x": 19.427,
+              "y": 21.711
+            },
+            {
+              "x": 19.427,
+              "y": 11.711
+            },
+            {
+              "x": 21.752,
+              "y": 11.711
+            },
+            {
+              "x": 24.927,
+              "y": 14.886
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 11.927,
+              "y": 18.885
+            },
+            {
+              "x": 14.753,
+              "y": 21.711
+            },
+            {
+              "x": 17.427,
+              "y": 21.711
+            },
+            {
+              "x": 17.427,
+              "y": 11.711
+            },
+            {
+              "x": 15.103,
+              "y": 11.711
+            },
+            {
+              "x": 11.927,
+              "y": 14.886
+            }
+          ]
+        }
+      ],
+      "unitsPerTypicalFloor": 7,
+      "unitSlots": [
+        {
+          "exclusiveAreaSqm": 84,
+          "countPerFloor": 3
+        },
+        {
+          "exclusiveAreaSqm": 59,
+          "countPerFloor": 4
+        }
+      ],
+      "farIncludedAreaPerTypicalFloorM2": 642.147,
+      "grossAreaPerTypicalFloorM2": 873.118,
+      "supplyAreaPerTypicalFloorM2": 550.214,
+      "footprintAreaM2": 873.118,
+      "floorHeightM": 2.9,
+      "minFloors": 5,
+      "maxFloors": 200,
+      "allowedRotationsDeg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "allowMirror": true,
+      "origin": {
+        "sourceId": "1b73f4a844e0e197",
+        "sourceName": "samples2.dxf"
+      }
+    },
+    {
+      "id": "cad-mtb1mgwg",
+      "name": "84_3",
+      "typology": "cad_import",
+      "footprint": {
+        "points": [
+          {
+            "x": 14.968,
+            "y": 25.899
+          },
+          {
+            "x": 0,
+            "y": 10.931
+          },
+          {
+            "x": 1.061,
+            "y": 9.871
+          },
+          {
+            "x": 0,
+            "y": 8.81
+          },
+          {
+            "x": 8.813,
+            "y": 0
+          },
+          {
+            "x": 9.874,
+            "y": 1.061
+          },
+          {
+            "x": 10.934,
+            "y": 0
+          },
+          {
+            "x": 19.84,
+            "y": 8.893
+          },
+          {
+            "x": 28.011,
+            "y": 0.716
+          },
+          {
+            "x": 35.144,
+            "y": 7.849
+          },
+          {
+            "x": 17.098,
+            "y": 25.907
+          },
+          {
+            "x": 16.029,
+            "y": 24.838
+          }
+        ]
+      },
+      "unitBoxes": [
+        {
+          "id": "u1",
+          "xM": 19.122,
+          "yM": 1.779,
+          "widthM": 14.959,
+          "depthM": 15.719
+        },
+        {
+          "id": "u2",
+          "xM": 1.061,
+          "yM": 1.061,
+          "widthM": 12.942,
+          "depthM": 15.504
+        },
+        {
+          "id": "u3",
+          "xM": 7.755,
+          "yM": 12.489,
+          "widthM": 15.613,
+          "depthM": 12.349
+        }
+      ],
+      "coreBoxes": [
+        {
+          "id": "core1",
+          "xM": 9.269,
+          "yM": 4.123,
+          "widthM": 12.392,
+          "depthM": 12.392
+        }
+      ],
+      "unitShapes": [
+        {
+          "points": [
+            {
+              "x": 19.122,
+              "y": 13.252
+            },
+            {
+              "x": 23.368,
+              "y": 17.498
+            },
+            {
+              "x": 34.081,
+              "y": 6.786
+            },
+            {
+              "x": 29.075,
+              "y": 1.779
+            },
+            {
+              "x": 20.9,
+              "y": 9.954
+            },
+            {
+              "x": 21.661,
+              "y": 10.714
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 9.269,
+              "y": 9.925
+            },
+            {
+              "x": 11.832,
+              "y": 12.488
+            },
+            {
+              "x": 7.755,
+              "y": 16.565
+            },
+            {
+              "x": 1.061,
+              "y": 9.871
+            },
+            {
+              "x": 9.874,
+              "y": 1.061
+            },
+            {
+              "x": 14.003,
+              "y": 5.191
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 15.859,
+              "y": 16.515
+            },
+            {
+              "x": 11.832,
+              "y": 12.489
+            },
+            {
+              "x": 7.755,
+              "y": 16.565
+            },
+            {
+              "x": 16.029,
+              "y": 24.838
+            },
+            {
+              "x": 23.368,
+              "y": 17.498
+            },
+            {
+              "x": 19.122,
+              "y": 13.252
+            }
+          ]
+        }
+      ],
+      "coreShapes": [
+        {
+          "points": [
+            {
+              "x": 9.269,
+              "y": 9.925
+            },
+            {
+              "x": 15.07,
+              "y": 4.123
+            },
+            {
+              "x": 21.661,
+              "y": 10.714
+            },
+            {
+              "x": 15.859,
+              "y": 16.515
+            }
+          ]
+        }
+      ],
+      "unitsPerTypicalFloor": 3,
+      "unitSlots": [
+        {
+          "exclusiveAreaSqm": 84,
+          "countPerFloor": 3
+        }
+      ],
+      "farIncludedAreaPerTypicalFloorM2": 368.719,
+      "grossAreaPerTypicalFloorM2": 483.778,
+      "supplyAreaPerTypicalFloorM2": 292.249,
+      "footprintAreaM2": 483.778,
+      "floorHeightM": 2.9,
+      "minFloors": 5,
+      "maxFloors": 200,
+      "allowedRotationsDeg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "allowMirror": true,
+      "origin": {
+        "sourceId": "1b73f4a844e0e197",
+        "sourceName": "samples2.dxf"
+      }
+    },
+    {
+      "id": "cad-mtb1p10p",
+      "name": "84_8",
+      "typology": "cad_import",
+      "footprint": {
+        "points": [
+          {
+            "x": 13.661,
+            "y": 0
+          },
+          {
+            "x": 0,
+            "y": 13.661
+          },
+          {
+            "x": 8.637,
+            "y": 22.3
+          },
+          {
+            "x": 10.562,
+            "y": 22.3
+          },
+          {
+            "x": 10.562,
+            "y": 26.1
+          },
+          {
+            "x": 8.637,
+            "y": 26.101
+          },
+          {
+            "x": 0,
+            "y": 34.739
+          },
+          {
+            "x": 13.661,
+            "y": 48.401
+          },
+          {
+            "x": 22.3,
+            "y": 39.764
+          },
+          {
+            "x": 22.3,
+            "y": 37.839
+          },
+          {
+            "x": 26.1,
+            "y": 37.839
+          },
+          {
+            "x": 26.1,
+            "y": 39.763
+          },
+          {
+            "x": 34.739,
+            "y": 48.401
+          },
+          {
+            "x": 48.4,
+            "y": 34.739
+          },
+          {
+            "x": 39.763,
+            "y": 26.101
+          },
+          {
+            "x": 37.839,
+            "y": 26.1
+          },
+          {
+            "x": 37.839,
+            "y": 22.3
+          },
+          {
+            "x": 39.763,
+            "y": 22.3
+          },
+          {
+            "x": 48.4,
+            "y": 13.661
+          },
+          {
+            "x": 34.739,
+            "y": 0
+          },
+          {
+            "x": 26.1,
+            "y": 8.637
+          },
+          {
+            "x": 26.1,
+            "y": 10.562
+          },
+          {
+            "x": 22.3,
+            "y": 10.562
+          },
+          {
+            "x": 22.3,
+            "y": 8.637
+          }
+        ]
+      },
+      "unitBoxes": [
+        {
+          "id": "u1",
+          "xM": 2.121,
+          "yM": 7.891,
+          "widthM": 12.659,
+          "depthM": 16.309
+        },
+        {
+          "id": "u2",
+          "xM": 7.891,
+          "yM": 2.121,
+          "widthM": 16.309,
+          "depthM": 12.659
+        },
+        {
+          "id": "u3",
+          "xM": 24.2,
+          "yM": 2.122,
+          "widthM": 16.309,
+          "depthM": 12.659
+        },
+        {
+          "id": "u4",
+          "xM": 33.62,
+          "yM": 7.891,
+          "widthM": 12.659,
+          "depthM": 16.309
+        },
+        {
+          "id": "u5",
+          "xM": 33.62,
+          "yM": 24.2,
+          "widthM": 12.659,
+          "depthM": 16.309
+        },
+        {
+          "id": "u6",
+          "xM": 24.2,
+          "yM": 33.62,
+          "widthM": 16.309,
+          "depthM": 12.659
+        },
+        {
+          "id": "u7",
+          "xM": 7.891,
+          "yM": 33.621,
+          "widthM": 16.309,
+          "depthM": 12.658
+        },
+        {
+          "id": "u8",
+          "xM": 2.121,
+          "yM": 24.2,
+          "widthM": 12.659,
+          "depthM": 16.309
+        }
+      ],
+      "coreBoxes": [
+        {
+          "id": "core1",
+          "xM": 17.001,
+          "yM": 18.132,
+          "widthM": 14.4,
+          "depthM": 13.5
+        }
+      ],
+      "unitShapes": [
+        {
+          "points": [
+            {
+              "x": 10.91,
+              "y": 20.85
+            },
+            {
+              "x": 9.239,
+              "y": 20.85
+            },
+            {
+              "x": 7.255,
+              "y": 18.866
+            },
+            {
+              "x": 7.68,
+              "y": 18.443
+            },
+            {
+              "x": 6.406,
+              "y": 17.169
+            },
+            {
+              "x": 6.017,
+              "y": 17.557
+            },
+            {
+              "x": 2.121,
+              "y": 13.661
+            },
+            {
+              "x": 7.891,
+              "y": 7.891
+            },
+            {
+              "x": 12.466,
+              "y": 12.466
+            },
+            {
+              "x": 11.065,
+              "y": 13.867
+            },
+            {
+              "x": 14.684,
+              "y": 17.487
+            },
+            {
+              "x": 13.369,
+              "y": 18.803
+            },
+            {
+              "x": 14.78,
+              "y": 20.215
+            },
+            {
+              "x": 14.78,
+              "y": 24.2
+            },
+            {
+              "x": 12.059,
+              "y": 24.2
+            },
+            {
+              "x": 12.06,
+              "y": 22.1
+            },
+            {
+              "x": 10.91,
+              "y": 22.1
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 20.85,
+              "y": 10.91
+            },
+            {
+              "x": 20.85,
+              "y": 9.239
+            },
+            {
+              "x": 18.866,
+              "y": 7.255
+            },
+            {
+              "x": 18.443,
+              "y": 7.681
+            },
+            {
+              "x": 17.169,
+              "y": 6.406
+            },
+            {
+              "x": 17.557,
+              "y": 6.018
+            },
+            {
+              "x": 13.661,
+              "y": 2.121
+            },
+            {
+              "x": 7.891,
+              "y": 7.891
+            },
+            {
+              "x": 12.466,
+              "y": 12.466
+            },
+            {
+              "x": 13.867,
+              "y": 11.065
+            },
+            {
+              "x": 17.487,
+              "y": 14.684
+            },
+            {
+              "x": 18.803,
+              "y": 13.369
+            },
+            {
+              "x": 20.215,
+              "y": 14.78
+            },
+            {
+              "x": 24.2,
+              "y": 14.78
+            },
+            {
+              "x": 24.2,
+              "y": 12.06
+            },
+            {
+              "x": 22.1,
+              "y": 12.06
+            },
+            {
+              "x": 22.1,
+              "y": 10.91
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 27.55,
+              "y": 10.91
+            },
+            {
+              "x": 27.551,
+              "y": 9.239
+            },
+            {
+              "x": 29.535,
+              "y": 7.255
+            },
+            {
+              "x": 29.958,
+              "y": 7.681
+            },
+            {
+              "x": 31.232,
+              "y": 6.407
+            },
+            {
+              "x": 30.843,
+              "y": 6.018
+            },
+            {
+              "x": 34.739,
+              "y": 2.122
+            },
+            {
+              "x": 40.509,
+              "y": 7.891
+            },
+            {
+              "x": 35.934,
+              "y": 12.466
+            },
+            {
+              "x": 34.533,
+              "y": 11.065
+            },
+            {
+              "x": 30.914,
+              "y": 14.684
+            },
+            {
+              "x": 29.597,
+              "y": 13.369
+            },
+            {
+              "x": 28.185,
+              "y": 14.78
+            },
+            {
+              "x": 24.2,
+              "y": 14.781
+            },
+            {
+              "x": 24.2,
+              "y": 12.06
+            },
+            {
+              "x": 26.3,
+              "y": 12.06
+            },
+            {
+              "x": 26.3,
+              "y": 10.91
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 37.49,
+              "y": 20.85
+            },
+            {
+              "x": 39.161,
+              "y": 20.85
+            },
+            {
+              "x": 41.145,
+              "y": 18.866
+            },
+            {
+              "x": 40.72,
+              "y": 18.443
+            },
+            {
+              "x": 41.994,
+              "y": 17.169
+            },
+            {
+              "x": 42.383,
+              "y": 17.557
+            },
+            {
+              "x": 46.279,
+              "y": 13.661
+            },
+            {
+              "x": 40.509,
+              "y": 7.891
+            },
+            {
+              "x": 35.934,
+              "y": 12.466
+            },
+            {
+              "x": 37.335,
+              "y": 13.867
+            },
+            {
+              "x": 33.716,
+              "y": 17.487
+            },
+            {
+              "x": 35.031,
+              "y": 18.803
+            },
+            {
+              "x": 33.62,
+              "y": 20.215
+            },
+            {
+              "x": 33.62,
+              "y": 24.2
+            },
+            {
+              "x": 36.341,
+              "y": 24.2
+            },
+            {
+              "x": 36.34,
+              "y": 22.1
+            },
+            {
+              "x": 37.49,
+              "y": 22.1
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 37.49,
+              "y": 27.551
+            },
+            {
+              "x": 39.161,
+              "y": 27.551
+            },
+            {
+              "x": 41.145,
+              "y": 29.535
+            },
+            {
+              "x": 40.72,
+              "y": 29.958
+            },
+            {
+              "x": 41.994,
+              "y": 31.232
+            },
+            {
+              "x": 42.383,
+              "y": 30.843
+            },
+            {
+              "x": 46.279,
+              "y": 34.739
+            },
+            {
+              "x": 40.509,
+              "y": 40.509
+            },
+            {
+              "x": 35.934,
+              "y": 35.935
+            },
+            {
+              "x": 37.335,
+              "y": 34.534
+            },
+            {
+              "x": 33.716,
+              "y": 30.914
+            },
+            {
+              "x": 35.031,
+              "y": 29.597
+            },
+            {
+              "x": 33.62,
+              "y": 28.186
+            },
+            {
+              "x": 33.62,
+              "y": 24.2
+            },
+            {
+              "x": 36.341,
+              "y": 24.2
+            },
+            {
+              "x": 36.34,
+              "y": 26.301
+            },
+            {
+              "x": 37.49,
+              "y": 26.301
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 27.55,
+              "y": 37.49
+            },
+            {
+              "x": 27.551,
+              "y": 39.161
+            },
+            {
+              "x": 29.535,
+              "y": 41.145
+            },
+            {
+              "x": 29.958,
+              "y": 40.72
+            },
+            {
+              "x": 31.232,
+              "y": 41.994
+            },
+            {
+              "x": 30.843,
+              "y": 42.383
+            },
+            {
+              "x": 34.739,
+              "y": 46.279
+            },
+            {
+              "x": 40.509,
+              "y": 40.509
+            },
+            {
+              "x": 35.934,
+              "y": 35.935
+            },
+            {
+              "x": 34.533,
+              "y": 37.336
+            },
+            {
+              "x": 31.422,
+              "y": 34.225
+            },
+            {
+              "x": 30.914,
+              "y": 33.716
+            },
+            {
+              "x": 29.597,
+              "y": 35.031
+            },
+            {
+              "x": 28.185,
+              "y": 33.62
+            },
+            {
+              "x": 24.2,
+              "y": 33.62
+            },
+            {
+              "x": 24.2,
+              "y": 36.341
+            },
+            {
+              "x": 26.3,
+              "y": 36.34
+            },
+            {
+              "x": 26.3,
+              "y": 37.491
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 20.85,
+              "y": 37.491
+            },
+            {
+              "x": 20.85,
+              "y": 39.162
+            },
+            {
+              "x": 18.866,
+              "y": 41.146
+            },
+            {
+              "x": 18.443,
+              "y": 40.72
+            },
+            {
+              "x": 17.169,
+              "y": 41.994
+            },
+            {
+              "x": 17.557,
+              "y": 42.383
+            },
+            {
+              "x": 13.661,
+              "y": 46.279
+            },
+            {
+              "x": 7.891,
+              "y": 40.509
+            },
+            {
+              "x": 12.466,
+              "y": 35.935
+            },
+            {
+              "x": 13.867,
+              "y": 37.336
+            },
+            {
+              "x": 17.487,
+              "y": 33.717
+            },
+            {
+              "x": 18.803,
+              "y": 35.032
+            },
+            {
+              "x": 20.215,
+              "y": 33.621
+            },
+            {
+              "x": 24.2,
+              "y": 33.621
+            },
+            {
+              "x": 24.2,
+              "y": 36.341
+            },
+            {
+              "x": 22.1,
+              "y": 36.341
+            },
+            {
+              "x": 22.1,
+              "y": 37.491
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 10.91,
+              "y": 27.551
+            },
+            {
+              "x": 9.239,
+              "y": 27.551
+            },
+            {
+              "x": 7.255,
+              "y": 29.535
+            },
+            {
+              "x": 7.68,
+              "y": 29.958
+            },
+            {
+              "x": 6.406,
+              "y": 31.232
+            },
+            {
+              "x": 6.017,
+              "y": 30.843
+            },
+            {
+              "x": 2.121,
+              "y": 34.739
+            },
+            {
+              "x": 7.891,
+              "y": 40.509
+            },
+            {
+              "x": 12.466,
+              "y": 35.935
+            },
+            {
+              "x": 11.065,
+              "y": 34.534
+            },
+            {
+              "x": 14.684,
+              "y": 30.914
+            },
+            {
+              "x": 13.369,
+              "y": 29.597
+            },
+            {
+              "x": 14.78,
+              "y": 28.186
+            },
+            {
+              "x": 14.78,
+              "y": 24.2
+            },
+            {
+              "x": 12.059,
+              "y": 24.2
+            },
+            {
+              "x": 12.06,
+              "y": 26.301
+            },
+            {
+              "x": 10.91,
+              "y": 26.301
+            }
+          ]
+        }
+      ],
+      "coreShapes": [
+        {
+          "points": [
+            {
+              "x": 31.401,
+              "y": 18.132
+            },
+            {
+              "x": 17.001,
+              "y": 18.132
+            },
+            {
+              "x": 17.001,
+              "y": 31.632
+            },
+            {
+              "x": 31.401,
+              "y": 31.632
+            }
+          ]
+        }
+      ],
+      "unitsPerTypicalFloor": 8,
+      "unitSlots": [
+        {
+          "exclusiveAreaSqm": 84,
+          "countPerFloor": 8
+        }
+      ],
+      "farIncludedAreaPerTypicalFloorM2": 971.187,
+      "grossAreaPerTypicalFloorM2": 1510.335,
+      "supplyAreaPerTypicalFloorM2": 776.787,
+      "footprintAreaM2": 1510.335,
+      "floorHeightM": 2.9,
+      "minFloors": 5,
+      "maxFloors": 200,
+      "allowedRotationsDeg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "allowMirror": true,
+      "origin": {
+        "sourceId": "1b73f4a844e0e197",
+        "sourceName": "samples2.dxf"
+      }
+    },
+    {
+      "id": "cad-mtb3b913",
+      "name": "120-84_2-75_2-59",
+      "typology": "cad_import",
+      "footprint": {
+        "points": [
+          {
+            "x": 26.51,
+            "y": 48.26
+          },
+          {
+            "x": 16.44,
+            "y": 48.26
+          },
+          {
+            "x": 16.44,
+            "y": 36.98
+          },
+          {
+            "x": 12.76,
+            "y": 36.98
+          },
+          {
+            "x": 12.76,
+            "y": 38.48
+          },
+          {
+            "x": 6.95,
+            "y": 38.48
+          },
+          {
+            "x": 6.95,
+            "y": 19.8
+          },
+          {
+            "x": 0,
+            "y": 19.8
+          },
+          {
+            "x": 0,
+            "y": 11.33
+          },
+          {
+            "x": 13.28,
+            "y": 11.33
+          },
+          {
+            "x": 13.28,
+            "y": 12.34
+          },
+          {
+            "x": 14.47,
+            "y": 12.34
+          },
+          {
+            "x": 14.47,
+            "y": 11.34
+          },
+          {
+            "x": 18.04,
+            "y": 11.34
+          },
+          {
+            "x": 18.04,
+            "y": 8.81
+          },
+          {
+            "x": 20.62,
+            "y": 8.81
+          },
+          {
+            "x": 20.62,
+            "y": 0
+          },
+          {
+            "x": 29.39,
+            "y": 0
+          },
+          {
+            "x": 29.39,
+            "y": 10.33
+          },
+          {
+            "x": 46.23,
+            "y": 10.33
+          },
+          {
+            "x": 46.23,
+            "y": 19.8
+          },
+          {
+            "x": 38.58,
+            "y": 19.8
+          },
+          {
+            "x": 38.58,
+            "y": 38.48
+          },
+          {
+            "x": 32.77,
+            "y": 38.48
+          },
+          {
+            "x": 32.77,
+            "y": 36.98
+          },
+          {
+            "x": 26.51,
+            "y": 36.98
+          }
+        ]
+      },
+      "unitBoxes": [
+        {
+          "id": "u1",
+          "xM": 1.5,
+          "yM": 12.83,
+          "widthM": 12.97,
+          "depthM": 9.07
+        },
+        {
+          "id": "u2",
+          "xM": 8.73,
+          "yM": 21.9,
+          "widthM": 7.71,
+          "depthM": 15.08
+        },
+        {
+          "id": "u3",
+          "xM": 16.44,
+          "yM": 30.59,
+          "widthM": 12.65,
+          "depthM": 16.17
+        },
+        {
+          "id": "u4",
+          "xM": 29.09,
+          "yM": 21.9,
+          "widthM": 7.71,
+          "depthM": 15.08
+        },
+        {
+          "id": "u5",
+          "xM": 31.06,
+          "yM": 11.83,
+          "widthM": 13.67,
+          "depthM": 10.07
+        },
+        {
+          "id": "u6",
+          "xM": 18.04,
+          "yM": 1.5,
+          "widthM": 11.35,
+          "depthM": 12.28
+        }
+      ],
+      "coreBoxes": [
+        {
+          "id": "core1",
+          "xM": 23.705,
+          "yM": 26.89,
+          "widthM": 5.385,
+          "depthM": 3.7
+        },
+        {
+          "id": "core2",
+          "xM": 11.125,
+          "yM": 17.98,
+          "widthM": 3.345,
+          "depthM": 3.92
+        },
+        {
+          "id": "core3",
+          "xM": 10.465,
+          "yM": 17.98,
+          "widthM": 0.66,
+          "depthM": 1.575
+        },
+        {
+          "id": "core4",
+          "xM": 14.47,
+          "yM": 15.38,
+          "widthM": 9.52,
+          "depthM": 9.91
+        },
+        {
+          "id": "core5",
+          "xM": 31.06,
+          "yM": 17.98,
+          "widthM": 3.345,
+          "depthM": 3.92
+        },
+        {
+          "id": "core6",
+          "xM": 25.89,
+          "yM": 15.38,
+          "widthM": 5.17,
+          "depthM": 9.91
+        },
+        {
+          "id": "core7",
+          "xM": 34.405,
+          "yM": 17.98,
+          "widthM": 0.66,
+          "depthM": 1.575
+        }
+      ],
+      "unitShapes": [
+        {
+          "points": [
+            {
+              "x": 8.45,
+              "y": 21.9
+            },
+            {
+              "x": 8.45,
+              "y": 18.3
+            },
+            {
+              "x": 1.5,
+              "y": 18.3
+            },
+            {
+              "x": 1.5,
+              "y": 12.83
+            },
+            {
+              "x": 14.47,
+              "y": 12.83
+            },
+            {
+              "x": 14.47,
+              "y": 17.98
+            },
+            {
+              "x": 10.465,
+              "y": 17.98
+            },
+            {
+              "x": 10.465,
+              "y": 19.555
+            },
+            {
+              "x": 11.125,
+              "y": 19.555
+            },
+            {
+              "x": 11.125,
+              "y": 21.9
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 8.73,
+              "y": 21.9
+            },
+            {
+              "x": 8.73,
+              "y": 36.98
+            },
+            {
+              "x": 12.76,
+              "y": 36.98
+            },
+            {
+              "x": 12.76,
+              "y": 35.48
+            },
+            {
+              "x": 16.44,
+              "y": 35.48
+            },
+            {
+              "x": 16.44,
+              "y": 27.8
+            },
+            {
+              "x": 14.47,
+              "y": 27.8
+            },
+            {
+              "x": 14.47,
+              "y": 21.9
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 17.94,
+              "y": 46.76
+            },
+            {
+              "x": 25.01,
+              "y": 46.76
+            },
+            {
+              "x": 25.01,
+              "y": 35.375
+            },
+            {
+              "x": 29.09,
+              "y": 35.375
+            },
+            {
+              "x": 29.09,
+              "y": 30.59
+            },
+            {
+              "x": 16.44,
+              "y": 30.59
+            },
+            {
+              "x": 16.44,
+              "y": 36.98
+            },
+            {
+              "x": 17.94,
+              "y": 36.98
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 36.8,
+              "y": 21.9
+            },
+            {
+              "x": 36.8,
+              "y": 36.98
+            },
+            {
+              "x": 32.77,
+              "y": 36.98
+            },
+            {
+              "x": 32.77,
+              "y": 35.48
+            },
+            {
+              "x": 29.09,
+              "y": 35.48
+            },
+            {
+              "x": 29.09,
+              "y": 27.8
+            },
+            {
+              "x": 31.06,
+              "y": 27.8
+            },
+            {
+              "x": 31.06,
+              "y": 21.9
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 37.08,
+              "y": 21.9
+            },
+            {
+              "x": 37.08,
+              "y": 18.3
+            },
+            {
+              "x": 44.73,
+              "y": 18.3
+            },
+            {
+              "x": 44.73,
+              "y": 11.83
+            },
+            {
+              "x": 31.06,
+              "y": 11.83
+            },
+            {
+              "x": 31.06,
+              "y": 17.98
+            },
+            {
+              "x": 35.065,
+              "y": 17.98
+            },
+            {
+              "x": 35.065,
+              "y": 19.555
+            },
+            {
+              "x": 34.405,
+              "y": 19.555
+            },
+            {
+              "x": 34.405,
+              "y": 21.9
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 22.12,
+              "y": 1.5
+            },
+            {
+              "x": 22.12,
+              "y": 10.31
+            },
+            {
+              "x": 18.04,
+              "y": 10.31
+            },
+            {
+              "x": 18.04,
+              "y": 13.78
+            },
+            {
+              "x": 22.39,
+              "y": 13.78
+            },
+            {
+              "x": 22.39,
+              "y": 11.89
+            },
+            {
+              "x": 23.99,
+              "y": 11.89
+            },
+            {
+              "x": 23.99,
+              "y": 13.78
+            },
+            {
+              "x": 29.39,
+              "y": 13.78
+            },
+            {
+              "x": 29.39,
+              "y": 10.33
+            },
+            {
+              "x": 27.89,
+              "y": 10.33
+            },
+            {
+              "x": 27.89,
+              "y": 1.5
+            }
+          ]
+        }
+      ],
+      "coreShapes": [
+        {
+          "points": [
+            {
+              "x": 23.705,
+              "y": 26.89
+            },
+            {
+              "x": 23.705,
+              "y": 30.59
+            },
+            {
+              "x": 29.09,
+              "y": 30.59
+            },
+            {
+              "x": 29.09,
+              "y": 26.89
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 11.125,
+              "y": 21.9
+            },
+            {
+              "x": 14.47,
+              "y": 21.9
+            },
+            {
+              "x": 14.47,
+              "y": 17.98
+            },
+            {
+              "x": 11.125,
+              "y": 17.98
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 10.465,
+              "y": 19.555
+            },
+            {
+              "x": 11.125,
+              "y": 19.555
+            },
+            {
+              "x": 11.125,
+              "y": 17.98
+            },
+            {
+              "x": 10.465,
+              "y": 17.98
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 14.47,
+              "y": 25.29
+            },
+            {
+              "x": 23.99,
+              "y": 25.29
+            },
+            {
+              "x": 23.99,
+              "y": 15.38
+            },
+            {
+              "x": 14.47,
+              "y": 15.38
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 31.06,
+              "y": 21.9
+            },
+            {
+              "x": 34.405,
+              "y": 21.9
+            },
+            {
+              "x": 34.405,
+              "y": 17.98
+            },
+            {
+              "x": 31.06,
+              "y": 17.98
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 25.89,
+              "y": 25.29
+            },
+            {
+              "x": 31.06,
+              "y": 25.29
+            },
+            {
+              "x": 31.06,
+              "y": 15.38
+            },
+            {
+              "x": 25.89,
+              "y": 15.38
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 34.405,
+              "y": 19.555
+            },
+            {
+              "x": 35.065,
+              "y": 19.555
+            },
+            {
+              "x": 35.065,
+              "y": 17.98
+            },
+            {
+              "x": 34.405,
+              "y": 17.98
+            }
+          ]
+        }
+      ],
+      "unitsPerTypicalFloor": 6,
+      "unitSlots": [
+        {
+          "exclusiveAreaSqm": 120,
+          "countPerFloor": 1
+        },
+        {
+          "exclusiveAreaSqm": 84,
+          "countPerFloor": 2
+        },
+        {
+          "exclusiveAreaSqm": 74,
+          "countPerFloor": 2
+        },
+        {
+          "exclusiveAreaSqm": 59,
+          "countPerFloor": 1
+        }
+      ],
+      "farIncludedAreaPerTypicalFloorM2": 797.078,
+      "grossAreaPerTypicalFloorM2": 1187.459,
+      "supplyAreaPerTypicalFloorM2": 603.272,
+      "footprintAreaM2": 1187.459,
+      "floorHeightM": 2.9,
+      "minFloors": 5,
+      "maxFloors": 200,
+      "allowedRotationsDeg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "allowMirror": true,
+      "origin": {
+        "sourceId": "77c66a14874d8a83",
+        "sourceName": "2.dxf"
+      }
+    },
+    {
+      "id": "cad-mtb3dkv8",
+      "name": "84_5",
+      "typology": "cad_import",
+      "footprint": {
+        "points": [
+          {
+            "x": 23.901,
+            "y": 3.962
+          },
+          {
+            "x": 23.901,
+            "y": 6.449
+          },
+          {
+            "x": 28.935,
+            "y": 1.414
+          },
+          {
+            "x": 29.642,
+            "y": 2.121
+          },
+          {
+            "x": 31.764,
+            "y": 0
+          },
+          {
+            "x": 38.764,
+            "y": 7
+          },
+          {
+            "x": 31.609,
+            "y": 14.156
+          },
+          {
+            "x": 35.423,
+            "y": 17.97
+          },
+          {
+            "x": 34.363,
+            "y": 19.031
+          },
+          {
+            "x": 35.424,
+            "y": 20.091
+          },
+          {
+            "x": 20.443,
+            "y": 35.08
+          },
+          {
+            "x": 19.382,
+            "y": 34.019
+          },
+          {
+            "x": 18.321,
+            "y": 35.08
+          },
+          {
+            "x": 3.34,
+            "y": 20.091
+          },
+          {
+            "x": 4.401,
+            "y": 19.031
+          },
+          {
+            "x": 3.341,
+            "y": 17.97
+          },
+          {
+            "x": 7.155,
+            "y": 14.156
+          },
+          {
+            "x": 0,
+            "y": 7
+          },
+          {
+            "x": 7,
+            "y": 0
+          },
+          {
+            "x": 9.122,
+            "y": 2.121
+          },
+          {
+            "x": 9.829,
+            "y": 1.414
+          },
+          {
+            "x": 14.863,
+            "y": 6.449
+          },
+          {
+            "x": 14.863,
+            "y": 3.962
+          }
+        ]
+      },
+      "unitBoxes": [
+        {
+          "id": "u1",
+          "xM": 4.401,
+          "yM": 12.456,
+          "widthM": 13.012,
+          "depthM": 14.002
+        },
+        {
+          "id": "u2",
+          "xM": 11.821,
+          "yM": 20.874,
+          "widthM": 15.118,
+          "depthM": 13.145
+        },
+        {
+          "id": "u3",
+          "xM": 21.351,
+          "yM": 12.456,
+          "widthM": 13.012,
+          "depthM": 14.002
+        },
+        {
+          "id": "u4",
+          "xM": 23.901,
+          "yM": 1.061,
+          "widthM": 13.802,
+          "depthM": 13.091
+        },
+        {
+          "id": "u5",
+          "xM": 1.061,
+          "yM": 1.061,
+          "widthM": 13.802,
+          "depthM": 13.091
+        }
+      ],
+      "coreBoxes": [
+        {
+          "id": "core1",
+          "xM": 10.979,
+          "yM": 3.962,
+          "widthM": 16.808,
+          "depthM": 20.25
+        }
+      ],
+      "unitShapes": [
+        {
+          "points": [
+            {
+              "x": 13.437,
+              "y": 16.896
+            },
+            {
+              "x": 14.426,
+              "y": 15.906
+            },
+            {
+              "x": 10.979,
+              "y": 12.456
+            },
+            {
+              "x": 4.401,
+              "y": 19.03
+            },
+            {
+              "x": 11.825,
+              "y": 26.458
+            },
+            {
+              "x": 17.413,
+              "y": 20.874
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 21.351,
+              "y": 20.874
+            },
+            {
+              "x": 18.015,
+              "y": 24.212
+            },
+            {
+              "x": 16.041,
+              "y": 22.24
+            },
+            {
+              "x": 11.821,
+              "y": 26.462
+            },
+            {
+              "x": 19.382,
+              "y": 34.019
+            },
+            {
+              "x": 26.939,
+              "y": 26.458
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 26.655,
+              "y": 15.567
+            },
+            {
+              "x": 25.666,
+              "y": 14.577
+            },
+            {
+              "x": 27.785,
+              "y": 12.456
+            },
+            {
+              "x": 34.363,
+              "y": 19.03
+            },
+            {
+              "x": 26.939,
+              "y": 26.458
+            },
+            {
+              "x": 21.351,
+              "y": 20.874
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 29.483,
+              "y": 14.152
+            },
+            {
+              "x": 23.901,
+              "y": 8.57
+            },
+            {
+              "x": 29.996,
+              "y": 2.475
+            },
+            {
+              "x": 30.703,
+              "y": 3.182
+            },
+            {
+              "x": 32.824,
+              "y": 1.061
+            },
+            {
+              "x": 37.703,
+              "y": 5.94
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 9.281,
+              "y": 14.152
+            },
+            {
+              "x": 14.863,
+              "y": 8.57
+            },
+            {
+              "x": 8.768,
+              "y": 2.475
+            },
+            {
+              "x": 8.061,
+              "y": 3.182
+            },
+            {
+              "x": 5.94,
+              "y": 1.061
+            },
+            {
+              "x": 1.061,
+              "y": 5.94
+            }
+          ]
+        }
+      ],
+      "coreShapes": [
+        {
+          "points": [
+            {
+              "x": 18.015,
+              "y": 24.212
+            },
+            {
+              "x": 26.659,
+              "y": 15.572
+            },
+            {
+              "x": 25.665,
+              "y": 14.578
+            },
+            {
+              "x": 27.787,
+              "y": 12.456
+            },
+            {
+              "x": 23.901,
+              "y": 8.57
+            },
+            {
+              "x": 23.901,
+              "y": 3.962
+            },
+            {
+              "x": 14.863,
+              "y": 3.962
+            },
+            {
+              "x": 14.863,
+              "y": 8.57
+            },
+            {
+              "x": 10.979,
+              "y": 12.456
+            },
+            {
+              "x": 14.428,
+              "y": 15.904
+            },
+            {
+              "x": 13.437,
+              "y": 16.896
+            },
+            {
+              "x": 17.413,
+              "y": 20.874
+            },
+            {
+              "x": 16.044,
+              "y": 22.243
+            }
+          ]
+        }
+      ],
+      "unitsPerTypicalFloor": 5,
+      "unitSlots": [
+        {
+          "exclusiveAreaSqm": 84,
+          "countPerFloor": 5
+        }
+      ],
+      "farIncludedAreaPerTypicalFloorM2": 647.73,
+      "grossAreaPerTypicalFloorM2": 794.995,
+      "supplyAreaPerTypicalFloorM2": 455.571,
+      "footprintAreaM2": 794.995,
+      "floorHeightM": 2.9,
+      "minFloors": 5,
+      "maxFloors": 200,
+      "allowedRotationsDeg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "allowMirror": true,
+      "origin": {
+        "sourceId": "f1a1d1f213d06624",
+        "sourceName": "3.dxf"
+      }
+    },
+    {
+      "id": "cad-mtb3g0bd",
+      "name": "84_6",
+      "typology": "cad_import",
+      "footprint": {
+        "points": [
+          {
+            "x": 37.859,
+            "y": 19.069
+          },
+          {
+            "x": 33.707,
+            "y": 14.917
+          },
+          {
+            "x": 39.013,
+            "y": 9.611
+          },
+          {
+            "x": 37.952,
+            "y": 8.55
+          },
+          {
+            "x": 39.013,
+            "y": 7.489
+          },
+          {
+            "x": 31.524,
+            "y": 0
+          },
+          {
+            "x": 30.463,
+            "y": 1.061
+          },
+          {
+            "x": 29.399,
+            "y": 0.004
+          },
+          {
+            "x": 24.252,
+            "y": 5.188
+          },
+          {
+            "x": 14.761,
+            "y": 5.188
+          },
+          {
+            "x": 9.614,
+            "y": 0.004
+          },
+          {
+            "x": 8.55,
+            "y": 1.061
+          },
+          {
+            "x": 7.489,
+            "y": 0
+          },
+          {
+            "x": 0,
+            "y": 7.489
+          },
+          {
+            "x": 1.061,
+            "y": 8.55
+          },
+          {
+            "x": 0,
+            "y": 9.611
+          },
+          {
+            "x": 5.306,
+            "y": 14.917
+          },
+          {
+            "x": 1.154,
+            "y": 19.069
+          },
+          {
+            "x": 2.215,
+            "y": 20.13
+          },
+          {
+            "x": 1.154,
+            "y": 21.19
+          },
+          {
+            "x": 15.231,
+            "y": 35.267
+          },
+          {
+            "x": 23.782,
+            "y": 35.267
+          },
+          {
+            "x": 37.859,
+            "y": 21.19
+          },
+          {
+            "x": 36.798,
+            "y": 20.13
+          }
+        ]
+      },
+      "unitBoxes": [
+        {
+          "id": "u1",
+          "xM": 24.837,
+          "yM": 1.061,
+          "widthM": 13.115,
+          "depthM": 13.856
+        },
+        {
+          "id": "u2",
+          "xM": 1.061,
+          "yM": 1.061,
+          "widthM": 13.116,
+          "depthM": 13.856
+        },
+        {
+          "id": "u3",
+          "xM": 8.484,
+          "yM": 21.187,
+          "widthM": 11.023,
+          "depthM": 12.58
+        },
+        {
+          "id": "u4",
+          "xM": 19.507,
+          "yM": 21.187,
+          "widthM": 11.022,
+          "depthM": 12.58
+        },
+        {
+          "id": "u5",
+          "xM": 2.215,
+          "yM": 12.917,
+          "widthM": 11.922,
+          "depthM": 13.481
+        },
+        {
+          "id": "u6",
+          "xM": 24.877,
+          "yM": 12.917,
+          "widthM": 11.921,
+          "depthM": 13.481
+        }
+      ],
+      "coreBoxes": [
+        {
+          "id": "core1",
+          "xM": 10.783,
+          "yM": 6.688,
+          "widthM": 17.447,
+          "depthM": 16.499
+        }
+      ],
+      "unitShapes": [
+        {
+          "points": [
+            {
+              "x": 24.837,
+              "y": 6.688
+            },
+            {
+              "x": 24.837,
+              "y": 9.38
+            },
+            {
+              "x": 26.048,
+              "y": 9.38
+            },
+            {
+              "x": 31.585,
+              "y": 14.917
+            },
+            {
+              "x": 37.952,
+              "y": 8.55
+            },
+            {
+              "x": 30.463,
+              "y": 1.061
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 14.177,
+              "y": 6.688
+            },
+            {
+              "x": 14.177,
+              "y": 9.38
+            },
+            {
+              "x": 12.965,
+              "y": 9.38
+            },
+            {
+              "x": 7.428,
+              "y": 14.917
+            },
+            {
+              "x": 1.061,
+              "y": 8.55
+            },
+            {
+              "x": 8.55,
+              "y": 1.061
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 19.507,
+              "y": 33.767
+            },
+            {
+              "x": 15.853,
+              "y": 33.767
+            },
+            {
+              "x": 8.484,
+              "y": 26.398
+            },
+            {
+              "x": 13.695,
+              "y": 21.187
+            },
+            {
+              "x": 15.982,
+              "y": 21.187
+            },
+            {
+              "x": 15.982,
+              "y": 23.187
+            },
+            {
+              "x": 19.507,
+              "y": 23.187
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 19.507,
+              "y": 33.767
+            },
+            {
+              "x": 23.16,
+              "y": 33.767
+            },
+            {
+              "x": 30.529,
+              "y": 26.398
+            },
+            {
+              "x": 25.318,
+              "y": 21.187
+            },
+            {
+              "x": 23.032,
+              "y": 21.187
+            },
+            {
+              "x": 23.032,
+              "y": 23.187
+            },
+            {
+              "x": 19.507,
+              "y": 23.187
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 8.484,
+              "y": 26.398
+            },
+            {
+              "x": 2.215,
+              "y": 20.13
+            },
+            {
+              "x": 9.427,
+              "y": 12.917
+            },
+            {
+              "x": 14.137,
+              "y": 17.627
+            },
+            {
+              "x": 14.137,
+              "y": 20.746
+            }
+          ]
+        },
+        {
+          "points": [
+            {
+              "x": 30.529,
+              "y": 26.398
+            },
+            {
+              "x": 36.798,
+              "y": 20.13
+            },
+            {
+              "x": 29.586,
+              "y": 12.917
+            },
+            {
+              "x": 24.877,
+              "y": 17.627
+            },
+            {
+              "x": 24.877,
+              "y": 20.746
+            }
+          ]
+        }
+      ],
+      "coreShapes": [
+        {
+          "points": [
+            {
+              "x": 26.816,
+              "y": 10.148
+            },
+            {
+              "x": 24.877,
+              "y": 12.087
+            },
+            {
+              "x": 24.877,
+              "y": 6.688
+            },
+            {
+              "x": 14.177,
+              "y": 6.688
+            },
+            {
+              "x": 14.177,
+              "y": 12.087
+            },
+            {
+              "x": 12.197,
+              "y": 10.148
+            },
+            {
+              "x": 10.783,
+              "y": 11.562
+            },
+            {
+              "x": 12.658,
+              "y": 13.437
+            },
+            {
+              "x": 11.303,
+              "y": 14.793
+            },
+            {
+              "x": 12.717,
+              "y": 16.207
+            },
+            {
+              "x": 14.137,
+              "y": 14.787
+            },
+            {
+              "x": 14.177,
+              "y": 21.187
+            },
+            {
+              "x": 15.982,
+              "y": 21.187
+            },
+            {
+              "x": 15.982,
+              "y": 23.187
+            },
+            {
+              "x": 23.032,
+              "y": 23.187
+            },
+            {
+              "x": 23.032,
+              "y": 21.187
+            },
+            {
+              "x": 24.877,
+              "y": 21.187
+            },
+            {
+              "x": 24.877,
+              "y": 14.787
+            },
+            {
+              "x": 26.296,
+              "y": 16.207
+            },
+            {
+              "x": 27.711,
+              "y": 14.793
+            },
+            {
+              "x": 26.355,
+              "y": 13.437
+            },
+            {
+              "x": 28.23,
+              "y": 11.562
+            }
+          ]
+        }
+      ],
+      "unitsPerTypicalFloor": 6,
+      "unitSlots": [
+        {
+          "exclusiveAreaSqm": 84,
+          "countPerFloor": 6
+        }
+      ],
+      "farIncludedAreaPerTypicalFloorM2": 740.995,
+      "grossAreaPerTypicalFloorM2": 946.541,
+      "supplyAreaPerTypicalFloorM2": 548.851,
+      "footprintAreaM2": 946.541,
+      "floorHeightM": 2.9,
+      "minFloors": 5,
+      "maxFloors": 200,
+      "allowedRotationsDeg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "allowMirror": true,
+      "origin": {
+        "sourceId": "593e24ad1431e818",
+        "sourceName": "4.dxf"
+      }
+    },
+    {
+      "id": "gen-slab_stair-2h-59x2-7sa6eu",
+      "name": "판상 계단실형 2호 · 59TY 2호",
+      "typology": "housing_slab_stair",
+      "footprint": {
+        "points": [
+          {
+            "x": 20.558465608465607,
+            "y": 0
+          },
+          {
+            "x": 20.558465608465607,
+            "y": 8.4
+          },
+          {
+            "x": 0,
+            "y": 8.4
+          },
+          {
+            "x": 0,
+            "y": 0
+          }
+        ]
+      },
+      "unitBoxes": [
+        {
+          "id": "u1",
+          "xM": 0,
+          "yM": 0,
+          "widthM": 7.804232804232804,
+          "depthM": 8.4
+        },
+        {
+          "id": "u2",
+          "xM": 12.754232804232803,
+          "yM": 0,
+          "widthM": 7.804232804232804,
+          "depthM": 8.4
+        }
+      ],
+      "coreBoxes": [
+        {
+          "id": "core1",
+          "xM": 7.804232804232804,
+          "yM": 0,
+          "widthM": 4.95,
+          "depthM": 8.4
+        }
+      ],
+      "coreParts": [
+        {
+          "coreBoxId": "core1",
+          "kind": "STAIR",
+          "label": "계단실",
+          "roles": [
+            "ESCAPE"
+          ],
+          "farExcluded": false,
+          "rect": {
+            "id": "core1-p1",
+            "xM": 7.804232804232804,
+            "yM": 0,
+            "widthM": 2.6,
+            "depthM": 4.48
+          }
+        },
+        {
+          "coreBoxId": "core1",
+          "kind": "ELEVATOR",
+          "label": "승강로 17인승",
+          "roles": [
+            "PASSENGER",
+            "FREIGHT",
+            "EMERGENCY"
+          ],
+          "farExcluded": true,
+          "rect": {
+            "id": "core1-p2",
+            "xM": 10.604232804232804,
+            "yM": 0,
+            "widthM": 2.15,
+            "depthM": 2.15
+          }
+        },
+        {
+          "coreBoxId": "core1",
+          "kind": "EPS",
+          "label": "EPS",
+          "farExcluded": true,
+          "rect": {
+            "id": "core1-p3",
+            "xM": 7.804232804232804,
+            "yM": 5.680000000000001,
+            "widthM": 1.2,
+            "depthM": 1.2
+          }
+        },
+        {
+          "coreBoxId": "core1",
+          "kind": "TPS",
+          "label": "TPS",
+          "farExcluded": true,
+          "rect": {
+            "id": "core1-p4",
+            "xM": 9.004232804232803,
+            "yM": 5.880000000000001,
+            "widthM": 1,
+            "depthM": 1
+          }
+        },
+        {
+          "coreBoxId": "core1",
+          "kind": "LOBBY",
+          "label": "승강장·부속실",
+          "farExcluded": false,
+          "rect": {
+            "id": "core1-p5",
+            "xM": 7.804232804232804,
+            "yM": 4.48,
+            "widthM": 1.2,
+            "depthM": 1.2000000000000002
+          }
+        },
+        {
+          "coreBoxId": "core1",
+          "kind": "LOBBY",
+          "label": "승강장·부속실",
+          "farExcluded": false,
+          "rect": {
+            "id": "core1-p6",
+            "xM": 9.004232804232803,
+            "yM": 4.48,
+            "widthM": 1.0000000000000002,
+            "depthM": 1.4000000000000004
+          }
+        },
+        {
+          "coreBoxId": "core1",
+          "kind": "LOBBY",
+          "label": "승강장·부속실",
+          "farExcluded": false,
+          "rect": {
+            "id": "core1-p7",
+            "xM": 10.004232804232803,
+            "yM": 4.48,
+            "widthM": 2.75,
+            "depthM": 2.4000000000000004
+          }
+        },
+        {
+          "coreBoxId": "core1",
+          "kind": "HALL",
+          "label": "전실·홀",
+          "farExcluded": false,
+          "rect": {
+            "id": "core1-p8",
+            "xM": 10.404232804232803,
+            "yM": 0,
+            "widthM": 0.20000000000000018,
+            "depthM": 4.48
+          }
+        },
+        {
+          "coreBoxId": "core1",
+          "kind": "HALL",
+          "label": "전실·홀",
+          "farExcluded": false,
+          "rect": {
+            "id": "core1-p9",
+            "xM": 10.604232804232804,
+            "yM": 2.15,
+            "widthM": 2.15,
+            "depthM": 2.3300000000000005
+          }
+        },
+        {
+          "coreBoxId": "core1",
+          "kind": "HALL",
+          "label": "전실·홀",
+          "farExcluded": false,
+          "rect": {
+            "id": "core1-h1",
+            "xM": 7.804232804232804,
+            "yM": 6.880000000000001,
+            "widthM": 1.1999999999999993,
+            "depthM": 1.5199999999999996
+          }
+        },
+        {
+          "coreBoxId": "core1",
+          "kind": "HALL",
+          "label": "전실·홀",
+          "farExcluded": false,
+          "rect": {
+            "id": "core1-h2",
+            "xM": 9.004232804232803,
+            "yM": 6.880000000000001,
+            "widthM": 1,
+            "depthM": 1.5199999999999996
+          }
+        },
+        {
+          "coreBoxId": "core1",
+          "kind": "HALL",
+          "label": "전실·홀",
+          "farExcluded": false,
+          "rect": {
+            "id": "core1-h3",
+            "xM": 10.004232804232803,
+            "yM": 6.880000000000001,
+            "widthM": 0.40000000000000036,
+            "depthM": 1.5199999999999996
+          }
+        },
+        {
+          "coreBoxId": "core1",
+          "kind": "HALL",
+          "label": "전실·홀",
+          "farExcluded": false,
+          "rect": {
+            "id": "core1-h4",
+            "xM": 10.404232804232803,
+            "yM": 6.880000000000001,
+            "widthM": 0.20000000000000107,
+            "depthM": 1.5199999999999996
+          }
+        },
+        {
+          "coreBoxId": "core1",
+          "kind": "HALL",
+          "label": "전실·홀",
+          "farExcluded": false,
+          "rect": {
+            "id": "core1-h5",
+            "xM": 10.604232804232804,
+            "yM": 6.880000000000001,
+            "widthM": 2.1499999999999986,
+            "depthM": 1.5199999999999996
+          }
+        }
+      ],
+      "corridorBoxes": [],
+      "unitsPerTypicalFloor": 2,
+      "unitSlots": [
+        {
+          "label": "59TY",
+          "exclusiveAreaSqm": 59,
+          "countPerFloor": 2
+        }
+      ],
+      "farIncludedAreaPerTypicalFloorM2": 165.63,
+      "grossAreaPerTypicalFloorM2": 172.69,
+      "supplyAreaPerTypicalFloorM2": 165.63,
+      "footprintAreaM2": 172.69,
+      "floorHeightM": 2.9,
+      "minFloors": 5,
+      "maxFloors": 200,
+      "allowedRotationsDeg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "allowMirror": true
+    }
+  ]
+}

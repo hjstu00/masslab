@@ -88,6 +88,12 @@ export function unitPlanFromDxf(text: string) {
   const outline = polys.reduce((a, b) => (area(b) > area(a) ? b : a));
   const units = polys.filter((p) => p !== outline && inside(centroid(p), outline)).length;
   const k = area(outline) > 100_000 ? 0.001 : 1;
+  const coords = alignPlan(outline, k);
+  return { coords, unitsPerFloor: Math.min(16, Math.max(1, units || 4)), area: area(coords), mm: k !== 1, units };
+}
+
+/** 동 외곽선을 엔진의 동타입처럼 원점 중심·장축 = x 로 돌려 맞추고 k 배 한다(소수 둘째 자리). 디자인키트도 같은 규칙을 쓴다. */
+export function alignPlan(outline: Pt[], k = 1): Pt[] {
   let best = { a: 0, w: 0, h: 0, cx: 0, cy: 0, box: Infinity };
   for (let d = 0; d < 180; d++) { // 외접 사각형이 가장 작은 방향 = 장축
     const r = (d * Math.PI) / 180, [c, s] = [Math.cos(r), Math.sin(r)];
@@ -96,6 +102,5 @@ export function unitPlanFromDxf(text: string) {
     if (w * h < best.box - 1e-9 && w >= h) best = { a: r, w, h, cx: (Math.max(...xs) + Math.min(...xs)) / 2, cy: (Math.max(...ys) + Math.min(...ys)) / 2, box: w * h };
   }
   const [c, s] = [Math.cos(best.a), Math.sin(best.a)];
-  const coords = outline.map(([x, y]) => [Math.round((x * c + y * s - best.cx) * k * 100) / 100, Math.round((-x * s + y * c - best.cy) * k * 100) / 100] as Pt);
-  return { coords, unitsPerFloor: Math.min(16, Math.max(1, units || 4)), area: area(coords), mm: k !== 1, units };
+  return outline.map(([x, y]) => [Math.round((x * c + y * s - best.cx) * k * 100) / 100, Math.round((-x * s + y * c - best.cy) * k * 100) / 100] as Pt);
 }

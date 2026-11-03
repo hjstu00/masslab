@@ -13,6 +13,7 @@ import { getProject, mergeParcels, saveCadFile, saveSettings, saveSite, startRun
 import { adjacentOpenParcels, CAD_CRS, OPEN_SPACE_JIMOK, ringArea, siteEdges, toLocal, toLonLat, toLonLatFrom } from "@/lib/geo";
 import { fetchCadastral } from "@/lib/report";
 import { CadPick } from "@/components/cad-pick";
+import { DesignKitPick } from "@/components/designkit-pick";
 import { PlanThumb } from "@/components/plan-thumb";
 import { largestPolygon, unitPlanFromDxf } from "@/lib/dxf-import";
 import { KINDS, SHAPES, type BuildingKind, type Settings, type Shape, type Site } from "@/lib/types";
@@ -544,7 +545,7 @@ export default function SetupPage() {
                       </div>
                     </div>
                   </div>
-                ) : <p className="text-xs text-muted">CAD 로 그린 동 평면(닫힌 폴리라인: 가장 큰 것 = 동 외곽선, 그 안의 도형 = 세대)을 올리면 기본 동타입과 함께 배치해 봅니다.</p>}
+                ) : <p className="text-xs text-muted">CAD 로 그린 동 평면(닫힌 폴리라인: 가장 큰 것 = 동 외곽선, 그 안의 도형 = 세대)을 올리거나 디자인키트에서 고르면 기본 동타입과 함께 배치해 봅니다.</p>}
                 <label className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border border-border-input px-3 text-sm font-semibold focus-within:outline-2 focus-within:outline-accent hover:bg-bg-alt">
                   동평면 DXF 불러오기
                   <input type="file" accept=".dxf" className="sr-only" onChange={async (e) => {
@@ -559,6 +560,12 @@ export default function SetupPage() {
                   }} />
                 </label>
                 <CadPick kind="unit_plan" className="ml-2" onPick={(f) => set("customPlan")({ coords: f.data.coords, unitsPerFloor: f.data.unitsPerFloor, name: f.name.slice(0, 60) })} />
+                <DesignKitPick className="ml-2" onPick={(p) => {
+                  set("customPlan")({ coords: p.coords, unitsPerFloor: p.unitsPerFloor, name: p.name });
+                  if (p.mix) set("unitMix")(p.mix); // 키트의 세대 구성을 세대타입 비율로 쓴다
+                  setMsg(undefined);
+                  setNote(`디자인키트 ‘${p.name}’: ${n1(p.area)}㎡, 층당 ${p.unitsPerFloor}세대.${p.mix ? ` 세대타입을 ${p.mix.map((m) => `${m.area}㎡ ${m.ratio}%`).join(", ")}로 바꿨습니다.` : ""}`);
+                }} />
               </div>
             </TabsContent>
             <TabsContent value="mix" className="space-y-3">

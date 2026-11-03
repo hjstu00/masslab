@@ -22,6 +22,8 @@ const URL = "http://127.0.0.1:3000"; // 개발 서버는 이 PC(127.0.0.1)에만
 
 // 웹 서버(/api/evaluate)가 엔진을 바로 부를 때 쓰는 Python. 여기서 띄우는 웹·테스트 서버가 물려받는다
 process.env.MASSLAB_PYTHON ??= VENV_PYTHON;
+// 웹 서버가 파일을 저장할 때(디자인키트 업데이트) 쓰는 소스 폴더. 런타임에 쓰면 다음 동기화 때 지워진다
+process.env.MASSLAB_SOURCE ??= SRC;
 
 const log = (m) => console.log(`[masslab] ${m}`);
 function run(cmd, args, cwd, { allowFail = false } = {}) {
