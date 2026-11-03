@@ -1,5 +1,5 @@
 "use client";
-import { Bell, Building2, Menu, Plus } from "lucide-react";
+import { Bell, Building2, Menu, Plus, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Popover } from "radix-ui";
@@ -119,6 +119,10 @@ export function AppHeader() {
             </Popover.Portal>
           </Popover.Root>
           <Notifications />
+          <Link href="/preferences" aria-label="환경설정" title="환경설정(Preference)" aria-current={path.startsWith("/preferences") ? "page" : undefined}
+                className="inline-flex size-10 items-center justify-center rounded-md text-fg hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+            <Settings className="size-4" aria-hidden />
+          </Link>
           <NewProjectButton />
         </div>
       </div>

@@ -14,6 +14,12 @@ test.describe("F28 M2-33: 디자인키트", () => {
     await expect(page.getByText(/사용 중: designkit_\d+.*\.json · 동평면 \d+개/)).toBeVisible();
     await expect(page.getByRole("list", { name: "디자인키트 동평면" }).getByText("84_3-59_4")).toBeVisible();
     await expectNoA11yViolations(page);
+    // 환경설정(헤더 톱니)에도 같은 디자인키트 항목이 있다
+    await page.getByRole("link", { name: "환경설정" }).click();
+    await expect(page.getByRole("heading", { name: "디자인키트" })).toBeVisible();
+    await expect(page.getByText(/사용 중: designkit_\d+.*\.json/)).toBeVisible();
+    await expect(page.getByLabel("디자인키트 업데이트")).toBeAttached();
+    await expectNoA11yViolations(page);
 
     const id = await newProjectWithSite(page);
     await page.getByRole("tab", { name: "동타입" }).click();

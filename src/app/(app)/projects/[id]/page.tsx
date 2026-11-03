@@ -84,6 +84,8 @@ export default function ResultPage() {
             <span>만든 시각 {fmt(p.createdAt)}</span><span>계산 시작 {fmt(p.analysisStartedAt)}</span><span>계산 완료 {fmt(p.analysisDoneAt)}</span><span>걸린 시간 {took(p.analysisRequestedAt, p.analysisDoneAt)}</span>
           </div>
         </div>
+        <div className="space-y-2">
+        {/* 1줄: 프로젝트 관리, 2줄: 내려받기·검토·조건 수정·3D */}
         <div className="flex flex-wrap gap-2">
           <Button variant="ghost" size="sm" aria-pressed={p.favorite} onClick={() => updateProject(id, { favorite: !p.favorite })}>
             <Star className={`size-4 ${p.favorite ? "fill-warning text-warning" : ""}`} aria-hidden />즐겨찾기
@@ -94,6 +96,8 @@ export default function ResultPage() {
               <Trash2 className="size-4" aria-hidden />휴지통으로
             </Button>
           )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           {p.results.length > 0 && <Button variant="secondary" size="sm" onClick={() => downloadReport(p)}><Download className="size-4" aria-hidden />건축개요 보고서</Button>}
           {p.site && ([["DXF", downloadCadastral], ["PNG", downloadCadastralPng]] as const).map(([kind, run]) => (
             <Button key={kind} variant="secondary" size="sm" loading={cad.busy === kind} disabled={!!cad.busy} onClick={async () => {
@@ -129,6 +133,7 @@ export default function ResultPage() {
           )}
           <Link href={`/projects/${id}/setup`}><Button variant="secondary" size="sm"><Settings2 className="size-4" aria-hidden />조건 수정</Button></Link>
           <Button size="sm" disabled={!checked.length} onClick={() => open3D(checked)}><Box className="size-4" aria-hidden />선택안 3D</Button>
+        </div>
         </div>
       </header>
       {cad.msg && <p role="status" className="-mt-2 mb-4 text-xs text-muted">{cad.msg}</p>}
@@ -196,15 +201,19 @@ export default function ResultPage() {
                          roads={layers.roads ? p.site.roads : undefined} restricted={layers.restricted ? p.site.restricted : undefined}
                          open={layers.open ? p.site.openSpaces : undefined} label="입력개요: 대지·인접도로·배치제한영역" />
             </div>
-            <figcaption className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
-              <span className="flex items-center gap-1"><span className="h-0.5 w-4 border-t-2 border-dashed border-[var(--ml-site-boundary)]" aria-hidden />대지영역</span>
+            {/* 범례 2열: 체크박스 칸·기호 칸(폭 고정)·이름이 줄마다 같은 자리에 오게 한다 */}
+            <figcaption className="grid grid-cols-2 gap-x-2 gap-y-1.5 text-xs text-muted">
+              <span className="flex items-center gap-1 whitespace-nowrap">
+                <span className="size-3 shrink-0" aria-hidden />
+                <span className="flex w-4 shrink-0 justify-center" aria-hidden><span className="h-0.5 w-4 border-t-2 border-dashed border-[var(--ml-site-boundary)]" /></span>대지영역
+              </span>
               {([["roads", "인접도로", "h-1 w-4 rounded bg-accent-strong"], ["restricted", "배치제한영역", "size-3 rounded-sm bg-[var(--ml-text-muted)]/40"],
                  ["open", "인접공지영역", "size-3 rounded-sm bg-[var(--ml-success)]/40"],
                  ["plan", "1안 배치", "size-3 rounded-sm bg-accent"]] as const).map(([k, t, sw]) => (
-                <label key={k} className="flex cursor-pointer items-center gap-1">
+                <label key={k} className="flex cursor-pointer items-center gap-1 whitespace-nowrap">
                   <input type="checkbox" checked={layers[k]} disabled={k === "plan" && !p.results.length}
-                         onChange={(e) => setLayers((l) => ({ ...l, [k]: e.target.checked }))} className="size-3 accent-[var(--ml-accent)]" />
-                  <span className={sw} aria-hidden />{t}
+                         onChange={(e) => setLayers((l) => ({ ...l, [k]: e.target.checked }))} className="m-0 size-3 shrink-0 accent-[var(--ml-accent)]" />
+                  <span className="flex w-4 shrink-0 justify-center" aria-hidden><span className={sw} /></span>{t}
                 </label>
               ))}
             </figcaption>
