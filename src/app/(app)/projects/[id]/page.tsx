@@ -51,6 +51,8 @@ export default function ResultPage() {
   }
   // 프로젝트 정보는 칸마다 따로 저장하므로, 화면이 새로 불러오기 전에 이어 저장해도 앞 칸 값이 지워지지 않게 마지막 저장값에 합친다.
   const info = useRef<{ id: string; v: ProjectInfo } | null>(null);
+  // 저장은 차례로 보낸다: 앞 요청이 늦게 닿으면 옛 값 전체로 덮어써 뒤 칸 값이 지워진다(F21 에서 가끔 실패)
+  const infoQ = useRef<Promise<unknown>>(Promise.resolve());
   const [layers, setLayers] = useState({ roads: true, restricted: true, open: true, plan: false }); // 입력개요 레이어 켜고 끄기
 
   if (p === undefined) return <main className="mx-auto h-96 max-w-[var(--ml-content-max)] animate-pulse px-4 py-10" aria-busy="true" />;
@@ -154,8 +156,9 @@ export default function ResultPage() {
             const save = (v: string) => {
               const cur = info.current?.id === id ? info.current.v : p.info;
               if (v.trim() === (cur[k] ?? "")) return;
-              info.current = { id, v: { ...cur, [k]: v.trim() } };
-              updateProject(id, { info: info.current.v });
+              const next = { ...cur, [k]: v.trim() };
+              info.current = { id, v: next };
+              infoQ.current = infoQ.current.catch(() => {}).then(() => updateProject(id, { info: next }));
             };
             const cls = "h-9 w-full rounded-md border border-border-input bg-sunken px-2 text-sm focus:border-accent focus:outline-2 focus:outline-accent/40";
             return (

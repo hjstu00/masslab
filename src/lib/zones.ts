@@ -26,7 +26,8 @@ export function ordinanceLimit(address: string, zone: string) {
 // 서울도심처럼 도면으로만 정한 구역, 시장정비사업구역·산업단지처럼 토지이용계획 응답에 없는 구역은 판정하지 않는다.
 const PROVISO_TERMS = ["지구단위계획", "자연취락지구", "취락지구", "방화지구", "성장관리계획", "택지개발", "도시개발구역", "정비구역", "고도지구", "경관지구", "역사문화환경보존지역"];
 
-/** 대지의 토지이용계획에 단서의 구역 이름이 있으면 그 단서. 퍼센트가 하나뿐이면 pct(사용자가 적용 여부를 고른다). */
+/** 이 용도지역의 조례 단서 전부. matched = 대지의 토지이용계획에 단서의 구역 이름이 있음(term).
+ *  자동 판정 못 하는 단서(서울도심 등)는 matched=false 로 돌려줘 사용자가 직접 고르게 한다. 퍼센트가 하나뿐이면 pct. */
 export function ordinanceProvisos(address: string, zone: string, keywords: string[]) {
   const key = Object.keys(ORD).filter((k) => address.startsWith(k + " ")).sort((a, b) => b.length - a.length)[0];
   if (!key) return [];
@@ -34,10 +35,10 @@ export function ordinanceProvisos(address: string, zone: string, keywords: strin
   const have = keywords.map((k) => k.replace(/\s/g, ""));
   return (["bcr", "far"] as const).flatMap((kind) => {
     const note = o[kind][zone]?.note;
-    const term = note && PROVISO_TERMS.find((t) => note.replace(/\s/g, "").includes(t) && have.some((k) => k.includes(t)));
-    if (!note || !term) return [];
+    if (!note) return [];
+    const term = PROVISO_TERMS.find((t) => note.replace(/\s/g, "").includes(t) && have.some((k) => k.includes(t)));
     const pcts = [...note.matchAll(/([\d,]+(?:\.\d+)?)\s*퍼센트/g)].map((m) => Number(m[1].replace(/,/g, "")));
-    return [{ kind, label: kind === "bcr" ? "건폐율" : "용적률", term, note, pct: pcts.length === 1 ? pcts[0] : undefined }];
+    return [{ kind, label: kind === "bcr" ? "건폐율" : "용적률", term, matched: !!term, note, pct: pcts.length === 1 ? pcts[0] : undefined }];
   });
 }
 

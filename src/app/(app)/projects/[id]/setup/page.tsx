@@ -157,7 +157,10 @@ export default function SetupPage() {
   const zoneLimit = site ? ZONES[site.zone] : undefined;
   const ord = site ? ordinanceLimit(site.address, site.zone) : null;
   const park = site ? parkingRule(site.address) : null;
-  const provisos = site ? ordinanceProvisos(site.address, site.zone, site.keywords) : [];
+  const allProvisos = site ? ordinanceProvisos(site.address, site.zone, site.keywords) : [];
+  const provisos = allProvisos.filter((p) => p.matched);
+  // 자동 판정 못 하는 단서 중 값이 하나인 것: 사용자가 '해당함'으로 직접 적용한다
+  const manualProvisos = allProvisos.filter((p) => !p.matched && p.pct !== undefined);
 
   // 입력칸 표시와 계산 버튼 비활성에 같은 범위를 쓴다(DB 제약·워커 검증과 같은 값).
   type NumKey = "bcr" | "far" | "minFloors" | "maxFloors" | "floorHeight" | "setback" | "spacingRatio" | "sideGap" | "costPerM2";
@@ -387,6 +390,19 @@ export default function SetupPage() {
                   {ord.notes.map((n) => <span key={n} className="mt-1 block text-muted">{n.length > 140 ? `${n.slice(0, 140)}…` : n}</span>)}
                 </>
               ) : <span className="text-muted">조례 표에 없는 지역이라 국토계획법 시행령 상한을 넣었습니다. 지자체 조례를 확인하세요.</span>}
+              {manualProvisos.length > 0 && s && (
+                <details className="mt-2">
+                  <summary className="cursor-pointer text-accent">자동 판정 못 한 단서 {manualProvisos.length}개 (도면 등으로 직접 확인)</summary>
+                  {/* 단서 문구는 바로 위 한도 근거에 이미 있어 버튼만 둔다 */}
+                  <div className="mt-1 flex flex-wrap gap-2">
+                    {manualProvisos.map((p) => (
+                      <Button key={p.kind} size="sm" variant="secondary" disabled={s[p.kind] === p.pct} onClick={() => set(p.kind)(p.pct!)}>
+                        {s[p.kind] === p.pct ? `해당함: ${p.label} ${p.pct}% 적용됨` : `해당함: ${p.label} ${p.pct}% 적용`}
+                      </Button>
+                    ))}
+                  </div>
+                </details>
+              )}
             </dd>
             {provisos.length > 0 && (
               <>
