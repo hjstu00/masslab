@@ -17,7 +17,7 @@ test.describe("F01 AI 배치안 만들기", () => {
 
     await page.getByRole("link", { name: "1안" }).click();
     await expect(page.getByRole("heading", { name: "1안 건축 개요" })).toBeVisible();
-    await expect(page.getByText(/\d+세대/).first()).toBeVisible();
+    await expect(page.locator("dl").getByText(/\d+세대/).first()).toBeVisible(); // 건축 개요 표(접힌 층수 조절의 미리 계산 말고)
     await expectNoA11yViolations(page);
     await page.getByRole("navigation", { name: "배치안 이동" }).getByRole("link", { name: "2안" }).click();
     await expect(page.getByRole("heading", { name: "2안 건축 개요" })).toBeVisible();

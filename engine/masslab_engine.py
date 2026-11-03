@@ -216,7 +216,10 @@ def from_app(snapshot: dict) -> dict:
     layout = snapshot.get("layout")
     if layout is not None and (not isinstance(layout, list) or not 1 <= len(layout) <= 200 or not all(
             isinstance(b, dict) and num(b.get("floors"), 1, 80) and isinstance(b.get("coords"), list) and 3 <= len(b["coords"]) <= 500
-            and all(isinstance(p, list) and len(p) == 2 and all(num(v, -1e8, 1e8) for v in p) for p in b["coords"]) for b in layout)):
+            and all(isinstance(p, list) and len(p) == 2 and all(num(v, -1e8, 1e8) for v in p) for p in b["coords"])
+            # 결과 안의 층수만 고쳐 다시 평가할 때(M2-30)는 동마다 층당 세대수·동타입을 함께 준다
+            and (b.get("units") is None or num(b["units"], 1, 16)) and (b.get("shape") is None or b["shape"] in (*SHAPES, "custom"))
+            for b in layout)):
         raise ValueError("배치안(동 외곽선·층수)이 올바르지 않습니다.")
     open_spaces = snapshot.get("openSpaces") or []
     if not isinstance(open_spaces, list) or len(open_spaces) > 20 or not all(
@@ -274,7 +277,8 @@ def from_app(snapshot: dict) -> dict:
         s["parking"] = {"a85": p["a85"], "a_over": p["aOver"], "unit": p["unit"], "unit_small": p["unitSmall"], "f": p["f"], "f_small": p["fSmall"],
                         "label": str(p.get("label", ""))[:200]}
     return {"site": local, "roads": roads, "restricted": restricted, "open_spaces": open_spaces, "neighbors": neighbors,
-            "layout": [{"coords": b["coords"], "floors": int(b["floors"])} for b in layout] if layout else None, "zone": str(snapshot.get("zone", ""))[:40], "settings": s}
+            "layout": [{"coords": b["coords"], "floors": int(b["floors"]), **({"units": int(b["units"])} if b.get("units") is not None else {}),
+                        **({"shape": b["shape"]} if b.get("shape") else {})} for b in layout] if layout else None, "zone": str(snapshot.get("zone", ""))[:40], "settings": s}
 
 
 def kind_for(want: str, floors: int, gfa_one: float):
@@ -470,10 +474,11 @@ def long_axis(p: Polygon) -> int:
 def evaluate(layout, s, site, gross_area, site_area, base, avg_area, max_gfa, buildable, spacing_caps, neighbors) -> dict:
     """사용자 배치안(CAD 에서 불러온 동 외곽선·층수)을 배치를 바꾸지 않고 평가한다.
     동마다 대지안의 공지·배치제한영역, 정북일조·채광사선(장축 기준), 인동거리를 보고, 전체로 용적률·건폐율·최고층수 한도를 본다.
-    shortcut: 세대수는 동 바닥면적 ÷ (평균 전용면적 × 공용 포함 계수)로 근사한다. 동평면이 따로 있으면 그 세대수를 넣도록 바꾼다."""
+    동마다 층당 세대수(units)를 주면 그 값을 쓴다(AI 결과의 층수만 고친 경우).
+    shortcut: units 가 없으면 세대수는 동 바닥면적 ÷ (평균 전용면적 × 공용 포함 계수)로 근사한다."""
     polys = [Polygon(b["coords"]).buffer(0) for b in layout]
     fl = [b["floors"] for b in layout]
-    upfs = [max(1, round(p.area / (avg_area * GROSS_FACTOR))) for p in polys]
+    upfs = [b.get("units") or max(1, round(p.area / (avg_area * GROSS_FACTOR))) for b, p in zip(layout, polys)]
     fp = sum(p.area for p in polys)
     gfa = sum(p.area * f for p, f in zip(polys, fl))
     kind = kind_for(s["kind"], max(fl), max(p.area * f for p, f in zip(polys, fl))) or "apartment"
@@ -505,8 +510,13 @@ def evaluate(layout, s, site, gross_area, site_area, base, avg_area, max_gfa, bu
                      "parking": parking(kind, mix, gfa, s.get("parking", SPECIAL_CITY)), "parking_rule": s.get("parking", SPECIAL_CITY)["label"],
                      "cost_kkrw": round(gfa * s.get("cost_per_m2", COST_PER_M2) * 10), "cost_per_m2": s.get("cost_per_m2", COST_PER_M2),
                      "min_floors": min(fl), "avg_floors": round(sum(fl) / len(fl), 1), "floor_height": s["floor_height"],
-                     "units_per_floor": upf, "mix": mix, "checks": checks, "layout_import": True},
-         "buildings": [{"coords": [[round(x, 3), round(y, 3)] for x, y in p.exterior.coords[:-1]], "floors": f} for p, f in zip(polys, fl)]}
+                     "units_per_floor": upf, "mix": mix, "checks": checks, "layout_import": True,
+                     "units_given": all(b.get("units") for b in layout)},
+         "buildings": [{"coords": [[round(x, 3), round(y, 3)] for x, y in p.exterior.coords[:-1]], "floors": f, **({"shape": b["shape"]} if b.get("shape") else {})}
+                       for b, p, f in zip(layout, polys, fl)]}
+    shapes = {b.get("shape") for b in layout}
+    if len(shapes) == 1 and None not in shapes:
+        r["shape"] = shapes.pop()
     lat = min(39.0, max(33.0, 38 + (site.centroid.y - 2_000_000) / 110_950))
     r["metrics"].update(sunlight(r["buildings"], upf, s["floor_height"], lat, neighbors))
     return {"status": "done", "site_area_m2": round(site_area, 2), "results": [r]}

@@ -83,12 +83,13 @@ export async function copyProject(p: Project) {
   emit();
   return c.id;
 }
-// 배치안 검토(CAD 에서 불러온 배치): 대지·조건을 복사한 PLANNING 프로젝트를 만들고 그 배치를 평가한다. AI 결과는 그대로 둔다.
-export async function createPlanning(p: Project, layout: { coords: [number, number][]; floors: number }[]) {
+// 배치안 검토(CAD 에서 불러온 배치, 또는 결과 안의 층수를 고친 배치): 대지·조건을 복사한 PLANNING 프로젝트를 만들고 그 배치를 평가한다. 원래 결과는 그대로 둔다.
+export type LayoutBuilding = { coords: [number, number][]; floors: number; units?: number; shape?: string };
+export async function createPlanning(p: Project, layout: LayoutBuilding[], suffix = "배치안 검토") {
   const c = await createProject("PLANNING");
   await saveSite(c.id, p.site!);
   await saveSettings(c.id, p.settings!);
-  must(await supabase.from("projects").update({ name: `${p.name} 배치안 검토`.slice(0, 200), info: p.info }).eq("id", c.id));
+  must(await supabase.from("projects").update({ name: `${p.name} ${suffix}`.slice(0, 200), info: p.info }).eq("id", c.id));
   await startRun(c.id, layout);
   return c.id;
 }
@@ -140,7 +141,7 @@ export async function mergeParcels(rings: [number, number][][]) {
 
 // 실행 요청만 큐에 넣는다. 계산은 워커가 하고, 끝나면 실시간 알림으로 화면이 바뀐다.
 // layout 을 주면 배치를 만들지 않고 그 배치안(EPSG:5179 동 외곽선·층수)을 평가한다.
-export async function startRun(id: string, layout?: { coords: [number, number][]; floors: number }[]) {
+export async function startRun(id: string, layout?: LayoutBuilding[]) {
   const p = await getProject(id);
   if (!p?.site || !p.settings) throw new Error("대지와 설정을 먼저 저장하세요.");
   // 상태를 먼저 바꾼다. run 을 먼저 넣으면 워커가 끝낸 '완료'를 여기서 '분석중'으로 덮어쓸 수 있다.

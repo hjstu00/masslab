@@ -1,17 +1,73 @@
 "use client";
 import { Box, Download } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
+import { useState } from "react";
 import { PlanThumb } from "@/components/plan-thumb";
 import { MixDonut } from "@/components/result-charts";
 import { Button } from "@/components/ui/button";
 import { Banner } from "@/components/ui/status";
-import { getProject } from "@/lib/data";
+import { createPlanning, getProject } from "@/lib/data";
+import { ringArea } from "@/lib/geo";
 import { downloadDxf, downloadSunUnits } from "@/lib/report";
-import { KINDS, SHAPE_NAMES } from "@/lib/types";
+import { KINDS, SHAPE_NAMES, type Project, type Result } from "@/lib/types";
 import { useData } from "@/lib/use-store";
 
 const n = (v: number, d = 2) => v.toLocaleString("ko-KR", { maximumFractionDigits: d });
+
+// 동별 층수 조절: 층수를 고치면 연면적·용적률·세대수를 바로 미리 보여 주고, '다시 평가'는 대지·조건을 복사한
+// PLANNING 프로젝트에서 엔진 evaluate()로 일조·법규 위반까지 계산한다. 원래 결과는 그대로 둔다.
+function FloorEditor({ p, r }: { p: Project; r: Result }) {
+  const router = useRouter();
+  const [fl, setFl] = useState(() => r.buildings.map((b) => b.floors));
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string>();
+  const m = r.metrics;
+  // CAD 배치안(세대수 근사)은 층당 세대수를 넘기지 않아 엔진이 다시 근사한다
+  const units = m && (!m.layout_import || m.units_given) ? m.units_per_floor : undefined;
+  const ok = fl.every((f) => Number.isInteger(f) && f >= 1 && f <= 80);
+  const changed = fl.some((f, i) => f !== r.buildings[i].floors);
+  const gfa = r.buildings.reduce((a, b, i) => a + ringArea(b.coords) * (fl[i] || 0), 0);
+  const net = m?.net_site_area_m2 ?? p.site!.areaM2;
+  async function evaluate() {
+    setBusy(true);
+    setMsg(undefined);
+    try {
+      const layout = r.buildings.map((b, i) => ({ coords: b.coords, floors: fl[i], ...(units && { units }), ...(b.shape && { shape: b.shape }) }));
+      router.push(`/projects/${await createPlanning(p, layout, `${r.idx}안 층수 조절`)}`);
+    } catch (e) {
+      setMsg((e as Error).message);
+      setBusy(false);
+    }
+  }
+  return (
+    <details className="rounded-lg border border-border bg-surface px-4 py-2">
+      <summary className="cursor-pointer text-sm font-semibold">동별 층수 조절</summary>
+      <div className="space-y-3 py-3 text-sm">
+        <p className="text-xs text-muted">동 번호는 배치도의 숫자와 같습니다. 바꾼 층수로 일조·법규 위반을 다시 계산한 새 검토 프로젝트를 만들고, 이 결과는 그대로 둡니다.</p>
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+          {fl.map((f, i) => (
+            <label key={i} className="space-y-1">
+              <span className="text-xs text-muted">{i + 1}동 층수</span>
+              <input type="number" min={1} max={80} step={1} value={Number.isNaN(f) ? "" : f} onChange={(e) => setFl((x) => x.map((v, j) => (j === i ? e.target.valueAsNumber : v)))}
+                     aria-invalid={!(Number.isInteger(f) && f >= 1 && f <= 80)}
+                     className="h-9 w-full rounded-md border border-border-input bg-sunken px-2 tabular-nums focus:border-accent focus:outline-2 focus:outline-accent/40 aria-[invalid=true]:border-danger" />
+            </label>
+          ))}
+        </div>
+        <p aria-live="polite" className="text-xs tabular-nums">
+          {ok ? `미리 계산: 용적률 ${n(gfa / net * 100)}% (한도 ${p.settings!.far}%) · 연면적 ${n(gfa, 0)}㎡${units ? ` · ${n(units * fl.reduce((a, f) => a + f, 0), 0)}세대` : ""} · 최고 ${Math.max(...fl)}층`
+            : "층수는 1~80 사이 정수로 넣으세요."}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button disabled={!ok || !changed || busy} onClick={evaluate}>{busy ? "만드는 중…" : "이 층수로 다시 평가"}</Button>
+          <Button variant="secondary" disabled={!changed || busy} onClick={() => setFl(r.buildings.map((b) => b.floors))}>되돌리기</Button>
+        </div>
+        {msg && <p role="alert" className="text-xs text-danger">{msg}</p>}
+      </div>
+    </details>
+  );
+}
 
 export default function ResultDetailPage() {
   const { id, idx } = useParams<{ id: string; idx: string }>();
@@ -52,7 +108,7 @@ export default function ResultDetailPage() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,480px)_1fr]">
         <section className="space-y-3">
           <div className="aspect-square rounded-lg border border-border bg-sunken p-4">
-            <PlanThumb site={p.site.local} buildings={r.buildings} roads={p.site.roads} restricted={p.site.restricted} open={p.site.openSpaces} label={`${r.idx}안 배치도`} />
+            <PlanThumb site={p.site.local} buildings={r.buildings} roads={p.site.roads} restricted={p.site.restricted} open={p.site.openSpaces} label={`${r.idx}안 배치도`} numbers />
           </div>
           <Button className="w-full" onClick={() => window.open(`/viewer/${id}?r=${r.idx}`, "_blank", "noopener")}>
             <Box className="size-4" aria-hidden />3D로 보기
@@ -63,6 +119,7 @@ export default function ResultDetailPage() {
               <Download className="size-4" aria-hidden />세대별 일조
             </Button>
           </div>
+          <FloorEditor key={r.id} p={p} r={r} />
         </section>
         <section aria-labelledby="summary">
           <h1 id="summary" className="mb-3 text-lg font-semibold">{r.idx}안 건축 개요</h1>
@@ -75,10 +132,10 @@ export default function ResultDetailPage() {
           </dl>
           {m?.checks && (
             <section aria-labelledby="checks" className="mt-6 space-y-2">
-              <h2 id="checks" className="text-sm font-semibold">검토 결과 (불러온 배치안)</h2>
+              <h2 id="checks" className="text-sm font-semibold">검토 결과 ({m.units_given ? "층수를 고친 배치안" : "불러온 배치안"})</h2>
               {m.checks.length ? <ul className="list-disc space-y-1 pl-5 text-sm text-warning">{m.checks.map((c) => <li key={c}>{c}</li>)}</ul>
                 : <p className="text-sm">대지안의 공지·정북일조·채광사선·인동거리·건폐율·용적률·최고층수 기준 위반이 없습니다.</p>}
-              <p className="text-xs text-muted">동마다 긴 변을 장축으로 보고 판정했습니다. 세대수는 동 바닥면적을 평균 세대면적(공용 포함)으로 나눈 근사값입니다.</p>
+              <p className="text-xs text-muted">동마다 긴 변을 장축으로 보고 판정했습니다.{m.units_given ? " 세대수는 원래 안의 층당 세대수 × 층수입니다." : " 세대수는 동 바닥면적을 평균 세대면적(공용 포함)으로 나눈 근사값입니다."}</p>
             </section>
           )}
           {m && (

@@ -301,7 +301,13 @@ def test_evaluate_layout():
     bad = plan(from_app({**snap, "layout": [{"coords": a, "floors": 20}, {"coords": b, "floors": 5}, {"coords": [[100, 80], [130, 80], [130, 95], [100, 95]], "floors": 5}]}))
     checks = bad["results"][0]["metrics"]["checks"]
     assert any(c.startswith("1동: 인동거리") for c in checks) and any(c.startswith("3동: 대지안의 공지") for c in checks), checks
-    for wrong in ([], [{"coords": a, "floors": 0}], [{"coords": [[0, 0], [1, 1]], "floors": 5}]):
+    # M2-30: AI 결과의 층수만 고칠 때는 동마다 층당 세대수·동타입을 주고, 세대수는 근사 대신 그 값으로 센다
+    given = plan(from_app({**snap, "layout": [{"coords": a, "floors": 7, "units": 4, "shape": "slab_I"}, {"coords": b, "floors": 5, "units": 4, "shape": "slab_I"}]}))["results"][0]
+    assert given["households"] == 4 * (7 + 5) and given["shape"] == "slab_I" and given["metrics"]["units_given"], given["households"]
+    assert [x.get("shape") for x in given["buildings"]] == ["slab_I", "slab_I"] and given["metrics"]["avg_floors"] == 6
+    assert r["shape"] is None and not r["metrics"]["units_given"]
+    for wrong in ([], [{"coords": a, "floors": 0}], [{"coords": [[0, 0], [1, 1]], "floors": 5}],
+                  [{"coords": a, "floors": 5, "units": 0}], [{"coords": a, "floors": 5, "shape": "x"}]):
         try:
             from_app({**snap, "layout": wrong})
         except ValueError:
