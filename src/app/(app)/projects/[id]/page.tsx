@@ -223,6 +223,7 @@ export default function ResultPage() {
               ["주변 건물(일조)", `${p.site.neighbors.length}동 반영 (실제 높이 ${p.site.neighbors.filter((n) => n.source === "height").length}동)`],
               ["배치제한영역", p.site.restricted.length ? `${p.site.restricted.length}곳` : "없음"],
               ["인접공지영역", p.site.openSpaces.length ? `${p.site.openSpaces.length}곳` : "없음"],
+              ["지반고", p.site.terrain ? `꼭짓점 ${p.site.terrain.levels.filter((v) => v !== null).length}곳${p.site.terrain.adj !== null ? ` · 인접대지 ${p.site.terrain.adj}m` : ""}` : "평지"],
               ["인접도로", p.site.roads.some((w) => w > 0) ? p.site.roads.map((w, i) => (w > 0 ? `변${i + 1} ${w}m` : "")).filter(Boolean).join(", ") : "지정 안 함"],
             ].map(([k, v]) => (
               <div key={k} className="min-w-0"><dt className="text-xs text-muted">{k}</dt><dd className="truncate">{v}</dd></div>

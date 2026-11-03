@@ -101,9 +101,10 @@ def parking(kind: str, mix: list, gfa: float, rule: dict = SPECIAL_CITY) -> int:
     return math.ceil(max(by_area, by_unit) - 1e-9)  # 1.2 × 5 = 6.000000001 같은 오차로 한 대 늘지 않게
 
 
-def sunlight(buildings: list, upf: int, floor_height: float, lat: float, neighbors: list = ()) -> dict:
+def sunlight(buildings: list, upf: int, floor_height: float, lat: float, neighbors: list = (), base0: float = 0.0) -> dict:
     """동지 일조(진태양시 08~16시, 10분 간격). 세대마다 동의 가장 남쪽을 향한 벽에 창 하나를 두고,
-    다른 동과 주변 기존 건물(neighbors: [{coords, height}])에 가리는지 본다. 지형과 자기 동이 만드는 그림자는 보지 않는다(L·T·Y형은 근사).
+    다른 동과 주변 기존 건물(neighbors: [{coords, height}])에 가리는지 본다. 자기 동이 만드는 그림자는 보지 않는다(L·T·Y형은 근사).
+    지형은 동마다 ground(지반고)가 있으면 바닥을 ground - base0 만큼 올리고 내리는 것만 본다(지면 자체가 가리는 것은 보지 않는다).
     조망: 창에서 바깥 법선 ±60° 를 10° 간격 13방향으로 수평으로 보아, 100m 안에 창보다 높은 건물이 가로막지 않은 방향의 비율(0~100).
     반환: 평균 일조시간(08~16시 합계), 09~15시 연속 2시간 미만 세대 비율(%), 평균 조망 점수,
           세대별 [동, 층, 호, 합계 시간, 최장 연속 시간, 조망 점수].
@@ -118,6 +119,8 @@ def sunlight(buildings: list, upf: int, floor_height: float, lat: float, neighbo
     units, ucol, z = [], [], []
     for i, b in enumerate(buildings):
         ring = b["coords"]
+        # 경사대지: 동 바닥 = 동 지반고 - 대지 지표면(base0). 주변 건물은 대지 지표면에 선 것으로 본다(그쪽 지반고는 모름)
+        z0 = b.get("ground", base0) - base0
         poly = Polygon(ring)
         ccw = poly.exterior.is_ccw
         best = None
@@ -125,7 +128,7 @@ def sunlight(buildings: list, upf: int, floor_height: float, lat: float, neighbo
             c = ring[(j + 1) % len(ring)]
             dx, dy = c[0] - a[0], c[1] - a[1]
             ln = math.hypot(dx, dy)
-            ea.append(a), eb.append(c), eh.append(b["floors"] * floor_height), eid.append(i)
+            ea.append(a), eb.append(c), eh.append(z0 + b["floors"] * floor_height), eid.append(i)
             if ln < 3:
                 continue
             nx, ny = (dy / ln, -dx / ln) if ccw else (-dy / ln, dx / ln)  # 바깥쪽 법선
@@ -136,7 +139,7 @@ def sunlight(buildings: list, upf: int, floor_height: float, lat: float, neighbo
             f = (k + 0.5) / upf
             cols.append((a[0] + dx * f + nx * 0.1, a[1] + dy * f + ny * 0.1)), own.append(i), nrm.append((nx, ny))
             for fl in range(b["floors"]):
-                ucol.append(len(cols) - 1), z.append((fl + 0.5) * floor_height), units.append((i + 1, fl + 1, k + 1))
+                ucol.append(len(cols) - 1), z.append(z0 + (fl + 0.5) * floor_height), units.append((i + 1, fl + 1, k + 1))
     P, OWN, NRM = np.array(cols), np.array(own), np.array(nrm)
     UC, Z = np.array(ucol), np.array(z)
     A, B, H, ID = np.array(ea), np.array(eb), np.array(eh), np.array(eid)
@@ -229,6 +232,14 @@ def from_app(snapshot: dict) -> dict:
     roads = snapshot.get("roads") or []
     if not isinstance(roads, list) or (roads and len(roads) != len(local)) or not all(num(v, 0, 100) for v in roads):
         raise ValueError("인접도로 폭이 올바르지 않습니다.")
+    # 경사대지(M2-31): 대지 꼭짓점별 지반고(m, 빈 값 null)와 인접대지 평균 지반고. 한 곳도 없으면 평지로 본다
+    terrain = snapshot.get("terrain")
+    if terrain is not None:
+        lv, adj = (terrain.get("levels"), terrain.get("adj")) if isinstance(terrain, dict) else (None, None)
+        if not isinstance(lv, list) or len(lv) != len(local) or not all(v is None or num(v, -500, 9000) for v in lv) \
+                or not (adj is None or num(adj, -500, 9000)):
+            raise ValueError("지반고(꼭짓점별 -500~9000m)가 올바르지 않습니다.")
+        terrain = {"levels": lv, "adj": adj} if any(v is not None for v in lv) else None
     app = snapshot.get("settings") or {}
     s = {}
     for k, (name, lo, hi) in LIMITS.items():
@@ -278,7 +289,8 @@ def from_app(snapshot: dict) -> dict:
                         "label": str(p.get("label", ""))[:200]}
     return {"site": local, "roads": roads, "restricted": restricted, "open_spaces": open_spaces, "neighbors": neighbors,
             "layout": [{"coords": b["coords"], "floors": int(b["floors"]), **({"units": int(b["units"])} if b.get("units") is not None else {}),
-                        **({"shape": b["shape"]} if b.get("shape") else {})} for b in layout] if layout else None, "zone": str(snapshot.get("zone", ""))[:40], "settings": s}
+                        **({"shape": b["shape"]} if b.get("shape") else {})} for b in layout] if layout else None, "zone": str(snapshot.get("zone", ""))[:40], "settings": s,
+            "terrain": terrain}
 
 
 def kind_for(want: str, floors: int, gfa_one: float):
@@ -332,22 +344,65 @@ def plan(req: dict) -> dict:
     max_gfa = site_area * s["far"] / 100
     max_fp = site_area * s["bcr"] / 100
 
-    def buildable(f: int, ang: int, kind: str):
-        """f층 동이 놓일 수 있는 영역: 대지안의 공지·배치제한 + 정북일조 + 채광사선."""
-        key = (f, ang, kind == "officetel")
+    # 경사대지(M2-31, 건축법 시행령 제119조, 2026. 10. 6 시행 원문 확인):
+    # 제2항: 건축물 높이의 지표면 = 건물 둘레가 접하는 지표면 높이를 수평거리로 가중평균한 수평면(고저차 3m 초과면 3m 이내마다 따로 정함)
+    # 제1항 제5호 나목: 정북일조·채광(법 제61조) 높이는 대지와 인접대지 지표면의 평균 수평면에서 잰다.
+    #   다만 채광(제61조 제2항)은 대지가 인접대지보다 낮으면 대지 지표면에서 잰다.
+    terrain = req.get("terrain")
+    if terrain:
+        known = [(xy, z) for xy, z in zip(ring, terrain["levels"]) if z is not None]
+        KP, KZ = np.array([p for p, _ in known], float), np.array([z for _, z in known], float)
+
+        def ground_along(coords):
+            """닫힌 외곽선을 1m 간격으로 따라가며 지반고(입력한 꼭짓점 값의 역거리 제곱 보간). 반환: (평균, 고저차)
+            shortcut: 꼭짓점 몇 개의 보간이라 대지 안의 굴곡은 모른다. 지형 자료(DEM)를 받게 되면 바꾼다."""
+            line = LineString(list(coords) + [coords[0]])
+            n = max(8, int(line.length))
+            P = np.array([line.interpolate(i / n, normalized=True).coords[0] for i in range(n)])
+            d2 = ((P[:, None] - KP[None]) ** 2).sum(-1)
+            w = 1 / np.maximum(d2, 1e-6)
+            z = (w * KZ).sum(1) / w.sum(1)
+            return float(z.mean()), float(z.max() - z.min())
+
+        site_g, _ = ground_along(ring)
+        adj_g = site_g if terrain["adj"] is None else terrain["adj"]
+        ref_n = (site_g + adj_g) / 2
+        ref_l = site_g if site_g < adj_g else ref_n
+    site_dz = (site_g - ref_n, site_g - ref_l) if terrain else (0.0, 0.0)
+
+    def level(coords):
+        """동의 지반고와 정북일조·채광 높이에 더할 값(m): (지반고, 북 기준 차, 채광 기준 차, 둘레 고저차). 평지면 모두 0."""
+        if not terrain:
+            return 0.0, 0.0, 0.0, 0.0
+        g, spread = ground_along(coords)
+        return g, g - ref_n, g - ref_l, spread
+
+    def buildable(f: int, ang: int, kind: str, dn: float = 0.0, dl: float = 0.0):
+        """f층 동이 놓일 수 있는 영역: 대지안의 공지·배치제한 + 정북일조 + 채광사선.
+        dn·dl: 경사대지에서 동 지반고와 정북일조·채광 기준면의 차(m). 0.5m 단위로 묶어 영역을 다시 쓴다."""
+        hn = f * s["floor_height"] + round(dn * 2) / 2  # 차만 0.5m 로 묶는다: 지반고가 모두 같으면 평지와 결과가 같다
+        hl = f * s["floor_height"] + round(dl * 2) / 2
+        key = (hn, hl, ang, kind == "officetel")
         if key not in cache:
-            h = f * s["floor_height"]
             area = base
             ext = ext_full if kind == "officetel" else ext_half
             if residential and s["north_sunlight"]:
                 # 정북일조 근사: 각 점에서 정북으로 H/2(최소 1.5m) 안쪽까지 대지여야 한다. 시행령 제86조 원문 수치 확인 필요.
-                area = area.intersection(affinity.translate(ext, 0, -max(1.5, h / 2)))
-            if light_div and kind != "officetel":
-                d, r = h / light_div, math.radians(ang)
+                area = area.intersection(affinity.translate(ext, 0, -max(1.5, hn / 2)))
+            if light_div and kind != "officetel" and hl > 0:
+                d, r = hl / light_div, math.radians(ang)
                 nx, ny = -math.sin(r) * d, math.cos(r) * d  # 장축에 직각
                 area = area.intersection(affinity.translate(ext, nx, ny)).intersection(affinity.translate(ext, -nx, -ny))
             cache[key] = (area, prep(area))
         return cache[key]
+
+    def terrain_metrics(lv):
+        """결과에 남길 경사대지 정보: 기준면과, 둘레 고저차가 3m 를 넘는 동(제119조 제2항은 3m 이내마다 지표면을 따로 정한다)."""
+        if not terrain:
+            return {}
+        return {"terrain": {"site": round(site_g, 2), "adj": round(adj_g, 2), "ref_north": round(ref_n, 2), "ref_light": round(ref_l, 2)},
+                "terrain_notes": [f"{i}동: 둘레 고저차 {l[3]:.1f}m(3m 초과). 법은 3m 이내마다 지표면을 따로 정하나, 여기서는 둘레 전체 가중평균으로 근사"
+                                  for i, l in enumerate(lv, 1) if l[3] > 3]}
 
     def spacing_caps(slabs, ang):
         """동마다 앞뒤(장축에 직각)로 마주 보는 동과의 간격이 허용하는 최고 층수(인동거리 = 계수 × 높이).
@@ -368,7 +423,8 @@ def plan(req: dict) -> dict:
 
     cache = {}
     if req.get("layout"):
-        return evaluate(req["layout"], s, site, gross_area, site_area, base, avg_area, max_gfa, buildable, spacing_caps, req.get("neighbors") or [])
+        return evaluate(req["layout"], s, site, gross_area, site_area, base, avg_area, max_gfa, buildable, spacing_caps, req.get("neighbors") or [],
+                        level, terrain_metrics, site_g if terrain else 0.0)
     cands = []
     # '추천'(건물종류 auto)이면 고르지 않은 판상·타워형도 층당 4세대로 함께 시도해 안을 다양하게 한다(원본도 다른 형태를 섞는다).
     # 복도식은 소형 세대용이라 사용자가 고른 경우에만 쓴다.
@@ -390,16 +446,32 @@ def plan(req: dict) -> dict:
             # 인동거리가 0인 지역(일반·중심상업)도 앞뒤 동이 붙지 않게 옆 동 간격만큼은 띄운다.
             pitch = depth + max(s["spacing_ratio"] * floors * s["floor_height"], s["side_gap"])
             for ang in ANGLES:
-                slabs = pack(buildable(floors, ang, kind)[0], ang, tmpl, pitch, s["side_gap"])
+                # 경사대지면 대지 평균 지반고 기준으로 놓아 보고(동마다는 아래 tcap 에서 다시 본다)
+                slabs = pack(buildable(floors, ang, kind, *site_dz)[0], ang, tmpl, pitch, s["side_gap"])
                 k = min(len(slabs), int(max_gfa // (fp_one * floors)), int(max_fp // fp_one))
                 if k == 0:
                     continue
                 slabs = slabs[:k]
                 # 동별 층수: 그 자리에서 정북일조·채광사선·인동거리가 허용하는 만큼(최고층수·용적률 한도 안에서) 한 층씩 고르게 올린다.
                 # 같은 층수 안도 함께 후보로 둔다(올린 안만 두면 대부분 최고층수로 몰려 안이 다양하지 않다).
-                caps = [min(sc, max(f for f in range(floors, top + 1) if buildable(f, ang, kind)[1].contains(b)))
-                        for b, sc in zip(slabs, spacing_caps(slabs, ang))]
-                raised, gfa = [floors] * k, fp_one * floors * k
+                if terrain:
+                    # 경사대지: 동마다 지반고가 달라 정북일조·채광 한도가 다르다. 위에서부터 그 자리에 맞는 층수를 찾고,
+                    # 시작 층수를 넘으면 낮추며, 최저층수(아파트는 5층) 아래로 내려가야 하는 동은 뺀다.
+                    lv = [level(b.exterior.coords[:-1]) for b in slabs]
+                    tcap = [next((f for f in range(top, 0, -1) if buildable(f, ang, kind, l[1], l[2])[1].contains(b)), 0) for b, l in zip(slabs, lv)]
+                    lo = max(s["min_floors"], 5 if kind == "apartment" else 1)
+                    keep = [i for i in range(k) if tcap[i] >= lo]
+                    slabs, lv, tcap, k = [slabs[i] for i in keep], [lv[i] for i in keep], [tcap[i] for i in keep], len(keep)
+                    if k == 0:
+                        continue
+                    start = [min(floors, c) for c in tcap]
+                    caps = [min(sc, c) for c, sc in zip(tcap, spacing_caps(slabs, ang))]
+                else:
+                    lv = [(0.0, 0.0, 0.0, 0.0)] * k
+                    start = [floors] * k
+                    caps = [min(sc, max(f for f in range(floors, top + 1) if buildable(f, ang, kind)[1].contains(b)))
+                            for b, sc in zip(slabs, spacing_caps(slabs, ang))]
+                raised, gfa = list(start), fp_one * sum(start)
                 grew = True
                 while grew:
                     grew = False
@@ -408,7 +480,7 @@ def plan(req: dict) -> dict:
                             raised[i] += 1
                             gfa += fp_one
                             grew = True
-                for fl in {(floors,) * k, tuple(raised)}:
+                for fl in {tuple(start), tuple(raised)}:
                     gfa = fp_one * sum(fl)
                     fp = fp_one * k
                     households = upf * sum(fl)
@@ -437,9 +509,11 @@ def plan(req: dict) -> dict:
                             "floor_height": s["floor_height"],
                             "units_per_floor": upf,
                             "mix": mix,
+                            **terrain_metrics(lv),
                         },
                         "buildings": [{"coords": [list(map(lambda v: round(v, 3), xy)) for xy in b.exterior.coords[:-1]],
-                                       "floors": f, "shape": t["shape"]} for b, f in zip(slabs, fl)],
+                                       "floors": f, "shape": t["shape"], **({"ground": round(l[0], 2)} if terrain else {})}
+                                      for b, f, l in zip(slabs, fl, lv)],
                     })
 
     if not cands:
@@ -460,7 +534,7 @@ def plan(req: dict) -> dict:
     lat = min(39.0, max(33.0, 38 + (site.centroid.y - 2_000_000) / 110_950))
     for i, r in enumerate(picked, 1):
         r["idx"] = i
-        r["metrics"].update(sunlight(r["buildings"], r["metrics"]["units_per_floor"], s["floor_height"], lat, req.get("neighbors") or []))
+        r["metrics"].update(sunlight(r["buildings"], r["metrics"]["units_per_floor"], s["floor_height"], lat, req.get("neighbors") or [], site_g if terrain else 0.0))
     return {"status": "done", "site_area_m2": round(site_area, 2), "results": picked}
 
 
@@ -471,7 +545,8 @@ def long_axis(p: Polygon) -> int:
     return int(round(math.degrees(math.atan2(e[1][1] - e[0][1], e[1][0] - e[0][0])))) % 180
 
 
-def evaluate(layout, s, site, gross_area, site_area, base, avg_area, max_gfa, buildable, spacing_caps, neighbors) -> dict:
+def evaluate(layout, s, site, gross_area, site_area, base, avg_area, max_gfa, buildable, spacing_caps, neighbors,
+             level=lambda c: (0.0, 0.0, 0.0, 0.0), terrain_metrics=lambda lv: {}, base0=0.0) -> dict:
     """사용자 배치안(CAD 에서 불러온 동 외곽선·층수)을 배치를 바꾸지 않고 평가한다.
     동마다 대지안의 공지·배치제한영역, 정북일조·채광사선(장축 기준), 인동거리를 보고, 전체로 용적률·건폐율·최고층수 한도를 본다.
     동마다 층당 세대수(units)를 주면 그 값을 쓴다(AI 결과의 층수만 고친 경우).
@@ -483,11 +558,12 @@ def evaluate(layout, s, site, gross_area, site_area, base, avg_area, max_gfa, bu
     gfa = sum(p.area * f for p, f in zip(polys, fl))
     kind = kind_for(s["kind"], max(fl), max(p.area * f for p, f in zip(polys, fl))) or "apartment"
     checks = []
-    for i, (p, f) in enumerate(zip(polys, fl), 1):
+    lv = [level(p.exterior.coords[:-1]) for p in polys]  # 경사대지: 동 지반고와 기준면 차(평지면 0)
+    for i, (p, f, l) in enumerate(zip(polys, fl, lv), 1):
         ang = long_axis(p)
         if not base.buffer(0.01).contains(p):
             checks.append(f"{i}동: 대지안의 공지({s['setback']}m)·배치제한영역 밖으로 나감")
-        elif not buildable(f, ang, kind)[0].buffer(0.01).contains(p):
+        elif not buildable(f, ang, kind, l[1], l[2])[0].buffer(0.01).contains(p):
             checks.append(f"{i}동: {f}층이면 정북일조·채광사선 기준을 넘음")
         cap = spacing_caps(polys, ang)[i - 1]
         if f > cap:
@@ -511,17 +587,26 @@ def evaluate(layout, s, site, gross_area, site_area, base, avg_area, max_gfa, bu
                      "cost_kkrw": round(gfa * s.get("cost_per_m2", COST_PER_M2) * 10), "cost_per_m2": s.get("cost_per_m2", COST_PER_M2),
                      "min_floors": min(fl), "avg_floors": round(sum(fl) / len(fl), 1), "floor_height": s["floor_height"],
                      "units_per_floor": upf, "mix": mix, "checks": checks, "layout_import": True,
-                     "units_given": all(b.get("units") for b in layout)},
-         "buildings": [{"coords": [[round(x, 3), round(y, 3)] for x, y in p.exterior.coords[:-1]], "floors": f, **({"shape": b["shape"]} if b.get("shape") else {})}
-                       for b, p, f in zip(layout, polys, fl)]}
+                     "units_given": all(b.get("units") for b in layout), **terrain_metrics(lv)},
+         "buildings": [{"coords": [[round(x, 3), round(y, 3)] for x, y in p.exterior.coords[:-1]], "floors": f, **({"shape": b["shape"]} if b.get("shape") else {}),
+                        **({"ground": round(l[0], 2)} if terrain_metrics(lv) else {})}
+                       for b, p, f, l in zip(layout, polys, fl, lv)]}
     shapes = {b.get("shape") for b in layout}
     if len(shapes) == 1 and None not in shapes:
         r["shape"] = shapes.pop()
     lat = min(39.0, max(33.0, 38 + (site.centroid.y - 2_000_000) / 110_950))
-    r["metrics"].update(sunlight(r["buildings"], upf, s["floor_height"], lat, neighbors))
+    r["metrics"].update(sunlight(r["buildings"], upf, s["floor_height"], lat, neighbors, base0))
     return {"status": "done", "site_area_m2": round(site_area, 2), "results": [r]}
 
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    json.dump(plan(json.load(sys.stdin)), sys.stdout, ensure_ascii=False)
+    sys.stdin.reconfigure(encoding="utf-8")
+    req = json.load(sys.stdin)
+    if "--app" in sys.argv:  # 앱 snapshot(카멜 표기)을 받아 검증부터: /api/evaluate 의 바로 계산(M2-32)
+        try:
+            req = from_app(req)
+        except ValueError as e:
+            json.dump({"error": str(e)}, sys.stdout, ensure_ascii=False)
+            sys.exit(2)
+    json.dump(plan(req), sys.stdout, ensure_ascii=False)

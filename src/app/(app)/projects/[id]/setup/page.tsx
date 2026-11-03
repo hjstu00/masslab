@@ -75,7 +75,7 @@ export default function SetupPage() {
         const local = await mergeParcels([site.local, toLocal(j.ring)]);
         const pnus = [...site.pnus, j.pnu];
         const base = site.address.replace(/ 외 \d+필지$/, "");
-        next = { ...site, pnus, address: `${base} 외 ${pnus.length - 1}필지`, local, ring: toLonLat(local), areaM2: ringArea(local), roads: local.map(() => 0),
+        next = { ...site, pnus, address: `${base} 외 ${pnus.length - 1}필지`, local, ring: toLonLat(local), areaM2: ringArea(local), roads: local.map(() => 0), terrain: null, // 꼭짓점이 바뀌면 지반고도 다시 넣는다
                  keywords: [...new Set([...site.keywords, ...(j.keywords ?? [])])] };
         if (j.zone && j.zone !== site.zone) setNote(`용도지역이 다른 필지(${j.zone})가 섞였습니다. 첫 필지의 용도지역(${site.zone})으로 계산합니다.`);
       } else {
@@ -184,11 +184,12 @@ export default function SetupPage() {
       new Set(s.unitMix.map((m) => m.area)).size !== s.unitMix.length) && "세대타입 면적(15~149㎡, 중복 없이)과 비율을 확인하세요.",
     mixTotal !== 100 && `세대 비율 합계가 ${mixTotal}%입니다. 100%로 맞추세요.`,
     site?.roads.some((w) => !inRange(w, 0, 100)) && "도로 폭은 0~100m 로 입력하세요.",
+    site?.terrain && [...site.terrain.levels, site.terrain.adj].some((v) => v !== null && !inRange(v, -500, 9000)) && "지반고는 -500~9000m 로 입력하세요.",
   ].filter((x): x is string => !!x);
 
   // 자동 저장: 조건(4탭)과 도로 폭을 바꾸면 0.8초 뒤 저장한다. 범위를 벗어난 값은 DB 가 받지 않으므로 저장하지 않고 표시만 한다.
   // 처음 불러온 값은 저장하지 않는다(lastSaved 가 비어 있으면 기준만 잡는다).
-  const snap = site && s ? JSON.stringify({ s, roads: site.roads }) : "";
+  const snap = site && s ? JSON.stringify({ s, roads: site.roads, terrain: site.terrain ?? null }) : "";
   async function persist() {
     if (!site || !s || !snap || snap === lastSaved.current || problems.length) return;
     setSaveState("saving");
@@ -215,6 +216,14 @@ export default function SetupPage() {
     <NumberField key={k} label={R[k].label} unit={R[k].unit} value={s[k]} onChange={set(k)} min={R[k].min} max={R[k].max} step={R[k].step} hint={R[k].hint} />
   );
   const setRoad = (i: number) => (w: number) => site && setSite({ ...site, roads: site.roads.map((x, j) => (j === i ? w : x)) });
+  // 지반고: 빈 칸은 null(다른 꼭짓점에서 보간). 모두 비우면 평지(terrain null)
+  const setLevel = (i: number | "adj") => (raw: string) => {
+    if (!site) return;
+    const v = raw.trim() === "" ? null : Number(raw);
+    const t = site.terrain ?? { levels: site.local.map(() => null), adj: null };
+    const next = i === "adj" ? { ...t, adj: v } : { ...t, levels: t.levels.map((x, j) => (j === i ? v : x)) };
+    setSite({ ...site, terrain: next.levels.some((x) => x !== null) || next.adj !== null ? next : null });
+  };
   const toggleShape = (shape: Shape, on: boolean) =>
     s && set("shapes")(on ? [...s.shapes, { shape, unitsPerFloor: shape.startsWith("corridor") ? 6 : 4 }] : s.shapes.filter((t) => t.shape !== shape));
   const setMix = (i: number, k: "area" | "ratio") => (v: number) => s && set("unitMix")(s.unitMix.map((m, j) => (j === i ? { ...m, [k]: v } : m)));
@@ -453,6 +462,34 @@ export default function SetupPage() {
                 <NumberField key={i} label={`변 ${i + 1} · ${e.dir} · ${n1(e.length)}m`} unit="m" value={site.roads[i] ?? 0} onChange={setRoad(i)} min={0} max={100} step={0.5} />
               ))}
             </div>
+          </details>
+        )}
+
+        {site && (
+          <details className="rounded-md border border-border p-3">
+            <summary className="cursor-pointer text-sm font-medium">
+              지반고(경사대지) <span className="text-muted">({site.terrain ? `꼭짓점 ${site.terrain.levels.filter((v) => v !== null).length}곳 입력` : "평지"})</span>
+            </summary>
+            <p className="mt-2 text-xs text-muted">
+              측량도·지형도를 보고 지도의 꼭짓점 번호에 지반고(m)를 넣으세요. 빈 꼭짓점은 넣은 값으로 보간합니다. 동마다 둘레 지표면을 가중평균해
+              지반고를 정하고, 정북일조·채광 높이는 대지와 인접대지 지표면의 평균 수평면에서 잽니다(채광은 대지가 더 낮으면 대지 지표면, 건축법 시행령 제119조).
+              모두 비우면 평지로 계산합니다.
+            </p>
+            <label className="mt-3 block space-y-1">
+              <span className="text-xs text-muted">인접대지 평균 지반고 (비우면 대지와 같음)</span>
+              <input type="number" step={0.1} inputMode="decimal" value={site.terrain?.adj ?? ""} onChange={(e) => setLevel("adj")(e.target.value)}
+                     className="h-9 w-full rounded-md border border-border-input bg-sunken px-2 text-sm tabular-nums focus:border-accent focus:outline-2 focus:outline-accent/40" />
+            </label>
+            <div className="mt-3 grid max-h-72 grid-cols-3 gap-2 overflow-y-auto pr-1">
+              {site.local.map((_, i) => (
+                <label key={i} className="space-y-1">
+                  <span className="text-xs text-muted">꼭짓점 {i + 1}</span>
+                  <input type="number" step={0.1} inputMode="decimal" value={site.terrain?.levels[i] ?? ""} onChange={(e) => setLevel(i)(e.target.value)}
+                         className="h-9 w-full rounded-md border border-border-input bg-sunken px-2 text-sm tabular-nums focus:border-accent focus:outline-2 focus:outline-accent/40" />
+                </label>
+              ))}
+            </div>
+            {site.terrain && <Button size="sm" variant="secondary" className="mt-2" onClick={() => setSite({ ...site, terrain: null })}>모두 지우기(평지)</Button>}
           </details>
         )}
 

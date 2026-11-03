@@ -1,7 +1,7 @@
 "use client";
 import { parkingRule } from "./parking";
 import { supabase } from "./supabase/client";
-import type { CadFile, CadKind, Project, ProjectInfo, ProjectType, Result, Settings, Site } from "./types";
+import type { CadFile, CadKind, Metrics, Project, ProjectInfo, ProjectType, Result, Settings, Site } from "./types";
 
 // 화면이 쓰는 데이터 함수. 저장소는 Supabase(RLS 로 본인 것만 보임).
 export const emit = () => window.dispatchEvent(new Event("masslab:change"));
@@ -23,12 +23,15 @@ export async function signIn(email: string, password: string) {
 }
 
 // ---------- 프로젝트 ----------
-const PROJECT_COLS = `id,no,type,status,name,memo,info,favorite,deleted_at,created_at,updated_at,
-  sites(pnus,address,zone,ring,local,area_m2,roads,restricted,open_spaces,neighbors,keywords,ground),
+// 목록(LIST_COLS)은 주변 건물·지면(neighbors·ground, 최대 수천 개 도형)을 읽지 않는다. 프로젝트가 쌓이면 목록 쿼리가
+// DB 시간 제한(statement timeout)에 걸려 500 이 났다(2026-11-03 전체 테스트). 대지를 저장하는 곳은 모두 getProject 로 받은 전체 자료를 쓴다.
+const projectCols = (heavy: boolean) => `id,no,type,status,name,memo,info,favorite,deleted_at,created_at,updated_at,
+  sites(pnus,address,zone,ring,local,area_m2,roads,restricted,open_spaces,keywords,terrain${heavy ? ",neighbors,ground" : ""}),
   design_settings(bcr,far,min_floors,max_floors,floor_height_m,site_setback_m,building_spacing,side_gap_m,cost_per_m2_manwon,custom_plan,north_sunlight,building_kind),
   building_types(shape,units_per_floor), unit_mixes(area_m2,ratio),
   runs(status,error,started_at,finished_at,created_at,
     results(id,idx,building_type,shape,far,bcr,far_gfa_m2,footprint_m2,households,building_count,max_floors,max_height_m,layout,metrics))`;
+const PROJECT_COLS = projectCols(true), LIST_COLS = projectCols(false);
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -36,7 +39,7 @@ function toProject(p: Row): Project {
   const s = one(p.sites), d = one(p.design_settings);
   const run = [...(p.runs ?? [])].sort((a: Row, b: Row) => b.created_at.localeCompare(a.created_at))[0];
   const site: Site | null = s ? { pnus: s.pnus, address: s.address, zone: s.zone, ring: s.ring, local: s.local, areaM2: Number(s.area_m2),
-    roads: s.roads?.length === s.local.length ? s.roads.map(Number) : s.local.map(() => 0), restricted: s.restricted ?? [], openSpaces: s.open_spaces ?? [], neighbors: s.neighbors ?? [], keywords: s.keywords ?? [], ground: s.ground ?? [] } : null;
+    roads: s.roads?.length === s.local.length ? s.roads.map(Number) : s.local.map(() => 0), restricted: s.restricted ?? [], openSpaces: s.open_spaces ?? [], neighbors: s.neighbors ?? [], keywords: s.keywords ?? [], ground: s.ground ?? [], terrain: s.terrain?.levels?.length === s.local.length ? s.terrain : null } : null;
   const settings: Settings | null = d ? {
     bcr: Number(d.bcr), far: Number(d.far), minFloors: d.min_floors, maxFloors: d.max_floors,
     floorHeight: Number(d.floor_height_m), setback: Number(d.site_setback_m), spacingRatio: Number(d.building_spacing),
@@ -57,12 +60,14 @@ function toProject(p: Row): Project {
 }
 
 export async function listProjects(trash = false) {
-  const q = supabase.from("projects").select(PROJECT_COLS);
+  // 프로젝트마다 마지막 계산(run) 하나만: 다시 계산할 때마다 쌓인 옛 결과까지 읽지 않는다
+  const q = supabase.from("projects").select(LIST_COLS).order("created_at", { referencedTable: "runs", ascending: false }).limit(1, { referencedTable: "runs" });
   const rows = must(await (trash ? q.not("deleted_at", "is", null) : q.is("deleted_at", null)).order("created_at", { ascending: false }));
   return (rows as Row[]).map(toProject);
 }
 export async function getProject(id: string) {
-  const row = must(await supabase.from("projects").select(PROJECT_COLS).eq("id", id).maybeSingle());
+  const row = must(await supabase.from("projects").select(PROJECT_COLS).eq("id", id)
+    .order("created_at", { referencedTable: "runs", ascending: false }).limit(1, { referencedTable: "runs" }).maybeSingle());
   return row ? toProject(row as Row) : null;
 }
 export async function createProject(type: ProjectType) {
@@ -96,7 +101,7 @@ export async function createPlanning(p: Project, layout: LayoutBuilding[], suffi
 
 export async function saveSite(id: string, site: Site) {
   must(await supabase.from("sites").upsert({
-    project_id: id, pnus: site.pnus, address: site.address, zone: site.zone, ring: site.ring, local: site.local, area_m2: site.areaM2, roads: site.roads, restricted: site.restricted, open_spaces: site.openSpaces, neighbors: site.neighbors, keywords: site.keywords, ground: site.ground,
+    project_id: id, pnus: site.pnus, address: site.address, zone: site.zone, ring: site.ring, local: site.local, area_m2: site.areaM2, roads: site.roads, restricted: site.restricted, open_spaces: site.openSpaces, neighbors: site.neighbors, keywords: site.keywords, ground: site.ground, terrain: site.terrain ?? null,
   }, { onConflict: "project_id" }));
   must(await supabase.from("projects").update({ name: site.address }).eq("id", id).eq("name", "새 프로젝트"));
   emit();
@@ -139,6 +144,20 @@ export async function mergeParcels(rings: [number, number][][]) {
   return must(await supabase.rpc("merge_parcels", { p_rings: rings })) as [number, number][];
 }
 
+// 엔진에 넘기는 계산 조건(워커의 runs.settings_snapshot 과 /api/evaluate 가 같은 모양을 쓴다)
+export function runSnapshot(p: Project, layout?: LayoutBuilding[]) {
+  const s = p.site!;
+  return { local: s.local, roads: s.roads, restricted: s.restricted, openSpaces: s.openSpaces, neighbors: s.neighbors, terrain: s.terrain ?? null,
+    zone: s.zone, settings: p.settings, parking: parkingRule(s.address), ...(layout && { layout }) };
+}
+// 바로 계산(M2-32): 저장하지 않고 배치안을 평가한 결과 하나(Result 모양, idx 1)
+export async function evaluateNow(p: Project, layout: LayoutBuilding[], signal?: AbortSignal) {
+  const res = await fetch("/api/evaluate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(runSnapshot(p, layout)), signal });
+  const j = await res.json().catch(() => ({ error: "응답을 읽지 못했습니다." }));
+  if (!res.ok) throw new Error(j.error ?? "계산에 실패했습니다.");
+  return j as { far: number; households: number; floors: number; gfa_m2: number; metrics: Metrics };
+}
+
 // 실행 요청만 큐에 넣는다. 계산은 워커가 하고, 끝나면 실시간 알림으로 화면이 바뀐다.
 // layout 을 주면 배치를 만들지 않고 그 배치안(EPSG:5179 동 외곽선·층수)을 평가한다.
 export async function startRun(id: string, layout?: LayoutBuilding[]) {
@@ -147,7 +166,7 @@ export async function startRun(id: string, layout?: LayoutBuilding[]) {
   // 상태를 먼저 바꾼다. run 을 먼저 넣으면 워커가 끝낸 '완료'를 여기서 '분석중'으로 덮어쓸 수 있다.
   must(await supabase.from("projects").update({ status: "analyzing" }).eq("id", id));
   const { error } = await supabase.from("runs").insert({
-    project_id: id, settings_snapshot: { local: p.site.local, roads: p.site.roads, restricted: p.site.restricted, openSpaces: p.site.openSpaces, neighbors: p.site.neighbors, zone: p.site.zone, settings: p.settings, parking: parkingRule(p.site.address), ...(layout && { layout }) },
+    project_id: id, settings_snapshot: runSnapshot(p, layout),
   });
   if (error) {
     if (error.code !== "23505") await supabase.from("projects").update({ status: p.status }).eq("id", id);

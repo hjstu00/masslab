@@ -25,6 +25,10 @@ test.describe("F26 M2-30: 동별 층수 조절", () => {
     await first.fill(String(next));
     const want = upf * (floors.reduce((a, f) => a + f, 0) - floors[0] + next);
     await expect(page.getByText(new RegExp(`미리 계산: 용적률 .*${want.toLocaleString("ko-KR")}세대`))).toBeVisible();
+    // M2-32 바로 계산: 저장하지 않고 엔진이 법규·일조를 계산해 보여 준다(세대수는 같은 층당 세대수로 센다)
+    const live = page.getByRole("region", { name: "바로 계산" });
+    await expect(live).toContainText(new RegExp(`바로 계산: 용적률 .*${want.toLocaleString("ko-KR")}세대 · 평균 일조`), { timeout: 60_000 });
+    await expect(live.getByText(/기준 위반 없음|층이면|인동거리|넘음|밖으로/).first()).toBeVisible();
     await expectNoA11yViolations(page);
 
     await run.click();
@@ -42,5 +46,13 @@ test.describe("F26 M2-30: 동별 층수 조절", () => {
     await expect(page.getByRole("img", { name: "1안 배치도" }).getByText("1", { exact: true })).toBeVisible(); // 동 번호
     // 원래 결과는 그대로
     expect((await admin(`/rest/v1/results?select=id,runs!inner(project_id)&runs.project_id=eq.${id}`)).body.length).toBeGreaterThan(1);
+  });
+
+  test("F26-N1 로그인 없이 바로 계산 API 는 401, 잘못된 배치안은 400", async ({ page, request }) => {
+    expect((await request.post("/api/evaluate", { data: { layout: [] } })).status()).toBe(401);
+    await login(page, state().users[0]);
+    const bad = await page.request.post("/api/evaluate", { data: { layout: [{ coords: [[0, 0], [1, 1]], floors: 5 }], local: [[0, 0], [10, 0], [10, 10]] } });
+    expect(bad.status()).toBe(400);
+    expect((await bad.json()).error).toBeTruthy();
   });
 });

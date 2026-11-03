@@ -333,6 +333,52 @@ def test_custom_plan():
         raise AssertionError(bad)
 
 
+def test_terrain():
+    # 경사대지(M2-31): 정북일조가 높이를 정하도록 용적률·건폐율을 넉넉히 둔다
+    snap = {"local": SITE, "zone": "제2종일반주거지역", "settings": {
+        "bcr": 100, "far": 2000, "minFloors": 5, "maxFloors": 25, "floorHeight": 2.8, "setback": 3, "spacingRatio": 0.8, "sideGap": 8,
+        "northSunlight": True, "buildingKind": "apartment", "shapes": [{"shape": "slab_I", "unitsPerFloor": 4}], "unitMix": MIX}}
+    run = lambda terrain: plan(from_app({**snap, **({"terrain": terrain} if terrain else {})}))["results"]
+    key = lambda rs: [(r["far"], sorted(b["floors"] for b in r["buildings"])) for r in rs]
+    flat = run(None)
+    # 지반고가 모두 같으면 평지와 같다
+    same = run({"levels": [30, 30, 30, 30], "adj": 30})
+    assert key(same) == key(flat) and same[0]["metrics"]["terrain"]["ref_north"] == 30 and same[0]["buildings"][0]["ground"] == 30
+    # 인접대지가 10m 낮으면 기준면이 5m 내려가 높이를 5m 더 쳐서 더 엄격하다. 10m 높으면 정북일조는 느슨해지지만
+    # 채광은 대지 지표면에서 재므로(제119조 제1항 제5호 나목 단서) 채광사선이 정하는 이 대지에서는 평지와 같다
+    low, high = run({"levels": [0, 0, 0, 0], "adj": -10}), run({"levels": [0, 0, 0, 0], "adj": 10})
+    top = lambda rs: max(r["far"] for r in rs)
+    assert top(low) < top(flat) <= top(high), (top(low), top(flat), top(high))
+    assert low[0]["metrics"]["terrain"] == {"site": 0, "adj": -10, "ref_north": -5, "ref_light": -5}
+    # 대지가 인접대지보다 낮으면 채광 기준은 대지 지표면
+    assert high[0]["metrics"]["terrain"]["ref_light"] == 0 and high[0]["metrics"]["terrain"]["ref_north"] == 5
+    # 남북 90m 에 40m 오르는 급경사: 동 둘레 고저차가 3m 를 넘는 동을 알린다
+    steep = run({"levels": [0, 0, 40, 40], "adj": None})
+    assert steep and any(r["metrics"]["terrain_notes"] for r in steep), steep[0]["metrics"]
+    # 꼭짓점 몇 개만 넣어도 된다(나머지는 보간). 한 곳도 없으면 평지
+    assert from_app({**snap, "terrain": {"levels": [None, None, None, None], "adj": 3}})["terrain"] is None
+    assert run({"levels": [5, None, None, None], "adj": None})
+    for wrong in ({"levels": [0, 0, 0], "adj": None}, {"levels": [0, 0, 0, "x"], "adj": None}, {"levels": [0, 0, 0, 0], "adj": 1e6}):
+        try:
+            from_app({**snap, "terrain": wrong})
+        except ValueError:
+            continue
+        raise AssertionError(wrong)
+    # 배치안 검토도 같은 기준: 북쪽 경계에서 12m 떨어진 8층(22.4m) 동은 평지면 11.2m 가 필요해 통과하고,
+    # 인접대지가 20m 낮으면 높이를 10m 더 쳐서 16.2m 가 필요해 위반
+    a = [[20, 66], [80, 66], [80, 78], [20, 78]]
+    ev = lambda terrain: plan(from_app({**snap, "layout": [{"coords": a, "floors": 8}], **({"terrain": terrain} if terrain else {})}))["results"][0]
+    assert not any("정북일조" in c for c in ev(None)["metrics"]["checks"]), ev(None)["metrics"]["checks"]
+    bad = ev({"levels": [0, 0, 0, 0], "adj": -20})
+    assert any(c.startswith("1동: 8층이면 정북일조") for c in bad["metrics"]["checks"]), bad["metrics"]["checks"]
+    assert bad["buildings"][0]["ground"] == 0 and bad["metrics"]["terrain"]["ref_north"] == -10
+    # 일조: 남쪽 동이 30m 높은 땅에 서면 북쪽 동이 더 가린다
+    south, north = [[0, 0], [60, 0], [60, 12], [0, 12]], [[0, 40], [60, 40], [60, 52], [0, 52]]
+    s0 = sunlight([{"coords": south, "floors": 10}, {"coords": north, "floors": 10}], 4, 2.8, 37.5)
+    s1 = sunlight([{"coords": south, "floors": 10, "ground": 30}, {"coords": north, "floors": 10, "ground": 0}], 4, 2.8, 37.5, base0=0)
+    assert s1["sun_avg_h"] < s0["sun_avg_h"], (s0["sun_avg_h"], s1["sun_avg_h"])
+
+
 if __name__ == "__main__":
     import time
     t = time.time()
@@ -349,6 +395,7 @@ if __name__ == "__main__":
     test_open_space_moves_boundary()
     test_evaluate_layout()
     test_custom_plan()
+    test_terrain()
     out = plan({"site": SITE, "zone": "제2종일반주거지역", "settings": SETTINGS})
     for r in out["results"]:
         print(r["idx"], r["shape"], r["angle"], "deg", sorted(b["floors"] for b in r["buildings"]), "F", r["building_count"], "동", r["far"], "%", r["households"], "세대", r["metrics"]["parking"], "대", r["metrics"]["sun_avg_h"], "h", r["metrics"]["sun_lt2_pct"], "%")

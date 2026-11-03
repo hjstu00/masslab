@@ -51,7 +51,11 @@ export async function newProjectWithSite(page: Page) {
   await page.waitForTimeout(1500); // 지도 초기화
   await map.click();
   await expect(page.getByText("서울특별시 중구 태평로1가 31")).toBeVisible();
-  return page.url().split("/projects/")[1].split("/")[0];
+  const id = page.url().split("/projects/")[1].split("/")[0];
+  // 화면에 주소가 떠도 대지 저장(sites)과 이름 저장은 그 뒤에 끝난다. DB 를 바로 읽는 테스트가 가끔 빈 값을 읽었다(F20)
+  await expect.poll(async () => (await admin(`/rest/v1/projects?select=name,sites(project_id)&id=eq.${id}`)).body[0])
+    .toMatchObject({ name: expect.stringContaining("태평로1가 31"), sites: expect.anything() });
+  return id;
 }
 
 // 배치안 계산: 계산 버튼 → 설정 확인 창의 '계산 시작'

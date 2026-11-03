@@ -14,7 +14,10 @@ export type Site = {
   neighbors: Neighbor[]; // 주변 기존 건물(계산할 때 브이월드에서 받아 둔다)
   keywords: string[]; // 토지이용계획: 용도구역·지구단위계획구역 이름
   ground: Ground[]; // 주변 지면(공원·수면·도로 필지), 3D 표시용
+  terrain?: Terrain | null; // 경사대지(M2-31): 없으면 평지
 };
+// 꼭짓점별 지반고(m, local[i] 와 같은 순서, 빈 값 null = 다른 꼭짓점에서 보간)와 인접대지 평균 지반고(null = 대지와 같음)
+export type Terrain = { levels: (number | null)[]; adj: number | null };
 export type Ground = { coords: [number, number][]; kind: "park" | "water" | "road" };
 export type Neighbor = { coords: [number, number][]; height: number; source?: "height" | "floors" }; // source: 실제 높이 / 층수 추정
 
@@ -42,7 +45,7 @@ export type Settings = {
   unitMix: { area: number; ratio: number }[]; // 비율 합계 100
 };
 
-export type Building = { coords: [number, number][]; floors: number; shape?: Shape };
+export type Building = { coords: [number, number][]; floors: number; shape?: Shape; ground?: number }; // ground: 경사대지의 동 지반고(m)
 
 export type Metrics = {
   site_area_m2: number;
@@ -53,6 +56,8 @@ export type Metrics = {
   parking_rule?: string; // 주차대수 기준(지역 구분 + 조례, M2-13 부터)
   checks?: string[]; // 배치안 검토(PLANNING)의 기준 위반 목록. 빈 배열이면 위반 없음
   layout_import?: boolean; // CAD 에서 불러온 배치안(또는 층수를 고친 결과 안)을 평가한 결과
+  terrain?: { site: number; adj: number; ref_north: number; ref_light: number }; // 경사대지 기준면(M2-31)
+  terrain_notes?: string[]; // 둘레 고저차 3m 초과 동 안내
   units_given?: boolean; // 동마다 층당 세대수를 받아 센 결과(M2-30). 없으면 세대수는 바닥면적으로 근사
   min_floors: number;
   avg_floors: number;

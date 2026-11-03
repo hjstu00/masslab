@@ -20,6 +20,9 @@ const SKIP = new Set(["node_modules", ".next", ".git", "test-results", "playwrig
 const win = process.platform === "win32";
 const URL = "http://127.0.0.1:3000"; // 개발 서버는 이 PC(127.0.0.1)에만 열린다
 
+// 웹 서버(/api/evaluate)가 엔진을 바로 부를 때 쓰는 Python. 여기서 띄우는 웹·테스트 서버가 물려받는다
+process.env.MASSLAB_PYTHON ??= VENV_PYTHON;
+
 const log = (m) => console.log(`[masslab] ${m}`);
 function run(cmd, args, cwd, { allowFail = false } = {}) {
   // Windows 에서 npm·npx 는 .cmd 라 셸이 필요하다

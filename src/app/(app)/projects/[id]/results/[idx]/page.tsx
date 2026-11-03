@@ -2,12 +2,12 @@
 import { Box, Download } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PlanThumb } from "@/components/plan-thumb";
 import { MixDonut } from "@/components/result-charts";
 import { Button } from "@/components/ui/button";
 import { Banner } from "@/components/ui/status";
-import { createPlanning, getProject } from "@/lib/data";
+import { createPlanning, evaluateNow, getProject } from "@/lib/data";
 import { ringArea } from "@/lib/geo";
 import { downloadDxf, downloadSunUnits } from "@/lib/report";
 import { KINDS, SHAPE_NAMES, type Project, type Result } from "@/lib/types";
@@ -15,8 +15,8 @@ import { useData } from "@/lib/use-store";
 
 const n = (v: number, d = 2) => v.toLocaleString("ko-KR", { maximumFractionDigits: d });
 
-// 동별 층수 조절: 층수를 고치면 연면적·용적률·세대수를 바로 미리 보여 주고, '다시 평가'는 대지·조건을 복사한
-// PLANNING 프로젝트에서 엔진 evaluate()로 일조·법규 위반까지 계산한다. 원래 결과는 그대로 둔다.
+// 동별 층수 조절: 층수를 고치면 연면적·용적률·세대수를 바로 미리 보여 주고, 잠시 뒤 엔진 evaluate()로 법규 위반·일조까지
+// 바로 계산해 보여 준다(M2-32, 저장 안 함). '다시 평가'는 대지·조건을 복사한 PLANNING 프로젝트로 저장한다. 원래 결과는 그대로 둔다.
 function FloorEditor({ p, r }: { p: Project; r: Result }) {
   const router = useRouter();
   const [fl, setFl] = useState(() => r.buildings.map((b) => b.floors));
@@ -29,12 +29,25 @@ function FloorEditor({ p, r }: { p: Project; r: Result }) {
   const changed = fl.some((f, i) => f !== r.buildings[i].floors);
   const gfa = r.buildings.reduce((a, b, i) => a + ringArea(b.coords) * (fl[i] || 0), 0);
   const net = m?.net_site_area_m2 ?? p.site!.areaM2;
+  const layout = () => r.buildings.map((b, i) => ({ coords: b.coords, floors: fl[i], ...(units && { units }), ...(b.shape && { shape: b.shape }) }));
+  // 바로 계산: 층수를 바꾸고 0.7초 동안 더 바꾸지 않으면 계산한다. 앞 요청은 취소한다
+  const key = fl.join(",");
+  const [live, setLive] = useState<{ key: string; res?: Awaited<ReturnType<typeof evaluateNow>>; error?: string }>();
+  useEffect(() => {
+    if (!ok || !changed) return;
+    const ac = new AbortController();
+    const t = setTimeout(() => {
+      evaluateNow(p, layout(), ac.signal).then((res) => setLive({ key, res }), (e) => ac.signal.aborted || setLive({ key, error: (e as Error).message }));
+    }, 700);
+    return () => { clearTimeout(t); ac.abort(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, ok, changed]);
+  const now = live?.key === key ? live : undefined;
   async function evaluate() {
     setBusy(true);
     setMsg(undefined);
     try {
-      const layout = r.buildings.map((b, i) => ({ coords: b.coords, floors: fl[i], ...(units && { units }), ...(b.shape && { shape: b.shape }) }));
-      router.push(`/projects/${await createPlanning(p, layout, `${r.idx}안 층수 조절`)}`);
+      router.push(`/projects/${await createPlanning(p, layout(), `${r.idx}안 층수 조절`)}`);
     } catch (e) {
       setMsg((e as Error).message);
       setBusy(false);
@@ -44,7 +57,7 @@ function FloorEditor({ p, r }: { p: Project; r: Result }) {
     <details className="rounded-lg border border-border bg-surface px-4 py-2">
       <summary className="cursor-pointer text-sm font-semibold">동별 층수 조절</summary>
       <div className="space-y-3 py-3 text-sm">
-        <p className="text-xs text-muted">동 번호는 배치도의 숫자와 같습니다. 바꾼 층수로 일조·법규 위반을 다시 계산한 새 검토 프로젝트를 만들고, 이 결과는 그대로 둡니다.</p>
+        <p className="text-xs text-muted">동 번호는 배치도의 숫자와 같습니다. 층수를 바꾸면 법규 위반·일조를 바로 계산해 보여 줍니다(저장 안 함). 남기려면 &lsquo;이 층수로 다시 평가&rsquo;로 새 검토 프로젝트를 만듭니다. 이 결과는 그대로 둡니다.</p>
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
           {fl.map((f, i) => (
             <label key={i} className="space-y-1">
@@ -59,6 +72,24 @@ function FloorEditor({ p, r }: { p: Project; r: Result }) {
           {ok ? `미리 계산: 용적률 ${n(gfa / net * 100)}% (한도 ${p.settings!.far}%) · 연면적 ${n(gfa, 0)}㎡${units ? ` · ${n(units * fl.reduce((a, f) => a + f, 0), 0)}세대` : ""} · 최고 ${Math.max(...fl)}층`
             : "층수는 1~80 사이 정수로 넣으세요."}
         </p>
+        {ok && changed && (
+          <section aria-label="바로 계산" aria-live="polite" aria-busy={!now} className="space-y-1 rounded-md border border-border p-2 text-xs">
+            {!now ? <p className="text-muted">법규·일조 계산 중…</p>
+              : now.error ? <p className="text-danger">{now.error}</p>
+              : now.res && (
+                <>
+                  <p className="tabular-nums">
+                    바로 계산: 용적률 {n(now.res.far)}% · {n(now.res.households, 0)}세대
+                    {now.res.metrics.sun_avg_h !== undefined && ` · 평균 일조 ${n(now.res.metrics.sun_avg_h, 1)}시간 · 2시간 미만 ${n(now.res.metrics.sun_lt2_pct ?? 0, 1)}%`}
+                    {now.res.metrics.view_avg !== undefined && ` · 조망 ${n(now.res.metrics.view_avg, 1)}점`}
+                    {m?.sun_avg_h !== undefined && ` (원래 일조 ${n(m.sun_avg_h, 1)}시간)`}
+                  </p>
+                  {now.res.metrics.checks?.length ? <ul className="list-disc space-y-0.5 pl-4 text-warning">{now.res.metrics.checks.map((c) => <li key={c}>{c}</li>)}</ul>
+                    : <p>정북일조·채광사선·인동거리·용적률·건폐율·최고층수 기준 위반 없음</p>}
+                </>
+              )}
+          </section>
+        )}
         <div className="flex flex-wrap gap-2">
           <Button disabled={!ok || !changed || busy} onClick={evaluate}>{busy ? "만드는 중…" : "이 층수로 다시 평가"}</Button>
           <Button variant="secondary" disabled={!changed || busy} onClick={() => setFl(r.buildings.map((b) => b.floors))}>되돌리기</Button>
@@ -92,6 +123,8 @@ export default function ResultDetailPage() {
     ["일조 2시간 미만 세대", m?.sun_lt2_pct !== undefined ? `${n(m.sun_lt2_pct, 1)}%` : dash],
     ["평균 조망 점수", m?.view_avg !== undefined ? `${n(m.view_avg, 1)}점 / 100` : dash],
     ["동 방향", r.angle === 0 ? "정남향" : `정남에서 ${Math.abs(r.angle)}° ${r.angle > 0 ? "동" : "서"}쪽`],
+    ...(m?.terrain ? [["지반고(대지·인접)", `${n(m.terrain.site)}m · ${n(m.terrain.adj)}m`],
+      ["일조 높이 기준면", `정북 ${n(m.terrain.ref_north)}m · 채광 ${n(m.terrain.ref_light)}m`]] as [string, string][] : []),
   ];
 
   return (
@@ -130,6 +163,16 @@ export default function ResultDetailPage() {
               </div>
             ))}
           </dl>
+          {m?.terrain && (
+            <section aria-labelledby="terrain" className="mt-6 space-y-2">
+              <h2 id="terrain" className="text-sm font-semibold">경사대지</h2>
+              <p className="text-xs text-muted">
+                동마다 둘레 지표면의 가중평균을 지반고로 보고, 정북일조·채광 높이는 위 기준면에서 쟀습니다(건축법 시행령 제119조). 동별 지반고: {r.buildings.map((b, i) => `${i + 1}동 ${n(b.ground ?? 0, 1)}m`).join(" · ")}.
+                일조 분석은 동 바닥을 지반고에 맞춰 올리고 내렸고, 주변 건물은 대지 지표면에 선 것으로 봤습니다. 지반고는 입력한 꼭짓점 값의 보간입니다.
+              </p>
+              {!!m.terrain_notes?.length && <ul className="list-disc space-y-1 pl-5 text-xs text-warning">{m.terrain_notes.map((t) => <li key={t}>{t}</li>)}</ul>}
+            </section>
+          )}
           {m?.checks && (
             <section aria-labelledby="checks" className="mt-6 space-y-2">
               <h2 id="checks" className="text-sm font-semibold">검토 결과 ({m.units_given ? "층수를 고친 배치안" : "불러온 배치안"})</h2>
@@ -147,7 +190,7 @@ export default function ResultDetailPage() {
           <p className="mt-3 text-xs text-muted">
             연면적은 동 바닥면적 × 층수로 계산한 근사값이고, 지하·필로티를 계산하지 않아 실용적률은 용적률과 같습니다.
             주차대수는 {m?.parking_rule ?? "규정 제27조 가목(특별시)"} 기준의 법정 최소, 공사비는 ㎡당 {m?.cost_per_m2 ?? 260}만원(상세설정의 단가)으로 계산했습니다.
-            일조는 동지 진태양시 08~16시 합계와 09~15시 연속 2시간 기준이며, 대지 밖 건물은 반영하고 지형은 반영하지 않았습니다.
+            일조는 동지 진태양시 08~16시 합계와 09~15시 연속 2시간 기준이며, 대지 밖 건물은 반영하고 지형은 {m?.terrain ? "입력한 지반고로 반영했습니다. " : "반영하지 않았습니다(평지). "}
             조망 점수는 창 앞 ±60° 13방향 중 100m 안에서 더 높은 건물에 가리지 않은 방향의 비율입니다. 실사용대지면적은 4m 미만 도로의 건축선 후퇴분을 뺀 면적입니다.
           </p>
         </section>
