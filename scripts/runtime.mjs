@@ -3,7 +3,8 @@
 // 소스는 OneDrive 의 이 폴더에 두고, 기기·운영체제마다 달라야 하는 것(node_modules, .next, Python 가상환경)은
 // 기기 로컬 '런타임' 폴더에 둔다. 실행할 때 소스를 런타임으로 맞추고, 실행 중 고친 파일도 바로 옮긴다.
 //
-//   node scripts/runtime.mjs start     웹 + 계산 워커 실행, 브라우저 열기 (Ctrl+C 로 종료)
+//   node scripts/runtime.mjs start     웹 + 계산 워커 실행, 브라우저 열기 (Ctrl+C 또는 stop 으로 종료. 이미 떠 있으면 브라우저만 연다)
+//   node scripts/runtime.mjs stop      start 로 띄운 웹 + 계산 워커 끄기 (창 없이 띄운 경우)
 //   node scripts/runtime.mjs test      브라우저 자동 테스트
 //   node scripts/runtime.mjs check     타입 검사 + lint + 엔진 검사
 //   node scripts/runtime.mjs migrate   DB 마이그레이션 적용
@@ -19,6 +20,7 @@ const RT = process.env.MASSLAB_RUNTIME ?? path.join(DATA_DIR, "runtime");
 const SKIP = new Set(["node_modules", ".next", ".git", "test-results", "playwright-report", "__pycache__", ".venv", ".DS_Store"]);
 const win = process.platform === "win32";
 const URL = "http://127.0.0.1:3000"; // 개발 서버는 이 PC(127.0.0.1)에만 열린다
+const PID = path.join(DATA_DIR, "masslab.pid"); // 창 없이 띄운 실행기를 stop 으로 끄려고 남긴다
 
 // 웹 서버(/api/evaluate)가 엔진을 바로 부를 때 쓰는 Python. 여기서 띄우는 웹·테스트 서버가 물려받는다
 process.env.MASSLAB_PYTHON ??= VENV_PYTHON;
@@ -28,7 +30,7 @@ process.env.MASSLAB_SOURCE ??= SRC;
 const log = (m) => console.log(`[masslab] ${m}`);
 function run(cmd, args, cwd, { allowFail = false } = {}) {
   // Windows 에서 npm·npx 는 .cmd 라 셸이 필요하다
-  const r = spawnSync(cmd, args, { cwd, stdio: "inherit", shell: win && /^(npm|npx)$/.test(cmd) });
+  const r = spawnSync(cmd, args, { cwd, stdio: "inherit", shell: win && /^(npm|npx)$/.test(cmd), windowsHide: true });
   if (r.status !== 0 && !allowFail) throw new Error(`실패: ${cmd} ${args.join(" ")}`);
   return r.status ?? 1;
 }
@@ -157,15 +159,25 @@ function killTree(p) {
 
 function openBrowser() {
   const cmd = win ? ["cmd", ["/c", "start", "", URL]] : process.platform === "darwin" ? ["open", [URL]] : ["xdg-open", [URL]];
-  spawn(cmd[0], cmd[1], { stdio: "ignore", detached: true }).unref();
+  spawn(cmd[0], cmd[1], { stdio: "ignore", detached: true, windowsHide: true }).unref();
 }
 
+const up = async () => { try { return (await fetch(`${URL}/login`)).ok; } catch { return false; } };
+
 async function start() {
+  if (await up()) { // 이미 떠 있으면(실행기를 두 번 누름) 브라우저만 연다
+    log(`이미 실행 중: ${URL}`);
+    openBrowser();
+    return;
+  }
   await prepare();
-  const web = spawn(win ? "npm.cmd" : "npm", ["run", "dev", "--", "-p", "3000"], { cwd: RT, stdio: "inherit", shell: win });
-  const worker = spawn(VENV_PYTHON, ["-X", "utf8", "-u", "worker.py"], { cwd: path.join(RT, "engine"), stdio: "inherit" });
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(PID, String(process.pid));
+  const web = spawn(win ? "npm.cmd" : "npm", ["run", "dev", "--", "-p", "3000"], { cwd: RT, stdio: "inherit", shell: win, windowsHide: true });
+  const worker = spawn(VENV_PYTHON, ["-X", "utf8", "-u", "worker.py"], { cwd: path.join(RT, "engine"), stdio: "inherit", windowsHide: true });
   const watcher = watch();
   const stop = () => {
+    fs.rmSync(PID, { force: true });
     watcher.close();
     killTree(worker);
     killTree(web);
@@ -174,15 +186,8 @@ async function start() {
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
   web.on("exit", stop);
-  for (let i = 0; i < 120; i++) {
-    try {
-      if ((await fetch(`${URL}/login`)).ok) break;
-    } catch {
-      // 아직 준비 중
-    }
-    await new Promise((r) => setTimeout(r, 1000));
-  }
-  log(`준비됨: ${URL}  (끝내려면 Ctrl+C)`);
+  for (let i = 0; i < 120 && !(await up()); i++) await new Promise((r) => setTimeout(r, 1000));
+  log(`준비됨: ${URL}  (끝내려면 Ctrl+C, 창 없이 띄웠으면 MASSLAB 종료)`);
   openBrowser();
 }
 
@@ -200,6 +205,15 @@ try {
   else if (cmd === "migrate") { await prepare({ node: false }); run(VENV_PYTHON, ["-X", "utf8", "migrate.py"], path.join(RT, "engine")); }
   else if (cmd === "test-rls") { await prepare({ node: false }); run(VENV_PYTHON, ["-X", "utf8", "test_rls.py"], path.join(RT, "engine")); }
   else if (cmd === "sync") { await prepare(); }
+  else if (cmd === "stop") {
+    const pid = fs.existsSync(PID) ? Number(fs.readFileSync(PID, "utf8")) : 0;
+    if (!pid) { log("실행 중인 MASSLAB 이 없습니다"); process.exit(3); }
+    fs.writeFileSync(path.join(DATA_DIR, "masslab.stop"), ""); // 창 없는 실행기(.vbs)가 '실패'가 아니라 '끔'으로 알게 한다
+    if (win) spawnSync("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
+    else try { process.kill(pid, "SIGTERM"); } catch { /* 이미 꺼짐 */ }
+    fs.rmSync(PID, { force: true });
+    log("MASSLAB 을 껐습니다");
+  }
   else if (cmd === "where") { console.log(`소스   ${SRC}\n런타임 ${RT}\n가상환경 ${VENV}`); }
   else { console.error(`모르는 명령: ${cmd}`); process.exit(2); }
 } catch (e) {

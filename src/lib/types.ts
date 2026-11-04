@@ -41,7 +41,8 @@ export type Settings = {
   northSunlight: boolean;
   buildingKind: BuildingKind;
   shapes: { shape: Shape; unitsPerFloor: number }[];
-  customPlan: CustomPlan | null; // 나의 동평면(CAD 에서 불러옴). 기본 동타입과 함께 배치해 본다
+  sunlightSouth: boolean; // 정남방향 기준(정비구역 등, 건축법 제61조 제3항). northSunlight 가 켜져 있을 때만 쓴다
+  customPlans: CustomPlan[]; // 나의 동평면(CAD·자료함·디자인키트, 최대 MAX_CUSTOM 개). 기본 동타입과 함께 하나씩 배치해 본다
   unitMix: { area: number; ratio: number }[]; // 비율 합계 100
 };
 
@@ -63,6 +64,7 @@ export type Metrics = {
   avg_floors: number;
   floor_height: number;
   units_per_floor: number;
+  shape_name?: string; // 나의 동평면 이름(M2-34)
   mix: { area: number; count: number }[];
   sun_avg_h?: number; // 동지 08~16시 평균 일조시간(M2-5 부터)
   sun_lt2_pct?: number; // 09~15시 연속 2시간 미만 세대 비율(%)
@@ -117,6 +119,10 @@ export type ProjectInfo = Partial<Record<keyof typeof INFO_FIELDS, string>>;
 export type CustomPlan = { coords: [number, number][]; unitsPerFloor: number; name: string }; // 원점 중심·장축 = x, m
 // 결과에 쓰는 동타입 이름: 기본 6종 + 나의 동평면
 export const SHAPE_NAMES: Record<string, string> = { ...SHAPES, custom: "나의 동평면" };
+export const MAX_CUSTOM = 6; // 엔진 MAX_CUSTOM 과 같게. 동타입 id 는 custom, custom2 … custom6
+/** 결과의 동타입 이름. 나의 동평면은 엔진이 metrics.shape_name 에 그 평면 이름을 남긴다(M2-34) */
+export const shapeName = (r: { shape?: string; metrics?: { shape_name?: string } }) =>
+  r.metrics?.shape_name ?? SHAPE_NAMES[r.shape ?? ""] ?? (r.shape?.startsWith("custom") ? "나의 동평면" : r.shape ?? "");
 
 // CAD 자료함(파일 관리)
 export const CAD_KINDS = { unit_plan: "나의 동평면", site: "나의 사업영역", layout: "내 배치안" } as const;

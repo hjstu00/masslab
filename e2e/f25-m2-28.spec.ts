@@ -40,7 +40,7 @@ test.describe("F25 M2-28: CAD 자료함(파일 관리)", () => {
     const value = await pick.locator("option", { hasText: `${tag} 3세대` }).getAttribute("value");
     await pick.selectOption(value!);
     await expect(page.getByLabel("나의 동평면 층당 세대수")).toHaveValue("3");
-    await expect.poll(async () => (await admin(`/rest/v1/design_settings?select=custom_plan&project_id=eq.${id2}`)).body[0]?.custom_plan?.name).toBe(`${tag} 3세대`);
+    await expect.poll(async () => (await admin(`/rest/v1/design_settings?select=custom_plan&project_id=eq.${id2}`)).body[0]?.custom_plan?.[0]?.name).toBe(`${tag} 3세대`);
 
     // 삭제(확인 창)
     await page.goto("/files");

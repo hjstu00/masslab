@@ -80,6 +80,20 @@ def test_restricted_area_and_daylight_rule():
             assert all(Polygon(b["coords"]).bounds[1] >= b["floors"] * 2.8 / 2 - 1e-2 for b in r["buildings"]), "채광사선 위반"
 
 
+def test_sunlight_rule_by_law():
+    # 정북일조: 높이 10m 이하 1.5m, 초과 H/2 (시행령 제86조 제1항). 채광사선이 겹치지 않게 오피스텔(채광사선 없음)로 본다. 대지 북쪽 경계 y = 90
+    gaps = lambda out: [(90 - Polygon(b["coords"]).bounds[3], Polygon(b["coords"]).bounds[1]) for r in out["results"] for b in r["buildings"]]
+    run = lambda fl, south=False: gaps(plan({"site": SITE, "zone": "제2종일반주거지역", "settings": {
+        **SETTINGS, "kind": "officetel", "min_floors": fl, "max_floors": fl, "setback": 0, "far": 2000, "bcr": 100, "sunlight_south": south}}))
+    low = run(3)  # 8.4m: 예전 엔진은 4.2m 를 띄웠다
+    assert low and min(n for n, _ in low) >= 1.5 - 1e-6 and min(n for n, _ in low) < 4.2, low[:3]
+    hi = run(15)  # 42m: 북쪽 21m
+    assert hi and min(n for n, _ in hi) >= 21 - 1e-6 and min(s for _, s in hi) < 21
+    # 정남 기준(정비구역 등, 건축법 제61조 제3항): 남쪽 경계에서 21m, 북쪽은 풀린다
+    sth = run(15, True)
+    assert sth and min(s for _, s in sth) >= 21 - 1e-6 and min(n for n, _ in sth) < 21, sth[:3]
+
+
 def test_per_building_floors_follow_north_rule():
     slant = [[0, 0], [160, 0], [160, 50], [0, 110]]  # 북쪽 경계가 기울어 서쪽이 깊다
     out = plan({"site": slant, "zone": "제2종일반주거지역", "settings": {**SETTINGS, "far": 2000, "bcr": 100}})
@@ -325,6 +339,18 @@ def test_custom_plan():
     mine = [r for r in rs if r["shape"] == "custom"]
     assert mine and all(r["metrics"]["units_per_floor"] == 6 and abs(r["footprint_m2"] - 600 * r["building_count"]) < 1 for r in mine), mine[:1]
     assert any(r["shape"] == "slab_I" for r in rs)
+    # 여러 개(M2-34): 동타입마다 안이 하나 이상, 이름이 결과에 남고, 기본 동타입 없이도 계산된다
+    two = [{"coords": [[-20, -7.5], [20, -7.5], [20, 7.5], [-20, 7.5]], "unitsPerFloor": 6, "name": "A"},
+           {"coords": [[-12, -12], [12, -12], [12, 12], [-12, 12]], "unitsPerFloor": 4, "name": "B"}]
+    rs = plan(from_app({**snap, "settings": {**snap["settings"], "shapes": [], "customPlans": two}}))["results"]
+    assert {r["shape"] for r in rs} == {"custom", "custom2"}, {r["shape"] for r in rs}
+    assert {r["metrics"]["shape_name"] for r in rs} == {"A", "B"}
+    for bad in ({"shapes": []}, {"customPlans": two * 4}):  # 동타입 없음, 7개 이상
+        try:
+            from_app({**snap, "settings": {**snap["settings"], "customPlan": None, **bad}})
+        except ValueError:
+            continue
+        raise AssertionError(bad)
     for bad in ({"coords": [[0, 0], [1, 0], [1, 1]], "unitsPerFloor": 4}, {"coords": snap["settings"]["customPlan"]["coords"], "unitsPerFloor": 0}):
         try:
             from_app({**snap, "settings": {**snap["settings"], "customPlan": bad}})
@@ -387,6 +413,7 @@ if __name__ == "__main__":
     test_shapes_mix_kinds()
     test_narrow_road_cuts_site_and_north_road_helps()
     test_restricted_area_and_daylight_rule()
+    test_sunlight_rule_by_law()
     test_per_building_floors_follow_north_rule()
     test_sunlight()
     test_from_app_rejects_bad_input()

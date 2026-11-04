@@ -20,8 +20,11 @@
 
 ## 실행
 
-상위 폴더의 **`MASSLAB 실행 (Windows).cmd`** 또는 **`MASSLAB 실행 (Mac).command`**를 더블클릭한다.
+상위 폴더의 **`MASSLAB 실행 (Windows).vbs`**(터미널 창 없음) 또는 **`MASSLAB 실행 (Mac).command`**를 더블클릭한다.
 웹과 계산 워커가 함께 뜨고 브라우저가 열린다. 처음 한 번은 패키지 설치 때문에 몇 분 걸린다.
+
+- Windows 창 없는 실행(M2-34): 끌 때는 **`MASSLAB 종료 (Windows).vbs`**. 이미 떠 있을 때 실행을 다시 누르면 브라우저만 연다. 실행 기록은 `%LOCALAPPDATA%\masslab\masslab.log`, 멈추면 기록을 열지 묻는다. 실행 파일은 UTF-16 으로 저장한다(VBScript 는 UTF-8 한글을 못 읽는다)
+- 터미널에서 메시지를 보며 띄우려면 예전처럼 `MASSLAB 실행 (Windows).cmd`(Ctrl+C 로 종료). `node scripts/runtime.mjs stop` 은 start 가 남긴 `masslab.pid` 로 끈다
 
 **로그인 없음(개인용):** 처음 실행할 때 실행기가 Supabase 에 소유자 계정 하나를 만들고 비밀번호를 `.env.local`(`MASSLAB_OWNER_*`)에 적는다. 앱을 열면 그 계정으로 자동 로그인된다. 대신 개발 서버는 이 PC(`127.0.0.1`)에서만 열리고, 자동 로그인 API 도 이 PC 주소로 온 요청만 받는다. 다른 PC 에서는 접속할 수 없다.
 `/login`은 자동 테스트가 다른 계정으로 들어갈 때만 쓴다.

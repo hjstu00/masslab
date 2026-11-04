@@ -27,7 +27,7 @@ test.describe("F28 M2-33: 디자인키트", () => {
     await expect(page.getByText(/디자인키트 ‘84_3-59_4’: .*층당 7세대\. 세대타입을 84㎡ 42\.86%, 59㎡ 57\.14%로 바꿨습니다/)).toBeVisible();
     await expect(page.getByLabel("나의 동평면 층당 세대수")).toHaveValue("7");
     await expect(page.getByText("자동 저장됨")).toBeVisible();
-    const plan = async () => (await admin(`/rest/v1/design_settings?select=custom_plan&project_id=eq.${id}`)).body[0]?.custom_plan;
+    const plan = async () => (await admin(`/rest/v1/design_settings?select=custom_plan&project_id=eq.${id}`)).body[0]?.custom_plan?.[0];
     await expect.poll(async () => (await plan())?.name).toBe("84_3-59_4");
     const mix = async () => (await admin(`/rest/v1/unit_mixes?select=area_m2,ratio&project_id=eq.${id}&order=area_m2`)).body;
     await expect.poll(async () => (await mix()).map((m: { area_m2: number; ratio: number }) => [Number(m.area_m2), Number(m.ratio)])).toEqual([[59, 57.14], [84, 42.86]]);

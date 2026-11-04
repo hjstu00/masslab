@@ -1,7 +1,7 @@
 "use client";
 import { getSunUnits } from "./data";
 import { cadastralDxf, cadFileDxf, dxf } from "./dxf";
-import { type CadFile, INFO_FIELDS, KINDS, type Project, type Result, SHAPE_NAMES } from "./types";
+import { type CadFile, INFO_FIELDS, KINDS, type Project, type Result, shapeName } from "./types";
 import { xlsx } from "./xlsx";
 
 // 결과 파일 내려받기(결과 화면·파일 화면에서 같이 쓴다). 모두 브라우저에서 만든다.
@@ -23,7 +23,7 @@ export function downloadReport(p: Project) {
     ["세대타입", st.unitMix.map((m) => `${m.area}㎡ ${m.ratio}%`).join(", ")], [],
     ["안", "건물종류", "동타입", "용적률(%)", "건폐율(%)", "용적률산정용연면적(㎡)", "건축면적(㎡)", "건물수", "최고층수", "최고높이(m)",
      "총 세대수", "총 주차대수", "추정공사비(천원)", "실사용대지면적(㎡)", "평균 일조시간(동지)", "일조 2시간 미만(%)", "평균 조망 점수", "세대 구성"],
-    ...p.results.map((r) => [r.idx, KINDS[r.building_type] ?? "아파트", r.shape ? SHAPE_NAMES[r.shape] : "판상 I형", r.far, r.bcr, r.gfa_m2, r.footprint_m2,
+    ...p.results.map((r) => [r.idx, KINDS[r.building_type] ?? "아파트", r.shape ? shapeName(r) : "판상 I형", r.far, r.bcr, r.gfa_m2, r.footprint_m2,
       r.building_count, r.floors, r.height, r.households, r.metrics?.parking ?? "", r.metrics?.cost_kkrw ?? "", r.metrics?.net_site_area_m2 ?? "", r.metrics?.sun_avg_h ?? "", r.metrics?.sun_lt2_pct ?? "", r.metrics?.view_avg ?? "",
       r.metrics?.mix.map((m) => `${m.area}㎡ ${m.count}`).join(", ") ?? ""]),
     [], ["공공데이터와 일반 법규로 계산한 참고 자료입니다. 건폐율·용적률 한도는 입력값(기본값: 지자체 도시계획 조례)이며, 지구단위계획은 반영하지 않았습니다."],

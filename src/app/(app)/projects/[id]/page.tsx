@@ -12,7 +12,7 @@ import { copyProject, createPlanning, getProject, saveCadFile, startRun, updateP
 import { CadPick } from "@/components/cad-pick";
 import { layoutFromDxf } from "@/lib/dxf-import";
 import { CAD_CRS, toLocal, toLonLatFrom } from "@/lib/geo";
-import { DESIGN_STAGES, INFO_FIELDS, KINDS, type ProjectInfo, SHAPE_NAMES, SHAPES } from "@/lib/types";
+import { DESIGN_STAGES, INFO_FIELDS, KINDS, type ProjectInfo, shapeName, SHAPES } from "@/lib/types";
 import { downloadCadastral, downloadCadastralPng, downloadReport } from "@/lib/report";
 import { useData } from "@/lib/use-store";
 
@@ -226,7 +226,7 @@ export default function ResultPage() {
               ["대지면적", `${p.site.areaM2.toLocaleString("ko-KR", { maximumFractionDigits: 1 })}㎡`], ["건폐율·용적률", `${p.settings.bcr}% · ${p.settings.far}%`],
               ["층수", `${p.settings.minFloors}~${p.settings.maxFloors}층`], ["층고", `${p.settings.floorHeight}m`], ["공사비 단가", `${p.settings.costPerM2}만원/㎡`],
               ["건물종류", KINDS[p.settings.buildingKind]], ["인동거리", `${p.settings.spacingRatio}H`],
-              ["동타입", [...p.settings.shapes.map((t) => `${SHAPES[t.shape]}(${t.unitsPerFloor}세대)`), ...(p.settings.customPlan ? [`나의 동평면(${p.settings.customPlan.unitsPerFloor}세대)`] : [])].join(", ")],
+              ["동타입", [...p.settings.shapes.map((t) => `${SHAPES[t.shape]}(${t.unitsPerFloor}세대)`), ...p.settings.customPlans.map((c) => `${c.name}(${c.unitsPerFloor}세대)`)].join(", ")],
               ["세대타입", p.settings.unitMix.map((m) => `${m.area}㎡ ${m.ratio}%`).join(", ")],
               ["토지이용계획", p.site.keywords.join(" · ") || "-"],
               ["주변 건물(일조)", `${p.site.neighbors.length}동 반영 (실제 높이 ${p.site.neighbors.filter((n) => n.source === "height").length}동)`],
@@ -258,7 +258,7 @@ export default function ResultPage() {
                 checked={checked.includes(r.idx)} disabledCheck={checked.length >= 4}
                 onCheck={(v) => setChecked((c) => (v ? [...c, r.idx] : c.filter((x) => x !== r.idx)))}
                 on3D={() => open3D([r.idx])}
-                r={{ idx: r.idx, buildingType: `${KINDS[r.building_type] ?? "공동주택"}${r.shape ? ` · ${SHAPE_NAMES[r.shape]}` : ""}`, far: r.far,
+                r={{ idx: r.idx, buildingType: `${KINDS[r.building_type] ?? "공동주택"}${r.shape ? ` · ${shapeName(r)}` : ""}`, far: r.far,
                    units: `${r.households.toLocaleString("ko-KR")}${r.building_type === "officetel" ? "호" : "세대"}`, extra: [["동수·층수", `${r.building_count}동 · ${r.floors}층`],
                      ["평균 일조시간", r.metrics?.sun_avg_h !== undefined ? `${r.metrics.sun_avg_h.toFixed(1)}시간` : "-"]] }} />
             ))}

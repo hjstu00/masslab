@@ -20,6 +20,8 @@ CORRIDOR_DEPTH = 10.0  # 복도식 동 깊이(m, 복도 포함)
 CORE_WIDTH = 4.5  # 판상: 2세대당 코어 1개, 복도식: 6세대당 1개, 타워: 가운데 1개
 GROSS_FACTOR = 1.35  # 전용면적 → 공용 포함 바닥면적 근사
 SHAPES = ("slab_I", "slab_L", "tower_T", "tower_Y", "corridor_I", "corridor_L")
+MAX_CUSTOM = 6  # 나의 동평면 최대 개수. 동타입 id 는 "custom", "custom2" … "custom6"
+CUSTOM_IDS = tuple("custom" if i == 0 else f"custom{i + 1}" for i in range(MAX_CUSTOM))
 KINDS = ("auto", "apartment", "multi_family", "officetel")
 COST_PER_M2 = 260  # 공사비 단가 기본값(만원/㎡). 단가를 넣지 않은 예전 실행 입력에 쓴다
 VIEW_R = 100.0  # 조망: 이 거리 안의 건물만 시야를 가린다고 본다(m)
@@ -221,7 +223,7 @@ def from_app(snapshot: dict) -> dict:
             isinstance(b, dict) and num(b.get("floors"), 1, 80) and isinstance(b.get("coords"), list) and 3 <= len(b["coords"]) <= 500
             and all(isinstance(p, list) and len(p) == 2 and all(num(v, -1e8, 1e8) for v in p) for p in b["coords"])
             # 결과 안의 층수만 고쳐 다시 평가할 때(M2-30)는 동마다 층당 세대수·동타입을 함께 준다
-            and (b.get("units") is None or num(b["units"], 1, 16)) and (b.get("shape") is None or b["shape"] in (*SHAPES, "custom"))
+            and (b.get("units") is None or num(b["units"], 1, 16)) and (b.get("shape") is None or b["shape"] in (*SHAPES, *CUSTOM_IDS))
             for b in layout)):
         raise ValueError("배치안(동 외곽선·층수)이 올바르지 않습니다.")
     open_spaces = snapshot.get("openSpaces") or []
@@ -255,11 +257,18 @@ def from_app(snapshot: dict) -> dict:
         raise ValueError("costPerM2 값이 허용 범위(50~2000)를 벗어났습니다.")
     s["cost_per_m2"] = cost
     s["north_sunlight"] = bool(app.get("northSunlight"))
+    # 정비구역·택지개발지구 등은 정북 대신 정남방향 인접대지경계선 기준으로 할 수 있다(건축법 제61조 제3항, M2-34)
+    s["sunlight_south"] = bool(app.get("sunlightSouth"))
     if app.get("buildingKind") not in KINDS:
         raise ValueError("건물종류가 올바르지 않습니다.")
     s["kind"] = app["buildingKind"]
     shapes = app.get("shapes")
-    if not isinstance(shapes, list) or not 1 <= len(shapes) <= len(SHAPES) or not all(
+    # 나의 동평면(M2-25)은 여러 개(M2-34). 예전 프로젝트는 하나(객체)로 저장돼 있다
+    cps = app.get("customPlans", app.get("customPlan"))
+    cps = [] if cps is None else [cps] if isinstance(cps, dict) else cps
+    if not isinstance(cps, list) or len(cps) > MAX_CUSTOM:
+        raise ValueError(f"나의 동평면은 {MAX_CUSTOM}개까지 고를 수 있습니다.")
+    if not isinstance(shapes, list) or not (0 if cps else 1) <= len(shapes) <= len(SHAPES) or not all(
             isinstance(t, dict) and t.get("shape") in SHAPES and num(t.get("unitsPerFloor"), 2, 8) for t in shapes) \
             or len({t["shape"] for t in shapes}) != len(shapes):
         raise ValueError("동타입을 하나 이상, 층당 세대수 2~8로 고르세요.")
@@ -270,14 +279,15 @@ def from_app(snapshot: dict) -> dict:
             or len({m["area"] for m in mix}) != len(mix) or abs(sum(m["ratio"] for m in mix) - 100) > 0.01:
         raise ValueError("세대타입 면적(15~149㎡)과 비율(합계 100%)을 확인하세요.")
     s["mix"] = [{"area": m["area"], "ratio": m["ratio"]} for m in mix]
-    cp = app.get("customPlan")  # 나의 동평면: 앱이 원점 중심·장축 = x 로 맞춰 보낸 외곽선(m)과 층당 세대수
-    if cp is not None:
+    s["custom"] = []  # 나의 동평면: 앱이 원점 중심·장축 = x 로 맞춰 보낸 외곽선(m)과 층당 세대수
+    for i, cp in enumerate(cps):
         ring = cp.get("coords") if isinstance(cp, dict) else None
         if not isinstance(ring, list) or not 3 <= len(ring) <= 300 or not all(
                 isinstance(p, list) and len(p) == 2 and all(num(v, -300, 300) for v in p) for p in ring) \
                 or not num(cp.get("unitsPerFloor"), 1, 16) or not 30 <= Polygon(ring).buffer(0).area <= 5000:
             raise ValueError("나의 동평면(외곽선 30~5,000㎡, 층당 세대수 1~16)을 확인하세요.")
-        s["custom"] = {"coords": ring, "units_per_floor": int(cp["unitsPerFloor"])}
+        s["custom"].append({"shape": CUSTOM_IDS[i], "coords": ring, "units_per_floor": int(cp["unitsPerFloor"]),
+                            "name": str(cp.get("name") or "나의 동평면")[:60]})
     p = snapshot.get("parking")
     if p is None:
         s["parking"] = SPECIAL_CITY
@@ -387,8 +397,10 @@ def plan(req: dict) -> dict:
             area = base
             ext = ext_full if kind == "officetel" else ext_half
             if residential and s["north_sunlight"]:
-                # 정북일조 근사: 각 점에서 정북으로 H/2(최소 1.5m) 안쪽까지 대지여야 한다. 시행령 제86조 원문 수치 확인 필요.
-                area = area.intersection(affinity.translate(ext, 0, -max(1.5, hn / 2)))
+                # 정북일조: 높이 10m 이하 부분 1.5m, 10m 초과 부분 그 높이의 1/2 이상 띄운다(시행령 제86조 제1항, 서울 건축조례 제35조 제1항,
+                # 2026-11-04 원문 확인). 수직 매스라 최상단 높이 hn 이 정한다. 정남 기준이면 남쪽 경계에서 같은 거리를 띄운다.
+                d = 1.5 if hn <= 10 else hn / 2
+                area = area.intersection(affinity.translate(ext, 0, d if s.get("sunlight_south") else -d))
             if light_div and kind != "officetel" and hl > 0:
                 d, r = hl / light_div, math.radians(ang)
                 nx, ny = -math.sin(r) * d, math.cos(r) * d  # 장축에 직각
@@ -431,10 +443,9 @@ def plan(req: dict) -> dict:
     picked_shapes = {t["shape"] for t in s["shapes"]}
     extra = [{"shape": sh, "units_per_floor": 4} for sh in ("slab_I", "slab_L", "tower_T", "tower_Y")
              if s["kind"] == "auto" and sh not in picked_shapes]
-    custom = [{"shape": "custom", **s["custom"]}] if s.get("custom") else []
-    for t in s["shapes"] + extra + custom:
+    for t in s["shapes"] + extra + s.get("custom", []):
         upf = t["units_per_floor"]
-        tmpl = Polygon(t["coords"]).buffer(0) if t["shape"] == "custom" else footprint(t["shape"], avg_area, upf)
+        tmpl = Polygon(t["coords"]).buffer(0) if "coords" in t else footprint(t["shape"], avg_area, upf)
         fp_one = tmpl.area
         depth = tmpl.bounds[3] - tmpl.bounds[1]
         for floors in range(s["max_floors"], s["min_floors"] - 1, -1):
@@ -508,6 +519,7 @@ def plan(req: dict) -> dict:
                             "avg_floors": round(sum(fl) / k, 1),
                             "floor_height": s["floor_height"],
                             "units_per_floor": upf,
+                            **({"shape_name": t["name"]} if "name" in t else {}),
                             "mix": mix,
                             **terrain_metrics(lv),
                         },
@@ -564,7 +576,7 @@ def evaluate(layout, s, site, gross_area, site_area, base, avg_area, max_gfa, bu
         if not base.buffer(0.01).contains(p):
             checks.append(f"{i}동: 대지안의 공지({s['setback']}m)·배치제한영역 밖으로 나감")
         elif not buildable(f, ang, kind, l[1], l[2])[0].buffer(0.01).contains(p):
-            checks.append(f"{i}동: {f}층이면 정북일조·채광사선 기준을 넘음")
+            checks.append(f"{i}동: {f}층이면 {'정남' if s.get('sunlight_south') else '정북'}일조·채광사선 기준을 넘음")
         cap = spacing_caps(polys, ang)[i - 1]
         if f > cap:
             checks.append(f"{i}동: 인동거리 기준으로는 {cap}층까지")
@@ -594,6 +606,7 @@ def evaluate(layout, s, site, gross_area, site_area, base, avg_area, max_gfa, bu
     shapes = {b.get("shape") for b in layout}
     if len(shapes) == 1 and None not in shapes:
         r["shape"] = shapes.pop()
+        r["metrics"].update({"shape_name": c["name"] for c in s.get("custom", []) if c["shape"] == r["shape"]})
     lat = min(39.0, max(33.0, 38 + (site.centroid.y - 2_000_000) / 110_950))
     r["metrics"].update(sunlight(r["buildings"], upf, s["floor_height"], lat, neighbors, base0))
     return {"status": "done", "site_area_m2": round(site_area, 2), "results": [r]}

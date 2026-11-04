@@ -16,8 +16,9 @@ import { CadPick } from "@/components/cad-pick";
 import { DesignKitPick } from "@/components/designkit-pick";
 import { PlanThumb } from "@/components/plan-thumb";
 import { largestPolygon, unitPlanFromDxf } from "@/lib/dxf-import";
-import { KINDS, SHAPES, type BuildingKind, type Settings, type Shape, type Site } from "@/lib/types";
+import { KINDS, MAX_CUSTOM, SHAPES, type BuildingKind, type CustomPlan, type Settings, type Shape, type Site } from "@/lib/types";
 import { parkingRule } from "@/lib/parking";
+import { inRedevelopmentZone, spacingOrdinance } from "@/lib/law";
 import { defaultSettings, ordinanceLimit, ordinanceProvisos, ZONES } from "@/lib/zones";
 
 const SiteMap = dynamic(() => import("@/components/site-map").then((m) => m.SiteMap), {
@@ -118,7 +119,7 @@ export default function SetupPage() {
     const next: Site = { pnus: [], address: `${area}${label}`, ring, local, areaM2: ringArea(local), zone, roads: local.map(() => 0),
                          restricted: [], openSpaces: [], neighbors: [], keywords: j.keywords ?? [], ground: [] };
     setSite(next);
-    setS((x) => ({ ...defaultSettings(zone, next.address), ...(x && { buildingKind: x.buildingKind, shapes: x.shapes, unitMix: x.unitMix, customPlan: x.customPlan }) }));
+    setS((x) => ({ ...defaultSettings(zone, next.address), ...(x && { buildingKind: x.buildingKind, shapes: x.shapes, unitMix: x.unitMix, customPlans: x.customPlans }) }));
     await saveSite(id, next).catch((e) => setMsg((e as Error).message));
   }
   // DXF 사업영역: 가장 넓은 닫힌 폴리라인을 고른 좌표계로 경위도로 바꾼다. 범위 밖이면 좌표계가 틀린 것으로 본다.
@@ -172,14 +173,14 @@ export default function SetupPage() {
     maxFloors: { label: "최고층수", unit: "층", min: 1, max: 80 },
     floorHeight: { label: "층고", unit: "m", min: 2.4, max: 6, step: 0.1 },
     setback: { label: "대지안의 공지", unit: "m", min: 0, max: 30, step: 0.5 },
-    spacingRatio: { label: "인동거리 계수", unit: "×H", min: 0, max: 2, step: 0.1, hint: "앞뒤 동 간격 = 계수 × 높이" },
-    sideGap: { label: "옆 동 간격", unit: "m", min: 0, max: 50 },
+    spacingRatio: { label: "인동거리 계수", unit: "×H", min: 0, max: 2, step: 0.1, hint: `앞뒤 동 간격 = 계수 × 높이. ${site && spacingOrdinance(site.address) ? `${spacingOrdinance(site.address)!.source}: ${spacingOrdinance(site.address)!.ratio}H 이상` : "법정 0.5H 이상 범위에서 건축조례로 정함(이 지역 조례 미확인)"}` },
+    sideGap: { label: "옆 동 간격", unit: "m", min: 0, max: 50, hint: "법정: 측벽끼리 4m, 창 없는 벽과 측벽 8m 이상(시행령 제86조 제3항 제2호 라·마목)" },
     costPerM2: { label: "공사비 단가", unit: "만원/㎡", min: 50, max: 2000, step: 10, hint: "추정공사비 = 연면적 × 단가" },
   };
   const mixTotal = s ? +s.unitMix.reduce((a, m) => a + (m.ratio || 0), 0).toFixed(2) : 0;
   const problems = !s || !R ? [] : [
     (Object.keys(R) as NumKey[]).some((k) => !inRange(s[k], R[k].min, R[k].max)) && "범위를 벗어난 값을 고쳐야 계산할 수 있습니다.",
-    !s.shapes.length && "동타입을 하나 이상 고르세요.",
+    !s.shapes.length && !s.customPlans.length && "동타입을 하나 이상 고르세요.",
     s.shapes.some((t) => !inRange(t.unitsPerFloor, 2, 8)) && "층당 세대수는 2~8 이어야 합니다.",
     (s.unitMix.some((m) => !inRange(m.area, 15, 149) || !inRange(m.ratio, 0.01, 100)) ||
       new Set(s.unitMix.map((m) => m.area)).size !== s.unitMix.length) && "세대타입 면적(15~149㎡, 중복 없이)과 비율을 확인하세요.",
@@ -227,6 +228,14 @@ export default function SetupPage() {
   };
   const toggleShape = (shape: Shape, on: boolean) =>
     s && set("shapes")(on ? [...s.shapes, { shape, unitsPerFloor: shape.startsWith("corridor") ? 6 : 4 }] : s.shapes.filter((t) => t.shape !== shape));
+  // 나의 동평면은 여러 개(M2-34). 같은 이름이면 바꾸고, 아니면 뒤에 붙인다
+  const addPlan = (c: CustomPlan) => {
+    if (!s) return false;
+    const i = s.customPlans.findIndex((x) => x.name === c.name);
+    if (i < 0 && s.customPlans.length >= MAX_CUSTOM) { setMsg(`나의 동평면은 ${MAX_CUSTOM}개까지 넣을 수 있습니다. 하나를 빼고 넣으세요.`); return false; }
+    set("customPlans")(i < 0 ? [...s.customPlans, c] : s.customPlans.map((x, j) => (j === i ? c : x)));
+    return true;
+  };
   const setMix = (i: number, k: "area" | "ratio") => (v: number) => s && set("unitMix")(s.unitMix.map((m, j) => (j === i ? { ...m, [k]: v } : m)));
 
   async function run() {
@@ -384,7 +393,7 @@ export default function SetupPage() {
             <dt className="text-muted">용도지역</dt>
             <dd>
               <select aria-label="용도지역" value={site.zone}
-                      onChange={(e) => { const z = e.target.value; setSite({ ...site, zone: z }); setS((x) => ({ ...defaultSettings(z, site.address), ...(x && { buildingKind: x.buildingKind, shapes: x.shapes, unitMix: x.unitMix, customPlan: x.customPlan }) })); saveSite(id, { ...site, zone: z }); }}
+                      onChange={(e) => { const z = e.target.value; setSite({ ...site, zone: z }); setS((x) => ({ ...defaultSettings(z, site.address), ...(x && { buildingKind: x.buildingKind, shapes: x.shapes, unitMix: x.unitMix, customPlans: x.customPlans }) })); saveSite(id, { ...site, zone: z }); }}
                       className="h-8 w-full rounded border border-border-input bg-sunken px-2 text-sm">
                 {Object.keys(ZONES).map((z) => <option key={z}>{z}</option>)}
               </select>
@@ -508,10 +517,20 @@ export default function SetupPage() {
                 ))}
               </fieldset>
               <p className="text-xs text-muted">추천: 5층 이상은 아파트, 4층 이하·동당 660㎡ 이하는 다세대주택으로 봅니다(건축법 시행령 별표1).</p>
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={s.northSunlight} onChange={(e) => set("northSunlight")(e.target.checked)} className="size-4 accent-[var(--ml-accent)]" />
-                정북 방향 일조 이격 적용 (주거지역)
-              </label>
+              <fieldset className="space-y-2">
+                <legend className="mb-1 text-xs font-medium text-muted">일조 이격 (전용·일반주거지역)</legend>
+                {([["north", "정북방향 기준"], ["south", "정남방향 기준 (정비구역·택지개발지구 등)"], ["off", "적용 안 함"]] as const).map(([k, label]) => (
+                  <label key={k} className="flex items-center gap-2 text-sm">
+                    <input type="radio" name="sunlight" checked={k === "off" ? !s.northSunlight : s.northSunlight && s.sunlightSouth === (k === "south")}
+                           onChange={() => setS((x) => (x ? { ...x, northSunlight: k !== "off", sunlightSouth: k === "south" } : x))} className="size-4 accent-[var(--ml-accent)]" />
+                    {label}
+                  </label>
+                ))}
+              </fieldset>
+              <p className="text-xs text-muted">
+                높이 10m 이하 부분은 경계에서 1.5m, 10m 초과 부분은 그 높이의 1/2 이상 띄웁니다(건축법 시행령 제86조 제1항). 정비구역 등은 정남방향 인접대지경계선 기준으로 할 수 있고 높이는 허가권자가 고시합니다(건축법 제61조 제3항). 정북쪽 인접대지가 주거지역이 아니면 정북일조를 적용하지 않습니다(시행령 제86조 제2항).
+                {site && inRedevelopmentZone(site.keywords) && <strong className="block text-fg">이 대지는 토지이용계획에 정비구역이 있습니다. 정남방향 기준을 쓸 수 있습니다.</strong>}
+              </p>
             </TabsContent>
             <TabsContent value="limits" className="grid grid-cols-2 gap-3">
               {(["bcr", "far", "minFloors", "maxFloors", "floorHeight", "setback", "spacingRatio", "sideGap", "costPerM2"] as const).map(field)}
@@ -532,20 +551,25 @@ export default function SetupPage() {
               })}
               <p className="text-xs text-muted">고른 동타입마다 따로 배치해 보고 용적률이 높은 안을 고릅니다. 평면은 단순화한 외곽선입니다.</p>
               <div className="space-y-2 rounded-md border border-border p-3">
-                <p className="text-sm font-semibold">나의 동평면</p>
-                {s.customPlan ? (
-                  <div className="grid grid-cols-[5rem_1fr] items-center gap-3">
-                    <div className="aspect-square rounded bg-sunken p-1"><PlanThumb site={s.customPlan.coords} buildings={[]} label={`나의 동평면 외곽선: ${s.customPlan.name}`} /></div>
-                    <div className="space-y-2">
-                      <p className="text-xs text-muted">{s.customPlan.name} · {n1(ringArea(s.customPlan.coords))}㎡</p>
-                      <div className="flex items-end gap-2">
-                        <NumberField label="나의 동평면 층당 세대수" unit="세대" value={s.customPlan.unitsPerFloor} min={1} max={16}
-                                     onChange={(v) => set("customPlan")({ ...s.customPlan!, unitsPerFloor: v })} />
-                        <Button size="sm" variant="ghost" aria-label="나의 동평면 빼기" onClick={() => set("customPlan")(null)}><X className="size-4" aria-hidden /></Button>
-                      </div>
-                    </div>
-                  </div>
-                ) : <p className="text-xs text-muted">CAD 로 그린 동 평면(닫힌 폴리라인: 가장 큰 것 = 동 외곽선, 그 안의 도형 = 세대)을 올리거나 디자인키트에서 고르면 기본 동타입과 함께 배치해 봅니다.</p>}
+                <p className="text-sm font-semibold">나의 동평면 <span className="font-normal text-muted">({s.customPlans.length}/{MAX_CUSTOM})</span></p>
+                {s.customPlans.length ? (
+                  <ul className="space-y-2" aria-label="고른 나의 동평면">
+                    {s.customPlans.map((c, i) => (
+                      <li key={i} className="grid grid-cols-[5rem_1fr] items-center gap-3">
+                        <div className="aspect-square rounded bg-sunken p-1"><PlanThumb site={c.coords} buildings={[]} label={`나의 동평면 외곽선: ${c.name}`} /></div>
+                        <div className="space-y-2">
+                          <p className="text-xs text-muted">{c.name} · {n1(ringArea(c.coords))}㎡</p>
+                          <div className="flex items-end gap-2">
+                            <NumberField label={`나의 동평면 층당 세대수 (${c.name})`} unit="세대" value={c.unitsPerFloor} min={1} max={16}
+                                         onChange={(v) => set("customPlans")(s.customPlans.map((x, j) => (j === i ? { ...x, unitsPerFloor: v } : x)))} />
+                            <Button size="sm" variant="ghost" aria-label={`나의 동평면 빼기: ${c.name}`} onClick={() => set("customPlans")(s.customPlans.filter((_, j) => j !== i))}><X className="size-4" aria-hidden /></Button>
+                          </div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                <p className="text-xs text-muted">CAD 로 그린 동 평면(닫힌 폴리라인: 가장 큰 것 = 동 외곽선, 그 안의 도형 = 세대)을 올리거나 자료함·디자인키트에서 고르면 기본 동타입과 함께 배치해 봅니다. 여러 개를 넣으면 동평면마다 따로 배치해 보고, 기본 동타입을 모두 끄면 나의 동평면만 씁니다.</p>
                 <label className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border border-border-input px-3 text-sm font-semibold focus-within:outline-2 focus-within:outline-accent hover:bg-bg-alt">
                   동평면 DXF 불러오기
                   <input type="file" accept=".dxf" className="sr-only" onChange={async (e) => {
@@ -553,15 +577,15 @@ export default function SetupPage() {
                     if (!f) return;
                     const u = unitPlanFromDxf(await f.text());
                     if (!u || u.area < 30 || u.area > 5000) return setMsg(u ? `동 외곽선 면적 ${n1(u.area)}㎡ 는 쓸 수 없습니다(30~5,000㎡).` : "동평면 DXF 에서 닫힌 도형을 찾지 못했습니다.");
-                    set("customPlan")({ coords: u.coords, unitsPerFloor: u.unitsPerFloor, name: f.name.replace(/\.dxf$/i, "").slice(0, 60) });
+                    if (!addPlan({ coords: u.coords, unitsPerFloor: u.unitsPerFloor, name: f.name.replace(/\.dxf$/i, "").slice(0, 60) })) return;
                     saveCadFile("unit_plan", f.name.replace(/\.dxf$/i, ""), { coords: u.coords, unitsPerFloor: u.unitsPerFloor }).catch(() => undefined);
                     setMsg(undefined);
                     setNote(`나의 동평면: ${n1(u.area)}㎡, 세대 도형 ${u.units}개${u.units ? "" : "(없어서 층당 4세대로 둠)"}${u.mm ? ", mm 도면으로 보고 1/1000 로 줄임" : ""}. 층당 세대수는 고칠 수 있습니다.`);
                   }} />
                 </label>
-                <CadPick kind="unit_plan" className="ml-2" onPick={(f) => set("customPlan")({ coords: f.data.coords, unitsPerFloor: f.data.unitsPerFloor, name: f.name.slice(0, 60) })} />
+                <CadPick kind="unit_plan" className="ml-2" onPick={(f) => addPlan({ coords: f.data.coords, unitsPerFloor: f.data.unitsPerFloor, name: f.name.slice(0, 60) })} />
                 <DesignKitPick className="ml-2" onPick={(p) => {
-                  set("customPlan")({ coords: p.coords, unitsPerFloor: p.unitsPerFloor, name: p.name });
+                  if (!addPlan({ coords: p.coords, unitsPerFloor: p.unitsPerFloor, name: p.name })) return;
                   if (p.mix) set("unitMix")(p.mix); // 키트의 세대 구성을 세대타입 비율로 쓴다
                   setMsg(undefined);
                   setNote(`디자인키트 ‘${p.name}’: ${n1(p.area)}㎡, 층당 ${p.unitsPerFloor}세대.${p.mix ? ` 세대타입을 ${p.mix.map((m) => `${m.area}㎡ ${m.ratio}%`).join(", ")}로 바꿨습니다.` : ""}`);
@@ -602,11 +626,11 @@ export default function SetupPage() {
                   ["용도지역", site.zone],
                   ["건폐율·용적률", `${s.bcr}% · ${s.far}%${ord ? ` (${ord.source})` : " (시행령 상한)"}`],
                   ["층수·층고", `${s.minFloors}~${s.maxFloors}층 · ${s.floorHeight}m`],
-                  ["이격", `대지안의 공지 ${s.setback}m · 인동거리 ${s.spacingRatio}H · 옆 동 ${s.sideGap}m${s.northSunlight ? " · 정북일조" : ""}`],
+                  ["이격", `대지안의 공지 ${s.setback}m · 인동거리 ${s.spacingRatio}H · 옆 동 ${s.sideGap}m${s.northSunlight ? (s.sunlightSouth ? " · 정남일조" : " · 정북일조") : ""}`],
                   ["공사비 단가", `${s.costPerM2}만원/㎡`],
                   ["주차 기준", park?.label ?? ""],
                   ["건물종류", KINDS[s.buildingKind] + (s.buildingKind === "auto" ? " (판상·타워형 섞어 시도)" : "")],
-                  ["동타입", [...s.shapes.map((t) => `${SHAPES[t.shape]} ${t.unitsPerFloor}세대`), ...(s.customPlan ? [`나의 동평면 ${s.customPlan.unitsPerFloor}세대`] : [])].join(", ")],
+                  ["동타입", [...s.shapes.map((t) => `${SHAPES[t.shape]} ${t.unitsPerFloor}세대`), ...s.customPlans.map((c) => `${c.name} ${c.unitsPerFloor}세대`)].join(", ")],
                   ["세대타입", s.unitMix.map((m) => `${m.area}㎡ ${m.ratio}%`).join(", ")],
                   ["인접도로", `${site.roads.filter((w) => w > 0).length}개 변`],
                   ["배치제한영역", `${site.restricted.length}곳`],

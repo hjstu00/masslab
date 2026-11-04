@@ -5,11 +5,11 @@
 
 Supabase REST(service_role 키)와 DB 함수 claim_run / finish_run 만 쓴다.
 """
+import http.client
 import json
 import sys
 import time
 import traceback
-import urllib.error
 import urllib.request
 
 from db import env
@@ -52,7 +52,9 @@ def main():
     while True:
         try:
             busy = handle_one()
-        except urllib.error.URLError as ex:  # 네트워크 끊김: 잠시 뒤 다시
+        # 네트워크 끊김·응답 시간 초과·연결 끊김: 잠시 뒤 다시. URLError 만 잡으면 TimeoutError·ConnectionResetError 에
+        # 워커가 조용히 죽어 계산이 큐에 쌓인다(2026-11-04 전체 테스트 중 발생). 둘 다 OSError 다
+        except (OSError, http.client.HTTPException) as ex:
             print("연결 오류:", ex, flush=True)
             busy = False
         if once:
