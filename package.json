@@ -8,10 +8,6 @@
     "start": "next start -H 127.0.0.1",
     "lint": "eslint",
     "start:masslab": "node scripts/runtime.mjs start",
-    "worker": "node scripts/py.mjs worker.py",
-    "migrate": "node scripts/py.mjs migrate.py",
-    "test:engine": "node scripts/py.mjs test_engine.py",
-    "test:rls": "node scripts/py.mjs test_rls.py",
     "test:e2e": "playwright test"
   },
   "dependencies": {
