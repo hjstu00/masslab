@@ -126,7 +126,26 @@ def main():
         assert st == 400, f"없는 종류가 들어갔다: {st}"
         st, notes = call("GET", "/rest/v1/notifications?select=kind", token=a)
         assert [n["kind"] for n in notes] == ["run_done"], notes
-        print(f"ok: RLS 격리, 중복 실행 방지, 워커 결과 {len(res[0]['results'])}개, 알림")
+
+        # 계산 시작 함수(0016): 남의 프로젝트는 거부, 세대 비율이 틀리면 대지까지 전부 되돌림, 맞으면 대지·설정·상태·run 이 한 번에
+        site = {"pnus": ["test"], "address": "바뀐 대지", "zone": "제2종일반주거지역", "ring": [[127, 37]] * 4, "local": SQUARE, "area_m2": 10800,
+                "roads": [6, 0, 0, 0], "restricted": [], "open_spaces": [], "neighbors": [], "keywords": [], "ground": [], "terrain": None}
+        start = lambda tok, mix: call("POST", "/rest/v1/rpc/start_run", {"p_project": pid, "p_site": site, "p_settings": kv,
+                                                                         "p_shapes": [{"shape": "slab_I", "units_per_floor": 4}], "p_mix": mix, "p_snapshot": snap}, tok)
+        runs = lambda: len(call("GET", f"/rest/v1/runs?select=id&project_id=eq.{pid}", key=SECRET, token=None)[1])
+        addr = lambda: call("GET", f"/rest/v1/sites?select=address&project_id=eq.{pid}", key=SECRET, token=None)[1][0]["address"]
+        n0 = runs()
+        st, _ = start(b, [{"area_m2": 84, "ratio": 100}])
+        assert 400 <= st < 500 and runs() == n0 and addr() == "테스트 대지", f"남의 프로젝트에 계산이 시작됐다: {st}"
+        st, _ = start(a, [{"area_m2": 84, "ratio": 50}])
+        assert 400 <= st < 500 and runs() == n0 and addr() == "테스트 대지" and mixes() == [{"area_m2": 84, "ratio": 100}], \
+            f"세대 비율이 틀렸는데 일부가 저장됐다: {st} {addr()} {mixes()}"
+        st, _ = start(a, [{"area_m2": 84, "ratio": 100}])
+        assert st in (200, 204) and runs() == n0 + 1 and addr() == "바뀐 대지" and shapes() == ["slab_I"], (st, runs(), addr(), shapes())
+        assert call("GET", f"/rest/v1/projects?select=status&id=eq.{pid}", token=a)[1][0]["status"] == "analyzing"
+        st, err = start(a, [{"area_m2": 84, "ratio": 100}])
+        assert st == 409 and err.get("code") == "23505", f"계산 중에 또 시작됐다: {st} {err}"
+        print(f"ok: RLS 격리, 중복 실행 방지, 워커 결과 {len(res[0]['results'])}개, 알림, 설정 저장·계산 시작 함수")
     finally:
         for i in ids:
             call("DELETE", f"/auth/v1/admin/users/{i}", key=SECRET)

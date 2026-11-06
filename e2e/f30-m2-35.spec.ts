@@ -33,7 +33,7 @@ test.describe("F30 이벤트 로그 (M2-35)", () => {
       find("지도 클릭", (e) => e.kind === "action" && e.name.startsWith("canvas:")),
       find("필지 API", (e) => e.src === "api" && e.name === "geo/parcel-at" && e.ok === true),
       find("대지 저장", (e) => e.src === "db" && e.name === "db.upsert" && e.data?.table === "sites" && e.project === id),
-      find("계산 요청", (e) => e.src === "db" && e.name === "db.insert" && e.data?.table === "runs" && e.project === id),
+      find("계산 요청", (e) => e.src === "db" && e.name === "db.rpc" && e.data?.table === "start_run" && e.project === id), // M2-41: 저장·등록 한 번에
       find("워커 완료", (e) => e.src === "worker" && e.name === "run.finish" && (e.data?.status as string) === "done"),
       find("결과 표시", (e) => e.kind === "outcome" && e.name === "results" && /^10개 · 1안 \d+세대/.test(String(e.data?.text))),
     ];
@@ -51,7 +51,7 @@ test.describe("F30 이벤트 로그 (M2-35)", () => {
     // M2-37 다시 보기: 타임라인이 같은 순서로 나오고, 그 계산을 다시 내면 저장된 결과와 같다(테스트 프로젝트가 지워지기 전에)
     const { replay } = await import("../scripts/replay.mjs");
     const timeline = replay(process.env.MASSLAB_LOG_DIR, sid).join("\n");
-    const at = ["이동 /projects/", "지도 클릭", "GET geo/parcel-at 200", "sites upsert", "runs insert", "계산 끝 done 10안", "결과 목록: 10개"].map((s) => timeline.indexOf(s));
+    const at = ["이동 /projects/", "지도 클릭", "GET geo/parcel-at 200", "sites upsert", "start_run rpc", "계산 끝 done 10안", "결과 목록: 10개"].map((s) => timeline.indexOf(s));
     expect(at.every((i) => i >= 0), timeline).toBe(true);
     expect(at, "타임라인 순서").toEqual([...at].sort((x, y) => x - y));
     const again = spawnSync(process.env.MASSLAB_PYTHON!, ["-X", "utf8", "replay_run.py", steps[5].run!.slice(0, 8)], { cwd: path.join(ROOT, "engine"), encoding: "utf8" });

@@ -109,11 +109,13 @@ function inOrder<T>(f: () => Promise<T>) {
   siteQueue = p.catch(() => undefined);
   return p;
 }
+// sites 행(열 이름). 열을 더하면 0016 start_run 함수의 열 목록에도 넣는다
+const siteRow = (site: Site) => ({
+  pnus: site.pnus, address: site.address, zone: site.zone, ring: site.ring, local: site.local, area_m2: site.areaM2, roads: site.roads, restricted: site.restricted, open_spaces: site.openSpaces, neighbors: site.neighbors, keywords: site.keywords, ground: site.ground, terrain: site.terrain ?? null,
+});
 export function saveSite(id: string, site: Site) {
   return inOrder(async () => {
-    must(await supabase.from("sites").upsert({
-      project_id: id, pnus: site.pnus, address: site.address, zone: site.zone, ring: site.ring, local: site.local, area_m2: site.areaM2, roads: site.roads, restricted: site.restricted, open_spaces: site.openSpaces, neighbors: site.neighbors, keywords: site.keywords, ground: site.ground, terrain: site.terrain ?? null,
-    }, { onConflict: "project_id" }));
+    must(await supabase.from("sites").upsert({ project_id: id, ...siteRow(site) }, { onConflict: "project_id" }));
     must(await supabase.from("projects").update({ name: site.address }).eq("id", id).eq("name", "새 프로젝트"));
     emit();
   });
@@ -129,18 +131,27 @@ export function saveSiteAuto(id: string, site: Pick<Site, "roads" | "terrain">) 
 // 설정·동타입·세대타입을 DB 함수 하나(한 트랜잭션, 0015)로 저장한다. 중간에 끊겨도 반쯤 지워진 채 남지 않는다(M2-38).
 // 동타입·세대타입은 목록 전체를 바꾼다. run 트리거가 세대 비율 합계 100%를 다시 검사한다.
 // design_settings 에 열을 더하면 0015 함수의 열 목록에도 넣는다.
+const settingsArgs = (s: Settings) => ({
+  p_settings: {
+    bcr: s.bcr, far: s.far, min_floors: s.minFloors, max_floors: s.maxFloors, floor_height_m: s.floorHeight,
+    site_setback_m: s.setback, building_spacing: s.spacingRatio, side_gap_m: s.sideGap, cost_per_m2_manwon: s.costPerM2, custom_plan: s.customPlans.length ? s.customPlans : null, north_sunlight: s.northSunlight, sunlight_south: s.sunlightSouth,
+    building_kind: s.buildingKind,
+  },
+  p_shapes: s.shapes.map((t) => ({ shape: t.shape, units_per_floor: t.unitsPerFloor })),
+  p_mix: s.unitMix.map((m) => ({ area_m2: m.area, ratio: m.ratio })),
+});
 export async function saveSettings(id: string, s: Settings) {
-  must(await supabase.rpc("save_settings", {
-    p_project: id,
-    p_settings: {
-      bcr: s.bcr, far: s.far, min_floors: s.minFloors, max_floors: s.maxFloors, floor_height_m: s.floorHeight,
-      site_setback_m: s.setback, building_spacing: s.spacingRatio, side_gap_m: s.sideGap, cost_per_m2_manwon: s.costPerM2, custom_plan: s.customPlans.length ? s.customPlans : null, north_sunlight: s.northSunlight, sunlight_south: s.sunlightSouth,
-      building_kind: s.buildingKind,
-    },
-    p_shapes: s.shapes.map((t) => ({ shape: t.shape, units_per_floor: t.unitsPerFloor })),
-    p_mix: s.unitMix.map((m) => ({ area_m2: m.area, ratio: m.ratio })),
-  }));
+  must(await supabase.rpc("save_settings", { p_project: id, ...settingsArgs(s) }));
   emit();
+}
+// 설정 화면의 '계산 시작'(M2-41): 대지·설정 저장 + 상태 '분석중' + run 등록을 DB 함수 start_run 하나(한 트랜잭션, 0016)로.
+// 계산 입력은 화면이 가진 값으로 만든다(예전에는 저장 뒤 프로젝트 전체를 다시 읽었다, 약 1초). 대지 저장 차례(inOrder)도 따른다
+export function startRunWith(id: string, site: Site, s: Settings) {
+  return inOrder(async () => {
+    const { error } = await supabase.rpc("start_run", { p_project: id, p_site: siteRow(site), ...settingsArgs(s), p_snapshot: runSnapshot({ site, settings: s }) });
+    emit();
+    if (error) throw new Error(error.code === "23505" ? "이미 계산 중입니다." : error.message);
+  });
 }
 
 // ---------- 알림 ----------
@@ -168,7 +179,7 @@ export async function mergeParcels(rings: [number, number][][]) {
 }
 
 // 엔진에 넘기는 계산 조건(워커의 runs.settings_snapshot 과 /api/evaluate 가 같은 모양을 쓴다)
-export function runSnapshot(p: Project, layout?: LayoutBuilding[]) {
+export function runSnapshot(p: Pick<Project, "site" | "settings">, layout?: LayoutBuilding[]) {
   const s = p.site!;
   return { local: s.local, roads: s.roads, restricted: s.restricted, openSpaces: s.openSpaces, neighbors: s.neighbors, terrain: s.terrain ?? null,
     zone: s.zone, settings: p.settings, parking: parkingRule(s.address), ...(layout && { layout }) };

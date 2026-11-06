@@ -9,7 +9,7 @@ import { ConfirmDialog } from "@/components/ui/dialog";
 import { NumberField } from "@/components/ui/field";
 import { Banner } from "@/components/ui/status";
 import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs";
-import { getProject, mergeParcels, saveCadFile, saveSettings, saveSite, saveSiteAuto, startRun } from "@/lib/data";
+import { getProject, mergeParcels, saveCadFile, saveSettings, saveSite, saveSiteAuto, startRunWith } from "@/lib/data";
 import { adjacentOpenParcels, CAD_CRS, OPEN_SPACE_JIMOK, ringArea, siteEdges, toLocal, toLonLat, toLonLatFrom } from "@/lib/geo";
 import { fetchCadastral } from "@/lib/report";
 import { CadPick } from "@/components/cad-pick";
@@ -254,9 +254,8 @@ export default function SetupPage() {
       // 주변 기존 건물은 계산할 때마다 새로 받는다(일조 장애물). 못 받으면 빼고 계산한다(결과 화면에 반영 동수가 보인다).
       const nb = await fetch("/api/geo/buildings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ring: site.ring }) })
         .then((r) => (r.ok ? r.json() : { neighbors: [], ground: [] })).catch(() => ({ neighbors: [], ground: [] }));
-      await saveSite(id, { ...site, neighbors: nb.neighbors, ground: nb.ground ?? [] }); // 도로 폭도 여기서 저장한다
-      await saveSettings(id, s);
-      await startRun(id); // 계산은 워커가 한다. 결과 화면이 진행 상태를 보여 준다
+      // 대지(도로 폭·주변 건물 포함)·설정 저장과 계산 등록을 한 번에(M2-41). 계산은 워커가 한다. 결과 화면이 진행 상태를 보여 준다
+      await startRunWith(id, { ...site, neighbors: nb.neighbors, ground: nb.ground ?? [] }, s);
       router.push(`/projects/${id}`);
     } catch (e) {
       setMsg((e as Error).message);
