@@ -21,6 +21,14 @@ test.describe("F04 M2: 합필·상세설정·동타입·결과 지표·인접도
     await expect.poll(async () => (await admin(`/rest/v1/sites?select=pnus&project_id=eq.${id}`)).body[0].pnus.length).toBe(2);
     const site = (await admin(`/rest/v1/sites?select=area_m2,pnus&project_id=eq.${id}`)).body[0];
     expect(Number(site.area_m2)).toBeGreaterThan(Number(before));
+
+    // 이미 고른 필지(대지 가운데)를 다시 누르면 필지 API 없이 바로 안내한다(M2-43)
+    let calls = 0;
+    page.on("request", (r) => { if (r.url().includes("/api/geo/parcel-at")) calls++; });
+    await page.waitForTimeout(400);
+    await map.click({ position: { x: box.width / 2, y: box.height / 2 } });
+    await expect(page.getByText(/이미 대지에 포함된 필지입니다/)).toBeVisible();
+    expect(calls).toBe(0);
   });
 
   test("F04-H2 상세설정 4탭 → 타워 Y형·세대비율 → 결과 그래프·상세 17항목", async ({ page }) => {

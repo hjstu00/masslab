@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev --turbopack -H 127.0.0.1",
     "build": "next build --turbopack",
-    "start": "next start",
+    "start": "next start -H 127.0.0.1",
     "lint": "eslint",
     "start:masslab": "node scripts/runtime.mjs start",
     "worker": "node scripts/py.mjs worker.py",

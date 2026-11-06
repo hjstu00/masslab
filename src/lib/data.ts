@@ -113,10 +113,15 @@ function inOrder<T>(f: () => Promise<T>) {
 const siteRow = (site: Site) => ({
   pnus: site.pnus, address: site.address, zone: site.zone, ring: site.ring, local: site.local, area_m2: site.areaM2, roads: site.roads, restricted: site.restricted, open_spaces: site.openSpaces, neighbors: site.neighbors, keywords: site.keywords, ground: site.ground, terrain: site.terrain ?? null,
 });
+// '새 프로젝트' 이름을 주소로 바꾸는 요청은 탭마다 프로젝트당 한 번만 보낸다(로그 분석 5: 같은 값 88번)
+const named = new Set<string>();
 export function saveSite(id: string, site: Site) {
   return inOrder(async () => {
     must(await supabase.from("sites").upsert({ project_id: id, ...siteRow(site) }, { onConflict: "project_id" }));
-    must(await supabase.from("projects").update({ name: site.address }).eq("id", id).eq("name", "새 프로젝트"));
+    if (site.address && !named.has(id)) {
+      must(await supabase.from("projects").update({ name: site.address }).eq("id", id).eq("name", "새 프로젝트"));
+      named.add(id);
+    }
     emit();
   });
 }

@@ -10,7 +10,7 @@ import { NumberField } from "@/components/ui/field";
 import { Banner } from "@/components/ui/status";
 import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs";
 import { getProject, mergeParcels, saveCadFile, saveSettings, saveSite, saveSiteAuto, startRunWith } from "@/lib/data";
-import { adjacentOpenParcels, CAD_CRS, OPEN_SPACE_JIMOK, ringArea, siteEdges, toLocal, toLonLat, toLonLatFrom } from "@/lib/geo";
+import { adjacentOpenParcels, CAD_CRS, insideRing, OPEN_SPACE_JIMOK, ringArea, siteEdges, toLocal, toLonLat, toLonLatFrom } from "@/lib/geo";
 import { fetchCadastral } from "@/lib/report";
 import { CadPick } from "@/components/cad-pick";
 import { DesignKitPick } from "@/components/designkit-pick";
@@ -64,9 +64,11 @@ export default function SetupPage() {
 
   async function pick([lon, lat]: [number, number]) {
     if (started.current) return; // 계산을 시작한 뒤(확인 창 '계산 시작' 더블클릭의 두 번째 클릭 등) 대지가 바뀌면 저장이 겹친다
-    setPicking(true);
     setMsg(undefined);
     setNote(undefined);
+    // 합필 중 대지 안을 다시 누르면 필지 API(약 1초)를 부르지 않고 바로 알린다(로그 분석 10). 필지별 외곽선이 없어 빼기는 못 한다
+    if (merge && site && insideRing([lon, lat], site.ring)) return setMsg("이미 대지에 포함된 필지입니다. 필지를 빼려면 합필을 끄고 첫 필지부터 다시 고르세요.");
+    setPicking(true);
     try {
       const res = await fetch(`/api/geo/parcel-at?lon=${lon}&lat=${lat}`);
       const j = await res.json();

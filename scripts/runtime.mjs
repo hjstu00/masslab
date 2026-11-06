@@ -21,9 +21,11 @@ import { basePython, DATA_DIR, VENV, VENV_PYTHON } from "./python.mjs";
 
 const SRC = path.resolve(import.meta.dirname, "..");
 const RT = process.env.MASSLAB_RUNTIME ?? path.join(DATA_DIR, "runtime");
-const SKIP = new Set(["node_modules", ".next", ".git", "test-results", "playwright-report", "__pycache__", ".venv", ".DS_Store"]);
+// .next-prod: 평소 실행(build 모드)의 빌드 결과. 테스트·개발 서버가 쓰는 .next 와 따로 둬 서로 덮지 않는다
+const DIST = ".next-prod";
+const SKIP = new Set(["node_modules", ".next", DIST, ".git", "test-results", "playwright-report", "__pycache__", ".venv", ".DS_Store"]);
 const win = process.platform === "win32";
-const URL = "http://127.0.0.1:3000"; // 개발 서버는 이 PC(127.0.0.1)에만 열린다
+const URL = "http://127.0.0.1:3000"; // 웹 서버(dev·start 모두 -H 127.0.0.1)는 이 PC(127.0.0.1)에만 열린다
 const PID = path.join(DATA_DIR, "masslab.pid"); // 창 없이 띄운 실행기를 stop 으로 끄려고 남긴다
 
 // 웹 서버(/api/evaluate)가 엔진을 바로 부를 때 쓰는 Python. 여기서 띄우는 웹·테스트 서버가 물려받는다
@@ -56,9 +58,9 @@ function pruneLogs() {
   for (const f of fs.readdirSync(LOG_DIR))
     if (/^\d{4}-\d{2}-\d{2}_/.test(f) && f.slice(0, 10) < cut && f.slice(11).startsWith(HOST)) fs.rmSync(path.join(LOG_DIR, f), { force: true });
 }
-function run(cmd, args, cwd, { allowFail = false } = {}) {
+function run(cmd, args, cwd, { allowFail = false, env } = {}) {
   // Windows 에서 npm·npx 는 .cmd 라 셸이 필요하다
-  const r = spawnSync(cmd, args, { cwd, stdio: "inherit", shell: win && /^(npm|npx)$/.test(cmd), windowsHide: true });
+  const r = spawnSync(cmd, args, { cwd, stdio: "inherit", shell: win && /^(npm|npx)$/.test(cmd), windowsHide: true, env });
   if (r.status !== 0 && !allowFail) throw new Error(`실패: ${cmd} ${args.join(" ")}`);
   return r.status ?? 1;
 }
@@ -195,6 +197,29 @@ function openBrowser() {
   spawn(cmd[0], cmd[1], { stdio: "ignore", detached: true, windowsHide: true }).unref();
 }
 
+// 빌드에 들어가는 파일(엔진·테스트·디자인키트·scripts·문서 빼고)의 크기·수정 시각 지문. mirror 가 수정 시각을 그대로 옮긴다
+const NOT_BUILT = new Set(["engine", "e2e", "designkit", "scripts"]);
+function stamp(dir = RT, rel = "") {
+  const h = crypto.createHash("sha256");
+  for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+    if (SKIP.has(e.name) || (!rel && NOT_BUILT.has(e.name)) || e.name.endsWith(".md")) continue;
+    const r = `${rel}/${e.name}`, f = path.join(dir, e.name);
+    if (e.isDirectory()) h.update(`${r}:${stamp(f, r)}\n`);
+    else if (e.isFile()) { const s = fs.statSync(f); h.update(`${r}:${s.size}:${Math.round(s.mtimeMs)}\n`); }
+  }
+  return h.digest("hex");
+}
+const PROD_ENV = { ...process.env, MASSLAB_DIST: DIST };
+/** 평소 실행용 빌드(로그 분석 8: 개발 모드는 화면을 처음 열 때마다 1~6초 컴파일). 소스가 바뀌었을 때만 다시 만든다. 실패하면 false */
+function build() {
+  const mark = path.join(RT, DIST, "masslab-stamp"), s = stamp();
+  if (fs.existsSync(mark) && fs.readFileSync(mark, "utf8") === s) return true;
+  log("화면 빌드 중(소스가 바뀐 뒤 처음 한 번, 1~2분 걸림)");
+  if (run("npm", ["run", "build"], RT, { allowFail: true, env: PROD_ENV }) !== 0) return false;
+  fs.writeFileSync(mark, s);
+  return true;
+}
+
 const up = async () => { try { return (await fetch(`${URL}/login`)).ok; } catch { return false; } };
 
 async function start() {
@@ -204,17 +229,20 @@ async function start() {
     return;
   }
   await prepare();
+  // 기본은 build 모드. 'start dev' 는 개발 서버(소스를 고치면 바로 반영). 빌드가 실패해도 개발 서버로 띄운다
+  let dev = process.argv[3] === "dev";
+  if (!dev && !build()) { log("빌드 실패: 개발 모드로 띄웁니다"); dev = true; }
   fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.writeFileSync(PID, String(process.pid));
   const pipe = ["ignore", "pipe", "pipe"];
-  const web = spawn(win ? "npm.cmd" : "npm", ["run", "dev", "--", "-p", "3000"], { cwd: RT, stdio: pipe, shell: win, windowsHide: true });
+  const web = spawn(win ? "npm.cmd" : "npm", ["run", dev ? "dev" : "start", "--", "-p", "3000"], { cwd: RT, stdio: pipe, shell: win, windowsHide: true, env: dev ? process.env : PROD_ENV });
   const worker = spawn(VENV_PYTHON, ["-X", "utf8", "-u", "worker.py"], { cwd: path.join(RT, "engine"), stdio: pipe, windowsHide: true });
   tee(web, "web");
   tee(worker, "worker");
-  const watcher = watch();
+  const watcher = dev ? watch() : null; // build 모드는 다음 실행 때 동기화·빌드한다
   const stop = () => {
     fs.rmSync(PID, { force: true });
-    watcher.close();
+    watcher?.close();
     killTree(worker);
     killTree(web);
     process.exit(0);
