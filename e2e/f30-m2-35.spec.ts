@@ -1,9 +1,10 @@
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { calculate, env, expect, login, newProjectWithSite, state, test } from "./helpers";
+import { calculate, env, expect, login, newProjectWithSite, ROOT, state, test } from "./helpers";
 
-type Ev = { ts: string; src: string; kind: string; name: string; sid?: string; project?: string; ok?: boolean; data?: Record<string, unknown> };
+type Ev = { ts: string; src: string; kind: string; name: string; sid?: string; project?: string; run?: string; ok?: boolean; data?: Record<string, unknown> };
 const file = () => path.join(process.env.MASSLAB_LOG_DIR!, `${new Date().toLocaleDateString("sv")}_${os.hostname()}.jsonl`);
 const read = (): string => (fs.existsSync(file()) ? fs.readFileSync(file(), "utf8") : "");
 const events = (): Ev[] => read().split("\n").filter(Boolean).map((l) => JSON.parse(l));
@@ -46,6 +47,16 @@ test.describe("F30 이벤트 로그 (M2-35)", () => {
     const text = read();
     expect(text).not.toContain(a.password);
     expect(text).not.toContain(env().SUPABASE_SERVICE_ROLE_KEY);
+
+    // M2-37 다시 보기: 타임라인이 같은 순서로 나오고, 그 계산을 다시 내면 저장된 결과와 같다(테스트 프로젝트가 지워지기 전에)
+    const { replay } = await import("../scripts/replay.mjs");
+    const timeline = replay(process.env.MASSLAB_LOG_DIR, sid).join("\n");
+    const at = ["이동 /projects/", "지도 클릭", "GET geo/parcel-at 200", "sites upsert", "runs insert", "계산 끝 done 10안", "결과 목록: 10개"].map((s) => timeline.indexOf(s));
+    expect(at.every((i) => i >= 0), timeline).toBe(true);
+    expect(at, "타임라인 순서").toEqual([...at].sort((x, y) => x - y));
+    const again = spawnSync(process.env.MASSLAB_PYTHON!, ["-X", "utf8", "replay_run.py", steps[5].run!.slice(0, 8)], { cwd: path.join(ROOT, "engine"), encoding: "utf8" });
+    expect(again.status, again.stdout + again.stderr).toBe(0);
+    expect(again.stdout).toMatch(/결과 10안 \/ 다시 10안\s+같음/);
   });
 
   test("F30-N1 /api/log 는 다른 사이트에서 온 요청과 너무 큰 요청을 받지 않는다", async ({ request }) => {

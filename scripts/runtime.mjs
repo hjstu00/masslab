@@ -9,6 +9,8 @@
 //   node scripts/runtime.mjs check     타입 검사 + lint + 엔진 검사
 //   node scripts/runtime.mjs migrate   DB 마이그레이션 적용
 //   node scripts/runtime.mjs where     런타임 위치 출력
+//   node scripts/runtime.mjs replay [세션|프로젝트|run]   이벤트 로그를 한국어 타임라인으로 (인자 없으면 최근 세션 목록)
+//   node scripts/runtime.mjs replay-run <run ID>          그 계산 입력으로 엔진을 다시 돌려 저장된 결과와 비교
 import { spawn, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -247,6 +249,14 @@ try {
     else try { process.kill(pid, "SIGTERM"); } catch { /* 이미 꺼짐 */ }
     fs.rmSync(PID, { force: true });
     log("MASSLAB 을 껐습니다");
+  }
+  else if (cmd === "replay") { // 동기화·설치 없이 로그만 읽는다
+    const { replay } = await import("./replay.mjs");
+    console.log(replay(LOG_DIR, process.argv[3]).join("\n"));
+  }
+  else if (cmd === "replay-run") {
+    await prepare({ node: false });
+    process.exit(run(VENV_PYTHON, ["-X", "utf8", "replay_run.py", ...process.argv.slice(3)], path.join(RT, "engine"), { allowFail: true }));
   }
   else if (cmd === "where") { console.log(`소스   ${SRC}\n런타임 ${RT}\n가상환경 ${VENV}`); }
   else { console.error(`모르는 명령: ${cmd}`); process.exit(2); }
