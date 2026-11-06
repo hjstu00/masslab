@@ -58,6 +58,6 @@ export async function uploadDesignKit(text: string): Promise<DesignKit> {
   const r = await fetch("/api/designkit", { method: "POST", body: text, headers: { "content-type": "application/json" } });
   const body = await r.json().catch(() => ({ error: "디자인키트를 올리지 못했습니다." }));
   if (!r.ok) throw new Error(body.error ?? "디자인키트를 올리지 못했습니다.");
-  window.dispatchEvent(new Event("masslab:change")); // 고르기 칸·목록을 다시 읽게
+  window.dispatchEvent(new Event("masslab:designkit")); // 고르기 칸·목록을 다시 읽게(use-store KIT)
   return body;
 }

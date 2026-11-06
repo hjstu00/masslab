@@ -2,11 +2,13 @@
 import { useEffect, useState } from "react";
 import { AppHeader } from "@/components/app-header";
 import { Banner } from "@/components/ui/status";
-import { emit, getUser } from "@/lib/data";
-import { useData, useLiveUpdates } from "@/lib/use-store";
+import { getUser } from "@/lib/data";
+import { AUTH, useData, useLiveUpdates } from "@/lib/use-store";
+
+const signedIn = () => window.dispatchEvent(new Event(AUTH));
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  const user = useData(getUser);
+  const user = useData(getUser, [], [AUTH]); // 저장할 때마다 사용자 정보까지 다시 읽지 않는다
   const [error, setError] = useState<string>();
   useLiveUpdates();
 
@@ -14,7 +16,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (user !== null) return;
     fetch("/api/auto-login", { method: "POST" })
-      .then(async (r) => (r.ok ? emit() : setError((await r.json()).error)))
+      .then(async (r) => (r.ok ? signedIn() : setError((await r.json()).error)))
       .catch((e) => setError(String(e)));
   }, [user]);
 

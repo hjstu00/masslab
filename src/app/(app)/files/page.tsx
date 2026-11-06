@@ -12,7 +12,7 @@ import { deleteCadFiles, listCadFiles, listProjects, renameCadFile } from "@/lib
 import { ringArea } from "@/lib/geo";
 import { downloadCadFile, downloadDxf, downloadReport, downloadSunUnits } from "@/lib/report";
 import { CAD_KINDS, type CadFile, type CadKind, type Project } from "@/lib/types";
-import { useData } from "@/lib/use-store";
+import { AUTH, CAD, useData } from "@/lib/use-store";
 
 // 결과 파일: 계산이 끝난 프로젝트마다 보고서·배치도·세대별 일조를 내려받는다(파일은 그때그때 브라우저에서 만든다).
 function Row({ p }: { p: Project }) {
@@ -52,7 +52,7 @@ function info(f: CadFile) {
 
 // CAD 자료함: 불러온 나의 동평면·사업영역·배치안. 카드마다 이름 수정·DXF 내려받기·삭제, 여러 개 골라 내려받기·삭제, 이름 검색.
 function CadLibrary({ kind }: { kind: CadKind }) {
-  const files = useData(() => listCadFiles(kind), [kind]);
+  const files = useData(() => listCadFiles(kind), [kind], [CAD, AUTH]);
   const [q, setQ] = useState("");
   const [sel, setSel] = useState<string[]>([]);
   const [editing, setEditing] = useState<string>();

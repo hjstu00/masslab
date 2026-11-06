@@ -1,10 +1,13 @@
 "use client";
 import { parkingRule } from "./parking";
 import { supabase } from "./supabase/client";
+import { CAD, DATA, NOTICE, type Signal } from "./use-store";
 import type { CadFile, CadKind, Metrics, Project, ProjectInfo, ProjectType, Result, Settings, Site } from "./types";
 
 // 화면이 쓰는 데이터 함수. 저장소는 Supabase(RLS 로 본인 것만 보임).
-export const emit = () => window.dispatchEvent(new Event("masslab:change"));
+export const emit = () => window.dispatchEvent(new Event(DATA));
+// 알림·자료함은 프로젝트 저장으로 바뀌지 않으므로 따로 알린다(M2-40: 쓰기마다 알림을 1.83번, 자료함을 1.29번 다시 읽었다)
+const signal = (s: Signal) => window.dispatchEvent(new Event(s));
 
 function must<T>({ data, error }: { data: T; error: { message: string } | null }): T {
   if (error) throw new Error(error.message);
@@ -150,7 +153,7 @@ export async function listNotifications(): Promise<Notice[]> {
 }
 export async function markNotificationsRead() {
   must(await supabase.from("notifications").update({ read_at: new Date().toISOString() }).is("read_at", null));
-  emit();
+  signal(NOTICE);
 }
 
 // 세대별 일조 [동, 층, 호, 합계 시간, 최장 연속 시간]. 크기가 커서 목록에서는 읽지 않고 내려받을 때만 읽는다.
@@ -206,14 +209,14 @@ export async function listCadFiles(kind?: CadKind): Promise<CadFile[]> {
 // 불러온 DXF 를 자료함에 둔다. 실패해도 불러오기 자체는 막지 않도록 호출한 쪽에서 오류를 삼킨다.
 export async function saveCadFile(kind: CadKind, name: string, data: CadFile["data"]) {
   must(await supabase.from("cad_files").insert({ kind, name: (name.trim() || CAD_DEFAULT[kind]).slice(0, 100), data }));
-  emit();
+  signal(CAD);
 }
 const CAD_DEFAULT: Record<CadKind, string> = { unit_plan: "동평면", site: "사업영역", layout: "배치안" };
 export async function renameCadFile(id: string, name: string) {
   must(await supabase.from("cad_files").update({ name: name.trim().slice(0, 100) }).eq("id", id));
-  emit();
+  signal(CAD);
 }
 export async function deleteCadFiles(ids: string[]) {
   must(await supabase.from("cad_files").delete().in("id", ids));
-  emit();
+  signal(CAD);
 }

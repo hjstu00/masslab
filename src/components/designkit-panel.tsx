@@ -3,14 +3,14 @@ import { useState } from "react";
 import { PlanThumb } from "@/components/plan-thumb";
 import { Banner } from "@/components/ui/status";
 import { fetchDesignKit, uploadDesignKit } from "@/lib/designkit";
-import { useData } from "@/lib/use-store";
+import { KIT, useData } from "@/lib/use-store";
 
 const n1 = (v: number) => v.toLocaleString("ko-KR", { maximumFractionDigits: 1 });
 
 // 디자인키트(M2-33): 앱 폴더의 최신 키트를 보여 주고, '디자인키트 업데이트'로 새 JSON 을 올려 바꾼다(검사 통과한 것만 저장).
 // 파일 화면 '디자인키트' 탭과 환경설정에서 함께 쓴다.
 export function DesignKitPanel() {
-  const kit = useData(fetchDesignKit);
+  const kit = useData(fetchDesignKit, [], [KIT]); // 키트 파일은 DB 저장과 상관없다
   const [msg, setMsg] = useState<{ ok: boolean; text: string }>();
   const [busy, setBusy] = useState(false);
   return (

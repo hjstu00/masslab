@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Popover } from "radix-ui";
 import { createProject, listNotifications, markNotificationsRead } from "@/lib/data";
-import { useData } from "@/lib/use-store";
+import { AUTH, NOTICE as NOTICE_SIGNAL, useData } from "@/lib/use-store";
 import type { ProjectType } from "@/lib/types";
 import { Button } from "./ui/button";
 
@@ -47,7 +47,7 @@ const NOTICE = { run_done: "계산 완료", run_needs_check: "조건 확인 필�
 
 // 알림: 계산이 끝나면 워커가 남긴다. 열면 모두 읽음으로 바꾼다.
 function Notifications() {
-  const list = useData(listNotifications) ?? [];
+  const list = useData(listNotifications, [], [NOTICE_SIGNAL, AUTH]) ?? []; // 내 저장으로는 알림이 생기지 않는다
   const unread = list.filter((n) => !n.read).length;
   return (
     <Popover.Root onOpenChange={(open) => { if (!open && unread) markNotificationsRead(); }}>
