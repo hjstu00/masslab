@@ -80,7 +80,7 @@ export default function ResultPage() {
             </h1>
           )}
           <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted">
-            <span>#{p.no}</span><TypeBadge type={p.type} /><StatusChip status={p.status} />
+            <span>#{p.no}</span><TypeBadge type={p.type} /><span data-log-show="status"><StatusChip status={p.status} /></span>
             <span>만든 시각 {fmt(p.createdAt)}</span><span>계산 시작 {fmt(p.analysisStartedAt)}</span><span>계산 완료 {fmt(p.analysisDoneAt)}</span><span>걸린 시간 {took(p.analysisRequestedAt, p.analysisDoneAt)}</span>
           </div>
         </div>
@@ -243,7 +243,8 @@ export default function ResultPage() {
       )}
 
       {p.results.length > 0 && p.site && (
-        <section aria-labelledby="list" className="space-y-3">
+        <section aria-labelledby="list" className="space-y-3" data-log-show="results"
+                 data-log-text={`${p.results.length}개 · 1안 ${p.results[0].households}세대 용적률 ${p.results[0].far}% ${p.results[0].floors}층`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="list" className="text-lg font-semibold">배치안 {p.results.length}개</h2>
             <select aria-label="정렬" value={sort} onChange={(e) => setSort(e.target.value as keyof typeof SORTS)}

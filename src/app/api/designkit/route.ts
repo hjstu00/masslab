@@ -1,3 +1,4 @@
+import { withLog } from "@/lib/eventlog";
 import { access, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parseDesignKit } from "@/lib/designkit";
@@ -11,7 +12,7 @@ export const runtime = "nodejs";
 const DIR = path.join(process.env.MASSLAB_SOURCE ?? process.cwd(), "designkit");
 const NAME = /^designkit_\d{8,12}(_\d{4})?\.json$/;
 
-export async function GET() {
+async function get() {
   if (!(await requireUser())) return Response.json({ error: "로그인이 필요합니다." }, { status: 401 });
   const file = (await readdir(DIR).catch(() => [] as string[])).filter((n) => NAME.test(n)).sort().at(-1);
   if (!file) return Response.json({ error: "디자인키트 파일이 없습니다." }, { status: 404 });
@@ -22,7 +23,7 @@ export async function GET() {
   }
 }
 
-export async function POST(req: Request) {
+async function post(req: Request) {
   if (!(await requireUser())) return Response.json({ error: "로그인이 필요합니다." }, { status: 401 });
   const text = await req.text();
   if (text.length > 5_000_000) return Response.json({ error: "파일이 너무 큽니다(5MB 까지)." }, { status: 413 });
@@ -40,3 +41,6 @@ export async function POST(req: Request) {
   await writeFile(path.join(DIR, file), text, "utf8"); // 올린 내용 그대로
   return Response.json({ file, ...kit });
 }
+
+export const GET = withLog("designkit", get);
+export const POST = withLog("designkit", post);

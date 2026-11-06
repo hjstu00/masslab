@@ -1,8 +1,9 @@
+import { withLog } from "@/lib/eventlog";
 import { requireUser } from "@/lib/supabase/server";
 import { getFeatures } from "@/lib/vworld";
 
 // 클릭한 지점의 필지 경계, 용도지역, 토지이용계획 키워드(용도구역·지구단위계획구역 이름).
-export async function GET(req: Request) {
+async function get(req: Request) {
   if (!(await requireUser())) return Response.json({ error: "로그인이 필요합니다." }, { status: 401 });
   const q = new URL(req.url).searchParams;
   const lon = Number(q.get("lon")), lat = Number(q.get("lat"));
@@ -33,3 +34,5 @@ export async function GET(req: Request) {
     return Response.json({ error: (e as Error).message }, { status: 502 });
   }
 }
+
+export const GET = withLog("geo/parcel-at", get);

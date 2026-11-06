@@ -1,3 +1,4 @@
+import { withLog } from "@/lib/eventlog";
 import { requireUser } from "@/lib/supabase/server";
 import { toLocal } from "@/lib/geo";
 import { roadWidths } from "@/lib/roads";
@@ -5,7 +6,7 @@ import { getFeatures } from "@/lib/vworld";
 
 type Pt = [number, number];
 
-export async function POST(req: Request) {
+async function post(req: Request) {
   if (!(await requireUser())) return Response.json({ error: "로그인이 필요합니다." }, { status: 401 });
   const { ring } = await req.json().catch(() => ({}));
   if (!Array.isArray(ring) || ring.length < 3 || ring.length > 2000
@@ -32,3 +33,5 @@ export async function POST(req: Request) {
     return Response.json({ error: (e as Error).message }, { status: 502 });
   }
 }
+
+export const POST = withLog("geo/roads", post);

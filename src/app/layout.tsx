@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { EventLogger } from "@/components/event-logger";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="ko">
-      <body className="antialiased">{children}</body>
+      <body className="antialiased"><EventLogger />{children}</body>
     </html>
   );
 }

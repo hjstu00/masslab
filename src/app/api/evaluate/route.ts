@@ -1,3 +1,4 @@
+import { withLog } from "@/lib/eventlog";
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { requireUser } from "@/lib/supabase/server";
@@ -6,7 +7,7 @@ export const runtime = "nodejs";
 
 // 바로 계산(M2-32): 배치안(동 외곽선·층수)을 저장하지 않고 엔진 evaluate() 로 평가해 돌려준다.
 // 입력 검증은 엔진의 from_app 이 한다(계산 큐의 워커와 같은 검증). DB 에는 쓰지 않는다.
-export async function POST(req: Request) {
+async function post(req: Request) {
   if (!(await requireUser())) return Response.json({ error: "로그인이 필요합니다." }, { status: 401 });
   const body = await req.text();
   if (body.length > 5_000_000) return Response.json({ error: "요청이 너무 큽니다." }, { status: 413 });
@@ -40,3 +41,5 @@ export async function POST(req: Request) {
   delete r.metrics.sun_units; // 세대별 일조는 크고 화면에 쓰지 않는다
   return Response.json(r);
 }
+
+export const POST = withLog("evaluate", post);

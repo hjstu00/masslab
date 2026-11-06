@@ -34,7 +34,7 @@ const BANNER = {
 export function Banner({ kind = "info", title, children }: { kind?: keyof typeof BANNER; title: string; children?: React.ReactNode }) {
   const { cls, Icon, role } = BANNER[kind];
   return (
-    <div role={role} className={`flex gap-3 rounded-lg border p-4 ${cls}`}>
+    <div role={role} data-log-show="banner" className={`flex gap-3 rounded-lg border p-4 ${cls}`}>
       <Icon className={`mt-0.5 size-5 shrink-0 ${kind === "info" ? "text-accent" : "text-warning"}`} aria-hidden />
       <div>
         <p className="text-sm font-semibold text-fg">{title}</p>

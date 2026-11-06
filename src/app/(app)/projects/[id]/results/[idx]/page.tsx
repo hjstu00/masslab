@@ -184,7 +184,8 @@ export default function ResultDetailPage() {
           )}
           <section aria-labelledby="law" className="mt-6 space-y-2">
             <h2 id="law" className="text-sm font-semibold">법규 검토 ({p.site.address.split(" ").slice(0, 2).join(" ")} · {p.site.zone} · {n(r.households, 0)}세대)</h2>
-            <ul className="space-y-2">
+            <ul className="space-y-2" data-log-show="law"
+                data-log-text={`${r.idx}안 확인필요: ${lawChecks(p, r).filter((c) => c.status === "warn").map((c) => c.title).join(", ") || "없음"}`}>
               {lawChecks(p, r).map((c) => (
                 <li key={c.title} className="rounded-md border border-border p-2.5 text-sm">
                   <p><span className={`mr-2 rounded px-1.5 py-0.5 text-xs font-semibold ${c.status === "warn" ? "bg-warning/15 text-warning" : c.status === "ok" ? "bg-success/15 text-success" : "bg-surface text-muted"}`}>

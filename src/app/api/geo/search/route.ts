@@ -1,3 +1,4 @@
+import { withLog } from "@/lib/eventlog";
 import { requireUser } from "@/lib/supabase/server";
 import { vworldUrl } from "@/lib/vworld";
 
@@ -16,7 +17,7 @@ async function search(query: string, category: "parcel" | "road"): Promise<Item[
 }
 
 // 지번 주소로 먼저 찾고, 없으면 도로명 주소로 찾는다.
-export async function GET(req: Request) {
+async function get(req: Request) {
   if (!(await requireUser())) return Response.json({ error: "로그인이 필요합니다." }, { status: 401 });
   const q = (new URL(req.url).searchParams.get("q") ?? "").trim();
   if (q.length < 2 || q.length > 80) return Response.json({ error: "2~80자로 입력하세요." }, { status: 400 });
@@ -38,3 +39,5 @@ export async function GET(req: Request) {
     return Response.json({ error: (e as Error).message }, { status: 502 });
   }
 }
+
+export const GET = withLog("geo/search", get);
