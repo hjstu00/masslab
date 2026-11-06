@@ -12,7 +12,9 @@
 import { spawn, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
+import readline from "node:readline";
 import { basePython, DATA_DIR, VENV, VENV_PYTHON } from "./python.mjs";
 
 const SRC = path.resolve(import.meta.dirname, "..");
@@ -27,7 +29,31 @@ process.env.MASSLAB_PYTHON ??= VENV_PYTHON;
 // 웹 서버가 파일을 저장할 때(디자인키트 업데이트) 쓰는 소스 폴더. 런타임에 쓰면 다음 동기화 때 지워진다
 process.env.MASSLAB_SOURCE ??= SRC;
 
-const log = (m) => console.log(`[masslab] ${m}`);
+// 로그: 볼트의 '1. Raw/00_Claude Development/MASSLAB logs' (사용자 지정 2026-11-06). 소스를 볼트 밖에 두면 기기 로컬.
+// 파일 이름에 기기 이름을 넣어 OneDrive 로 Mac·Windows 가 같은 파일을 건드리지 않게 한다
+const VAULT_DEV = path.resolve(SRC, "..", "..", "..", "00_Claude Development");
+process.env.MASSLAB_LOG_DIR ??= fs.existsSync(VAULT_DEV) ? path.join(VAULT_DEV, "MASSLAB logs") : path.join(DATA_DIR, "logs");
+const LOG_DIR = process.env.MASSLAB_LOG_DIR;
+const HOST = os.hostname();
+const LOG_DAYS = 14;
+const today = () => new Date().toLocaleDateString("sv"); // YYYY-MM-DD (현지 날짜)
+function rtLog(line) {
+  try {
+    fs.appendFileSync(path.join(LOG_DIR, `${today()}_${HOST}_runtime.log`), `${new Date().toTimeString().slice(0, 8)} ${line.replace(/\x1b\[[0-9;]*m/g, "")}\n`);
+  } catch { /* 폴더가 아직 없거나 OneDrive 잠김: 화면 출력은 그대로 나간다 */ }
+}
+const log = (m) => { console.log(`[masslab] ${m}`); rtLog(`[masslab] ${m}`); };
+/** 자식 프로세스 출력을 화면과 runtime.log 에 같이 보낸다(창 없는 .vbs 실행에서도 남게) */
+function tee(child, tag) {
+  for (const [s, out] of [[child.stdout, process.stdout], [child.stderr, process.stderr]])
+    readline.createInterface({ input: s }).on("line", (l) => { out.write(l + "\n"); rtLog(`[${tag}] ${l}`); });
+}
+/** 이 기기의 로그 중 LOG_DAYS 일 지난 것만 지운다(다른 기기 파일은 그 기기가 지운다) */
+function pruneLogs() {
+  const cut = new Date(Date.now() - LOG_DAYS * 864e5).toLocaleDateString("sv");
+  for (const f of fs.readdirSync(LOG_DIR))
+    if (/^\d{4}-\d{2}-\d{2}_/.test(f) && f.slice(0, 10) < cut && f.slice(11).startsWith(HOST)) fs.rmSync(path.join(LOG_DIR, f), { force: true });
+}
 function run(cmd, args, cwd, { allowFail = false } = {}) {
   // Windows 에서 npm·npx 는 .cmd 라 셸이 필요하다
   const r = spawnSync(cmd, args, { cwd, stdio: "inherit", shell: win && /^(npm|npx)$/.test(cmd), windowsHide: true });
@@ -125,9 +151,14 @@ function checkEnv() {
 }
 
 async function prepare({ node = true, python = true } = {}) {
+  fs.mkdirSync(LOG_DIR, { recursive: true });
+  pruneLogs();
+  // 워커가 계산 기록에 함께 남긴다. git 이 없으면 unknown
+  process.env.MASSLAB_VERSION ??= spawnSync("git", ["describe", "--always", "--dirty"], { cwd: SRC, encoding: "utf8", windowsHide: true }).stdout?.trim() || "unknown";
   await ensureOwner();
   log(`소스: ${SRC}`);
   log(`런타임: ${RT}`);
+  log(`로그: ${LOG_DIR} (버전 ${process.env.MASSLAB_VERSION})`);
   log(`동기화: 파일 ${mirror()}개 갱신`);
   checkEnv();
   if (node) installNode();
@@ -173,8 +204,11 @@ async function start() {
   await prepare();
   fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.writeFileSync(PID, String(process.pid));
-  const web = spawn(win ? "npm.cmd" : "npm", ["run", "dev", "--", "-p", "3000"], { cwd: RT, stdio: "inherit", shell: win, windowsHide: true });
-  const worker = spawn(VENV_PYTHON, ["-X", "utf8", "-u", "worker.py"], { cwd: path.join(RT, "engine"), stdio: "inherit", windowsHide: true });
+  const pipe = ["ignore", "pipe", "pipe"];
+  const web = spawn(win ? "npm.cmd" : "npm", ["run", "dev", "--", "-p", "3000"], { cwd: RT, stdio: pipe, shell: win, windowsHide: true });
+  const worker = spawn(VENV_PYTHON, ["-X", "utf8", "-u", "worker.py"], { cwd: path.join(RT, "engine"), stdio: pipe, windowsHide: true });
+  tee(web, "web");
+  tee(worker, "worker");
   const watcher = watch();
   const stop = () => {
     fs.rmSync(PID, { force: true });

@@ -405,6 +405,25 @@ def test_terrain():
     assert s1["sun_avg_h"] < s0["sun_avg_h"], (s0["sun_avg_h"], s1["sun_avg_h"])
 
 
+def test_eventlog():
+    import json
+    import pathlib
+    import tempfile
+
+    import eventlog
+    with tempfile.TemporaryDirectory() as d:
+        eventlog.DIR = d
+        eventlog.event("op", "run.finish", run="r1", dur_ms=12, ok=True, project=None, data={"status": "done"})
+        eventlog.DIR = str(pathlib.Path(d) / "없는 폴더")
+        eventlog.event("op", "x")  # 폴더가 없어도 예외 없이 지나가야 한다
+        files = list(pathlib.Path(d).glob(f"*_{eventlog.HOST}.jsonl"))
+        assert len(files) == 1, files
+        row = json.loads(files[0].read_text(encoding="utf-8"))
+    eventlog.DIR = None
+    assert row["src"] == "worker" and row["name"] == "run.finish" and row["run"] == "r1" and row["data"]["status"] == "done"
+    assert "project" not in row, "None 인 칸은 남기지 않는다"
+
+
 if __name__ == "__main__":
     import time
     t = time.time()
@@ -423,6 +442,7 @@ if __name__ == "__main__":
     test_evaluate_layout()
     test_custom_plan()
     test_terrain()
+    test_eventlog()
     out = plan({"site": SITE, "zone": "제2종일반주거지역", "settings": SETTINGS})
     for r in out["results"]:
         print(r["idx"], r["shape"], r["angle"], "deg", sorted(b["floors"] for b in r["buildings"]), "F", r["building_count"], "동", r["far"], "%", r["households"], "세대", r["metrics"]["parking"], "대", r["metrics"]["sun_avg_h"], "h", r["metrics"]["sun_lt2_pct"], "%")

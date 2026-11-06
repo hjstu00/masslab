@@ -24,6 +24,7 @@
 웹과 계산 워커가 함께 뜨고 브라우저가 열린다. 처음 한 번은 패키지 설치 때문에 몇 분 걸린다.
 
 - Windows 창 없는 실행(M2-34): 끌 때는 **`MASSLAB 종료 (Windows).vbs`**. 이미 떠 있을 때 실행을 다시 누르면 브라우저만 연다. 실행 기록은 `%LOCALAPPDATA%\masslab\masslab.log`, 멈추면 기록을 열지 묻는다. 실행 파일은 UTF-16 으로 저장한다(VBScript 는 UTF-8 한글을 못 읽는다)
+- 로그(M2-35): 실행기는 볼트의 `1. Raw/00_Claude Development/MASSLAB logs/` 에 날짜·기기별로 남긴다(`YYYY-MM-DD_<기기>_runtime.log` = 실행기·웹·워커 출력, `YYYY-MM-DD_<기기>.jsonl` = 워커 이벤트 `worker.start`·`run.claim`·`run.finish`·`worker.conn`). 그 기기 파일만 14일 지나면 지운다. 소스를 볼트 밖에 두면 `%LOCALAPPDATA%\masslab\logs`, `MASSLAB_LOG_DIR` 로 바꿀 수 있다. `run.finish` 의 `engine`(masslab_engine.py 해시)과 `runs.settings_snapshot` 으로 같은 계산을 다시 낼 수 있다
 - 터미널에서 메시지를 보며 띄우려면 예전처럼 `MASSLAB 실행 (Windows).cmd`(Ctrl+C 로 종료). `node scripts/runtime.mjs stop` 은 start 가 남긴 `masslab.pid` 로 끈다
 
 **로그인 없음(개인용):** 처음 실행할 때 실행기가 Supabase 에 소유자 계정 하나를 만들고 비밀번호를 `.env.local`(`MASSLAB_OWNER_*`)에 적는다. 앱을 열면 그 계정으로 자동 로그인된다. 대신 개발 서버는 이 PC(`127.0.0.1`)에서만 열리고, 자동 로그인 API 도 이 PC 주소로 온 요청만 받는다. 다른 PC 에서는 접속할 수 없다.
