@@ -213,6 +213,14 @@ export default function SetupPage() {
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [snap, problems.length]);
+  // 저장 대기(0.8초)·저장 중에 탭을 닫거나 새로고침하면 브라우저가 묻는다(M2-38, 로그 분석 1번). 앱 안 이동은 저장이 이어지므로 막지 않는다
+  const unsaved = saveState === "saving" || (!!snap && !!lastSaved.current && snap !== lastSaved.current && !problems.length);
+  useEffect(() => {
+    if (!unsaved) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener("beforeunload", ask);
+    return () => removeEventListener("beforeunload", ask);
+  }, [unsaved]);
 
   const field = (k: NumKey) => s && R && (
     <NumberField key={k} label={R[k].label} unit={R[k].unit} value={s[k]} onChange={set(k)} min={R[k].min} max={R[k].max} step={R[k].step} hint={R[k].hint} />

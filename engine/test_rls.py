@@ -66,7 +66,24 @@ def main():
         assert call("GET", "/rest/v1/projects?select=id", token=b)[1] == []
         assert call("GET", "/rest/v1/sites?select=id", token=b)[1] == []
         assert call("GET", "/rest/v1/projects?select=id")[1] == []
-        snap = {"local": SQUARE, "zone": "제2종일반주거지역", "settings": SETTINGS}
+
+        # 설정 저장 함수(0015): 남의 프로젝트에는 못 쓰고, 본인 것은 한 번에 바뀌며, 하나라도 틀리면 전부 되돌린다
+        kv = {"bcr": 60, "far": 250, "min_floors": 5, "max_floors": 25, "floor_height_m": 2.8, "site_setback_m": 3,
+              "building_spacing": 0.8, "side_gap_m": 8, "cost_per_m2_manwon": 260, "north_sunlight": True, "sunlight_south": False, "building_kind": "auto"}
+        save = lambda tok, shapes, mix: call("POST", "/rest/v1/rpc/save_settings", {"p_project": pid, "p_settings": kv, "p_shapes": shapes, "p_mix": mix}, tok)
+        mixes = lambda: call("GET", f"/rest/v1/unit_mixes?select=area_m2,ratio&project_id=eq.{pid}", key=SECRET, token=None)[1]
+        shapes = lambda: sorted(r["shape"] for r in call("GET", f"/rest/v1/building_types?select=shape&project_id=eq.{pid}", key=SECRET, token=None)[1])
+        st, _ = save(b, [{"shape": "slab_L", "units_per_floor": 4}], [{"area_m2": 59, "ratio": 100}])
+        assert 400 <= st < 500 and mixes() == [{"area_m2": 84, "ratio": 100}], f"남의 프로젝트 설정이 바뀌었다: {st} {mixes()}"
+        st, _ = save(None, [], [{"area_m2": 59, "ratio": 100}])
+        assert st in (401, 403, 404) or mixes() == [{"area_m2": 84, "ratio": 100}], f"save_settings 가 비로그인에 열려 있다: {st}"
+        st, _ = save(a, [{"shape": "slab_I", "units_per_floor": 4}, {"shape": "tower_Y", "units_per_floor": 4}], [{"area_m2": 84, "ratio": 100}])
+        assert st in (200, 204) and shapes() == ["slab_I", "tower_Y"], (st, shapes())
+        st, _ = save(a, [{"shape": "slab_L", "units_per_floor": 4}, {"shape": "없는 동타입", "units_per_floor": 4}], [{"area_m2": 59, "ratio": 100}])
+        assert st >= 400 and shapes() == ["slab_I", "tower_Y"] and mixes() == [{"area_m2": 84, "ratio": 100}], \
+            f"중간에 실패했는데 일부만 바뀌었다: {st} {shapes()} {mixes()}"
+
+        snap ={"local": SQUARE, "zone": "제2종일반주거지역", "settings": SETTINGS}
         st, _ = call("POST", "/rest/v1/runs", {"project_id": pid, "settings_snapshot": snap}, b)
         # 트리거(세대 비율 검사)가 RLS 보다 먼저 막을 수도 있으니 응답 코드 대신 실제로 들어갔는지 관리자 권한으로 본다
         assert 400 <= st < 500 and call("GET", f"/rest/v1/runs?select=id&project_id=eq.{pid}", key=SECRET, token=None)[1] == [], \

@@ -18,14 +18,26 @@ export function sessionId() {
   return sid;
 }
 
+const make = (kind: Kind, name: string, f: Fields) => {
+  const project = f.project ?? location.pathname.match(/\/(?:projects|viewer)\/([0-9a-f-]{36})/)?.[1];
+  return { src: "ui", ...f, project, kind, name: name.slice(0, 80), sid: sessionId(), seq: ++seq, ts: Date.now() };
+};
 export function logEvent(kind: Kind, name: string, f: Fields = {}) {
   if (typeof window === "undefined") return;
-  const project = f.project ?? location.pathname.match(/\/(?:projects|viewer)\/([0-9a-f-]{36})/)?.[1];
-  queue.push({ src: "ui", ...f, project, kind, name: name.slice(0, 80), sid: sessionId(), seq: ++seq, ts: Date.now() });
+  queue.push(make(kind, name, f));
   if (queue.length >= 50) flush();
 }
 
+// DB 읽기는 하나씩 남기면 너무 많아 표별 횟수·걸린 시간 합만 모아 보낸다(느리거나 실패한 읽기는 따로도 남는다)
+let reads: Record<string, { n: number; ms: number }> = {};
+// 탭 닫기·새로고침 직후에 끊긴 요청은 네트워크 오류가 아니다(로그 분석 7번: 오류 160건 중 148건)
+let leavingAt = 0;
+
 export function flush(beacon = false) {
+  if (Object.keys(reads).length) {
+    queue.push(make("op", "db.reads", { src: "db", project: undefined, data: { tables: reads } }));
+    reads = {};
+  }
   if (!queue.length) return;
   ss.set("ml-seq", String(seq));
   const body = JSON.stringify(queue.splice(0));
@@ -55,6 +67,10 @@ export const dbFetch: typeof fetch = async (input, init) => {
     const u = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
     const path = u.pathname.match(/\/rest\/v1\/(.+)$/)?.[1];
     const dur = Math.round(performance.now() - t0);
+    if (path && method === "GET") {
+      const r = (reads[path.split("?")[0]] ??= { n: 0, ms: 0 });
+      r.n++; r.ms += dur;
+    }
     if (path && (method !== "GET" || !res?.ok || dur > 1000)) {
       const rpc = path.startsWith("rpc/");
       const op = rpc ? "rpc" : method === "GET" ? "select" : method === "PATCH" ? "update" : method === "DELETE" ? "delete"
@@ -64,10 +80,14 @@ export const dbFetch: typeof fetch = async (input, init) => {
       try { body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined; } catch { /* 본문 없음 */ }
       const first = Array.isArray(body) ? body[0] : body;
       const eq = (k: string) => u.searchParams.get(k)?.replace(/^eq\./, "");
-      const project = eq("project_id") ?? (table === "projects" ? eq("id") : undefined) ?? (first as { project_id?: string })?.project_id;
+      const b = first as { project_id?: string; p_project?: string; p_settings?: unknown } | undefined;
+      const project = eq("project_id") ?? (table === "projects" ? eq("id") : undefined) ?? b?.project_id ?? b?.p_project;
       const error = err ? String(err) : res && !res.ok ? await res.clone().json().then((j) => j?.message, () => undefined) : undefined;
-      logEvent(res?.ok ? "op" : "error", `db.${op}`, { src: "db", project: project || undefined, dur_ms: dur, ok: !!res?.ok,
-        data: { table, status: res?.status, ...(Array.isArray(body) && { rows: body.length }), ...(op !== "rpc" && { fields: summarize(first) }), error } });
+      // 떠나며 끊긴 읽기는 오류가 아니다. 끊긴 쓰기는 반쯤 저장됐을 수 있어 오류로 남긴다
+      const aborted = !!err && Date.now() - leavingAt < 3000;
+      logEvent(res?.ok || (aborted && method === "GET") ? "op" : "error", `db.${op}`, { src: "db", project: project || undefined, dur_ms: dur,
+        ok: aborted && method === "GET" ? undefined : !!res?.ok,
+        data: { table, status: res?.status, ...(Array.isArray(body) && { rows: body.length }), fields: summarize(op === "rpc" ? (b?.p_settings ?? first) : first), error, ...(aborted && { aborted: true }) } });
     }
   } catch { /* 기록 실패로 DB 요청을 바꾸지 않는다 */ }
   if (err) throw err;
@@ -130,6 +150,7 @@ export function installLogger() {
     .observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["data-log-text"] });
   scan();
 
+  addEventListener("beforeunload", () => { leavingAt = Date.now(); });
   setInterval(flush, 2000);
   addEventListener("pagehide", () => flush(true));
   document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && flush(true));

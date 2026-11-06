@@ -106,17 +106,20 @@ export async function saveSite(id: string, site: Site) {
   must(await supabase.from("projects").update({ name: site.address }).eq("id", id).eq("name", "새 프로젝트"));
   emit();
 }
+// 설정·동타입·세대타입을 DB 함수 하나(한 트랜잭션, 0015)로 저장한다. 중간에 끊겨도 반쯤 지워진 채 남지 않는다(M2-38).
+// 동타입·세대타입은 목록 전체를 바꾼다. run 트리거가 세대 비율 합계 100%를 다시 검사한다.
+// design_settings 에 열을 더하면 0015 함수의 열 목록에도 넣는다.
 export async function saveSettings(id: string, s: Settings) {
-  must(await supabase.from("design_settings").upsert({
-    project_id: id, bcr: s.bcr, far: s.far, min_floors: s.minFloors, max_floors: s.maxFloors, floor_height_m: s.floorHeight,
-    site_setback_m: s.setback, building_spacing: s.spacingRatio, side_gap_m: s.sideGap, cost_per_m2_manwon: s.costPerM2, custom_plan: s.customPlans.length ? s.customPlans : null, north_sunlight: s.northSunlight, sunlight_south: s.sunlightSouth,
-    building_kind: s.buildingKind,
-  }, { onConflict: "project_id" }));
-  // 동타입·세대타입은 목록 전체를 바꾼다(지우고 다시 넣기). run 트리거가 세대 비율 합계 100%를 다시 검사한다.
-  must(await supabase.from("building_types").delete().eq("project_id", id));
-  if (s.shapes.length) must(await supabase.from("building_types").insert(s.shapes.map((t) => ({ project_id: id, shape: t.shape, units_per_floor: t.unitsPerFloor }))));
-  must(await supabase.from("unit_mixes").delete().eq("project_id", id));
-  must(await supabase.from("unit_mixes").insert(s.unitMix.map((m) => ({ project_id: id, area_m2: m.area, ratio: m.ratio }))));
+  must(await supabase.rpc("save_settings", {
+    p_project: id,
+    p_settings: {
+      bcr: s.bcr, far: s.far, min_floors: s.minFloors, max_floors: s.maxFloors, floor_height_m: s.floorHeight,
+      site_setback_m: s.setback, building_spacing: s.spacingRatio, side_gap_m: s.sideGap, cost_per_m2_manwon: s.costPerM2, custom_plan: s.customPlans.length ? s.customPlans : null, north_sunlight: s.northSunlight, sunlight_south: s.sunlightSouth,
+      building_kind: s.buildingKind,
+    },
+    p_shapes: s.shapes.map((t) => ({ shape: t.shape, units_per_floor: t.unitsPerFloor })),
+    p_mix: s.unitMix.map((m) => ({ area_m2: m.area, ratio: m.ratio })),
+  }));
   emit();
 }
 

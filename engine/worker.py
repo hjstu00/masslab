@@ -1,11 +1,10 @@
 """배치 엔진 워커: runs 큐에서 작업을 하나씩 꺼내 계산하고 결과를 저장한다.
 
-    python worker.py          # 상시 실행 (5초마다 확인)
+    python worker.py          # 상시 실행 (1초마다 확인)
     python worker.py --once   # 대기 작업 하나만 처리
 
 Supabase REST(service_role 키)와 DB 함수 claim_run / finish_run 만 쓴다.
 """
-import datetime
 import hashlib
 import http.client
 import json
@@ -41,11 +40,9 @@ def handle_one() -> bool:
         return False
     run = runs[0]
     ids = {"run": run["id"], "project": run.get("project_id")}
-    try:
-        wait = (datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(run["created_at"])).total_seconds()
-    except (KeyError, TypeError, ValueError):
-        wait = None
-    event("op", "run.claim", **ids, data={"wait_s": round(wait, 1) if wait is not None else None})
+    # 대기 시간은 남기지 않는다: DB 의 created_at 과 이 PC 시계가 2~3초 어긋나 음수가 나왔다(M2-38).
+    # 화면의 runs insert 이벤트와 이 이벤트의 ts(같은 PC 시계)로 잰다
+    event("op", "run.claim", **ids)
     t0, trace = time.perf_counter(), None
     try:
         out = plan(from_app(run["settings_snapshot"]))
@@ -80,7 +77,8 @@ def main():
         if once:
             return
         if not busy:
-            time.sleep(5)
+            # 1초: 5초였을 때 계산 요청 → 워커가 받기까지 p50 2.8초(2026-11-06 로그 분석 3번)
+            time.sleep(1)
 
 
 if __name__ == "__main__":

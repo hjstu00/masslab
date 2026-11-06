@@ -39,7 +39,8 @@ export function withLog(name: string, handler: (req: Request) => Promise<Respons
     const u = new URL(req.url);
     const query = Object.fromEntries([...u.searchParams].map(([k, v]) => [k, SECRET.test(k) ? "***" : v.slice(0, 120)]));
     const base = { src: "api", name, sid: req.headers.get("x-ml-sid")?.slice(0, 40) || undefined };
-    const data: Record<string, unknown> = { method: req.method, ...(u.search && { query }) };
+    const mw = Number(req.headers.get("x-ml-mw-ms")); // 미들웨어(Supabase 세션 확인) 시간. dur_ms 에는 들어 있지 않다
+    const data: Record<string, unknown> = { method: req.method, ...(u.search && { query }), ...(mw >= 0 && req.headers.has("x-ml-mw-ms") && { mw_ms: mw }) };
     try {
       const res = await handler(req);
       if (!res.ok) data.error = await res.clone().json().then((j) => j?.error, () => undefined);

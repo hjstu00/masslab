@@ -42,9 +42,10 @@ export function line(e) {
   else if (e.name.startsWith("submit:")) text = `제출 '${e.name.slice(7, 40)}'`;
   else if (e.name.startsWith("canvas:")) text = `${e.name.includes("지도") ? "지도" : "그림"} 클릭 (${d.x}, ${d.y}) / ${d.w}×${d.h}`;
   else if (e.kind === "outcome") text = `[보임] ${{ status: "상태", results: "결과 목록", law: "법규 검토", banner: "안내", alert: "경고" }[e.name] ?? e.name}: ${d.text}`;
-  else if (e.src === "db") text = `${d.table} ${e.name.slice(3)} ${d.status ?? ""}${ms(e)}${d.rows ? ` ${d.rows}행` : ""} ${kv(d.fields)}${d.error ? ` 오류: ${d.error}` : ""}`;
-  else if (e.src === "api") text = `${d.method} ${e.name} ${d.status ?? ""}${ms(e)} ${kv(d.query)}${d.error ? ` 오류: ${d.error}` : ""}`;
-  else if (e.name === "run.claim") text = `계산 받음 run ${e.run} (대기 ${d.wait_s}초)`;
+  else if (e.src === "db") text = `${d.table} ${e.name.slice(3)} ${d.aborted ? "(떠나며 끊김) " : ""}${d.status ?? ""}${ms(e)}${d.rows ? ` ${d.rows}행` : ""} ${kv(d.fields)}${d.error ? ` 오류: ${d.error}` : ""}`;
+  else if (e.src === "api") text = `${d.method} ${e.name} ${d.status ?? ""}${ms(e)}${d.mw_ms != null ? ` (+세션 확인 ${d.mw_ms}ms)` : ""} ${kv(d.query)}${d.error ? ` 오류: ${d.error}` : ""}`;
+  else if (e.name === "run.claim") text = `계산 받음 run ${e.run}`;
+  else if (e.name === "db.reads") text = `읽기 ${Object.entries(d.tables ?? {}).map(([t, v]) => `${t} ${v.n}번 ${Math.round(v.ms / v.n)}ms`).join(", ")}`;
   else if (e.name === "run.finish") text = `계산 끝 ${d.status} ${d.results}안 ${(e.dur_ms / 1000).toFixed(1)}초 엔진 ${d.engine}${d.error ? ` 사유: ${d.error}` : ""}${d.trace ? `\n${d.trace}` : ""}`;
   else if (e.name === "worker.start") text = `워커 시작 엔진 ${d.engine} 버전 ${d.version}`;
   else text = `${e.name} ${JSON.stringify(d)}`;

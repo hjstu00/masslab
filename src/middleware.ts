@@ -14,7 +14,16 @@ export async function middleware(req: NextRequest) {
       },
     },
   });
+  const t0 = Date.now();
   await supabase.auth.getUser();
+  if (req.nextUrl.pathname.startsWith("/api/")) {
+    // API 로그(withLog)에 이 세션 확인 시간을 넘긴다(로그 분석 4번: 지도 클릭 → 요청 시작 0.9초의 원인 확인용)
+    const headers = new Headers(req.headers);
+    headers.set("x-ml-mw-ms", String(Date.now() - t0));
+    const out = NextResponse.next({ request: { headers } });
+    res.cookies.getAll().forEach((c) => out.cookies.set(c));
+    res = out;
+  }
   return res;
 }
 
