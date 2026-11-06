@@ -11,7 +11,8 @@ export async function serverClient() {
         try {
           list.forEach(({ name, value, options }) => store.set(name, value, options));
         } catch {
-          // 라우트 핸들러 밖(렌더 중)에서는 쿠키를 쓸 수 없다. 미들웨어가 갱신한다.
+          // 라우트 핸들러 밖(렌더 중)에서는 쿠키를 쓸 수 없다. 화면 요청은 미들웨어가 갱신한다.
+          // /api/* 는 미들웨어를 거치지 않으므로(M2-39) 라우트 안의 이 setAll 이 갱신된 쿠키를 쓴다.
         }
       },
     },

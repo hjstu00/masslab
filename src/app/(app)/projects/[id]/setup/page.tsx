@@ -9,7 +9,7 @@ import { ConfirmDialog } from "@/components/ui/dialog";
 import { NumberField } from "@/components/ui/field";
 import { Banner } from "@/components/ui/status";
 import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs";
-import { getProject, mergeParcels, saveCadFile, saveSettings, saveSite, startRun } from "@/lib/data";
+import { getProject, mergeParcels, saveCadFile, saveSettings, saveSite, saveSiteAuto, startRun } from "@/lib/data";
 import { adjacentOpenParcels, CAD_CRS, OPEN_SPACE_JIMOK, ringArea, siteEdges, toLocal, toLonLat, toLonLatFrom } from "@/lib/geo";
 import { fetchCadastral } from "@/lib/report";
 import { CadPick } from "@/components/cad-pick";
@@ -197,7 +197,7 @@ export default function SetupPage() {
     setSaveState("saving");
     try {
       await saveSettings(id, s);
-      await saveSite(id, site);
+      await saveSiteAuto(id, site); // 도로 폭·지반고만(snap 에 든 대지 값). 대지 전체를 쓰면 그사이 그린 영역을 덮는다(BUG-008)
       lastSaved.current = snap;
       setSaveState("saved");
     } catch {

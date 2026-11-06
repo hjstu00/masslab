@@ -99,12 +99,29 @@ export async function createPlanning(p: Project, layout: LayoutBuilding[], suffi
   return c.id;
 }
 
-export async function saveSite(id: string, site: Site) {
-  must(await supabase.from("sites").upsert({
-    project_id: id, pnus: site.pnus, address: site.address, zone: site.zone, ring: site.ring, local: site.local, area_m2: site.areaM2, roads: site.roads, restricted: site.restricted, open_spaces: site.openSpaces, neighbors: site.neighbors, keywords: site.keywords, ground: site.ground, terrain: site.terrain ?? null,
-  }, { onConflict: "project_id" }));
-  must(await supabase.from("projects").update({ name: site.address }).eq("id", id).eq("name", "새 프로젝트"));
-  emit();
+// 대지 저장은 이 탭에서 하나씩 차례로 보낸다. 겹쳐 보내면 늦게 도착한 옛 값이 새 값을 덮는다(BUG-005·BUG-008)
+let siteQueue: Promise<unknown> = Promise.resolve();
+function inOrder<T>(f: () => Promise<T>) {
+  const p = siteQueue.then(f);
+  siteQueue = p.catch(() => undefined);
+  return p;
+}
+export function saveSite(id: string, site: Site) {
+  return inOrder(async () => {
+    must(await supabase.from("sites").upsert({
+      project_id: id, pnus: site.pnus, address: site.address, zone: site.zone, ring: site.ring, local: site.local, area_m2: site.areaM2, roads: site.roads, restricted: site.restricted, open_spaces: site.openSpaces, neighbors: site.neighbors, keywords: site.keywords, ground: site.ground, terrain: site.terrain ?? null,
+    }, { onConflict: "project_id" }));
+    must(await supabase.from("projects").update({ name: site.address }).eq("id", id).eq("name", "새 프로젝트"));
+    emit();
+  });
+}
+// 설정 화면 자동 저장용: 자동 저장이 맡는 도로 폭·지반고만 바꾼다. 대지 전체를 쓰면, 저장을 예약한 뒤 그린
+// 배치제한영역 등을 예약 당시의 옛 값으로 덮는다(BUG-008: F05-H1 이 가끔 실패한 원인, 2026-11-06 로그로 확인)
+export function saveSiteAuto(id: string, site: Pick<Site, "roads" | "terrain">) {
+  return inOrder(async () => {
+    must(await supabase.from("sites").update({ roads: site.roads, terrain: site.terrain ?? null }).eq("project_id", id));
+    emit();
+  });
 }
 // 설정·동타입·세대타입을 DB 함수 하나(한 트랜잭션, 0015)로 저장한다. 중간에 끊겨도 반쯤 지워진 채 남지 않는다(M2-38).
 // 동타입·세대타입은 목록 전체를 바꾼다. run 트리거가 세대 비율 합계 100%를 다시 검사한다.

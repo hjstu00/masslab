@@ -14,19 +14,12 @@ export async function middleware(req: NextRequest) {
       },
     },
   });
-  const t0 = Date.now();
   await supabase.auth.getUser();
-  if (req.nextUrl.pathname.startsWith("/api/")) {
-    // API 로그(withLog)에 이 세션 확인 시간을 넘긴다(로그 분석 4번: 지도 클릭 → 요청 시작 0.9초의 원인 확인용)
-    const headers = new Headers(req.headers);
-    headers.set("x-ml-mw-ms", String(Date.now() - t0));
-    const out = NextResponse.next({ request: { headers } });
-    res.cookies.getAll().forEach((c) => out.cookies.set(c));
-    res = out;
-  }
   return res;
 }
 
+// /api/* 는 거치지 않는다(M2-39): 라우트가 requireUser 로 직접 확인하고, 라우트 안에서는 갱신된 쿠키도 쓸 수 있다(server.ts).
+// 거치면 요청마다 Supabase 세션 확인이 한 번 더 들어가 p50 298ms 가 늘었다(2026-11-06 로그 분석 4번, mw_ms 측정).
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/geo/tile|api/log).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/).*)"],
 };
