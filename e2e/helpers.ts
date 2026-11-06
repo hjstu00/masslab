@@ -23,7 +23,7 @@ export async function admin(p: string, init: RequestInit = {}) {
   const e = env();
   const res = await fetch(e.NEXT_PUBLIC_SUPABASE_URL.replace(/\/$/, "") + p, {
     ...init,
-    headers: { apikey: e.SUPABASE_SERVICE_ROLE_KEY, "content-type": "application/json", ...(init.headers ?? {}) },
+    headers: { apikey: e.SUPABASE_SERVICE_ROLE_KEY, authorization: `Bearer ${e.SUPABASE_SERVICE_ROLE_KEY}`, "content-type": "application/json", ...(init.headers ?? {}) },
   });
   const text = await res.text();
   return { status: res.status, body: text ? JSON.parse(text) : null };

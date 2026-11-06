@@ -19,7 +19,7 @@ KEYS = ["shape", "building_count", "households", "floors", "far", "bcr"]  # ê²°ê
 
 def rest(path: str):
     req = urllib.request.Request(E["NEXT_PUBLIC_SUPABASE_URL"].rstrip("/") + "/rest/v1/" + path,
-                                 headers={"apikey": E["SUPABASE_SERVICE_ROLE_KEY"]})
+                                 headers={"apikey": E["SUPABASE_SERVICE_ROLE_KEY"], "authorization": "Bearer " + E["SUPABASE_SERVICE_ROLE_KEY"]})
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.loads(r.read())
 

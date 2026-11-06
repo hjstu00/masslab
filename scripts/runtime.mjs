@@ -130,7 +130,7 @@ async function ensureOwner() {
   if (!url || !key) return; // checkEnv 가 알려 준다
   const email = "masslab-owner@example.com";
   const password = crypto.randomBytes(24).toString("base64url");
-  const api = (p, method, body) => fetch(`${url}/auth/v1/admin${p}`, { method, headers: { apikey: key, "content-type": "application/json" }, body: body && JSON.stringify(body) });
+  const api = (p, method, body) => fetch(`${url}/auth/v1/admin${p}`, { method, headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" }, body: body && JSON.stringify(body) });
   let r = await api("/users", "POST", { email, password, email_confirm: true });
   if (r.status === 422) { // 이미 있으면 비밀번호만 새로 정한다
     const users = (await (await api("/users?per_page=1000", "GET")).json()).users ?? [];

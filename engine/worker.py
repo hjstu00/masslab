@@ -28,7 +28,7 @@ KEY = E["SUPABASE_SERVICE_ROLE_KEY"]
 
 def rpc(name: str, body: dict):
     req = urllib.request.Request(BASE + name, data=json.dumps(body).encode(), method="POST",
-                                 headers={"apikey": KEY, "content-type": "application/json"})
+                                 headers={"apikey": KEY, "authorization": "Bearer " + KEY, "content-type": "application/json"})
     with urllib.request.urlopen(req, timeout=30) as r:
         raw = r.read()
     return json.loads(raw) if raw else None

@@ -18,9 +18,8 @@ PUB, SECRET = E["NEXT_PUBLIC_SUPABASE_ANON_KEY"], E["SUPABASE_SERVICE_ROLE_KEY"]
 
 
 def call(method, path, body=None, token=None, key=PUB, prefer=None):
-    h = {"apikey": key, "content-type": "application/json"}
-    if token:
-        h["authorization"] = f"Bearer {token}"
+    # 사용자 토큰이 없으면 키 자체를 Bearer 로(새 프로젝트의 auth admin 은 Bearer 가 없으면 401)
+    h = {"apikey": key, "content-type": "application/json", "authorization": f"Bearer {token or key}"}
     if prefer:
         h["prefer"] = prefer
     req = urllib.request.Request(URL + path, method=method, headers=h, data=json.dumps(body).encode() if body is not None else None)
