@@ -82,9 +82,37 @@ export const test = base.extend<{ guard: void }>({
       page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
       page.on("response", (r) => r.status() >= 500 && problems.push(`${r.status()} ${r.url()}`));
       await use();
+      // 페이지를 닫기 전에 남은 로그를 보내고 기다린다(닫힐 때 sendBeacon 이 마지막 약 2초를 잃었다, M2-44)
+      await page.evaluate(() => (window as unknown as { __mlFlush?: () => unknown }).__mlFlush?.()).catch(() => undefined);
       expect(problems).toEqual([]);
     },
     { auto: true },
   ],
 });
 export { expect };
+
+// 남의 프로젝트(대지·설정·동타입·세대 구성·마지막 결과)를 테스트 사용자에게 복사한다. 원래 프로젝트는 읽기만 한다.
+// replay-ui 가 사용자 프로젝트 화면에서 시작한 세션을 테스트 계정으로 다시 할 때 쓴다(M2-44). 새 프로젝트 id 를 돌려준다.
+export async function cloneProject(orig: string, userId: string) {
+  const drop = (r: Record<string, unknown>, ...keys: string[]) => Object.fromEntries(Object.entries(r).filter(([k]) => !keys.includes(k)));
+  const strip = (r: Record<string, unknown>) => drop(r, "id", "created_at", "updated_at");
+  const insert = async (table: string, rows: object[]) => {
+    const r = await admin(`/rest/v1/${table}`, { method: "POST", headers: { prefer: "return=representation" }, body: JSON.stringify(rows) });
+    if (r.status >= 300) throw new Error(`${table} 복사 실패 ${r.status} ${JSON.stringify(r.body)}`);
+    return r.body as Record<string, unknown>[];
+  };
+  const p = (await admin(`/rest/v1/projects?id=eq.${orig}&select=*`)).body?.[0];
+  if (!p) throw new Error(`원래 프로젝트 ${orig} 가 없습니다(지워졌거나 잘못된 id)`);
+  const [np] = await insert("projects", [{ ...drop(strip(p), "no"), user_id: userId, status: p.status === "analyzing" ? "draft" : p.status }]);
+  for (const t of ["sites", "design_settings", "building_types", "unit_mixes"]) {
+    const rows = (await admin(`/rest/v1/${t}?project_id=eq.${orig}&select=*`)).body as Record<string, unknown>[];
+    if (rows.length) await insert(t, rows.map((r) => ({ ...strip(r), project_id: np.id })));
+  }
+  const run = (await admin(`/rest/v1/runs?project_id=eq.${orig}&status=in.(done,needs_check)&order=created_at.desc&limit=1&select=*`)).body?.[0];
+  if (run) {
+    const [nr] = await insert("runs", [{ ...strip(run), project_id: np.id }]);
+    const results = (await admin(`/rest/v1/results?run_id=eq.${run.id}&select=*`)).body as Record<string, unknown>[];
+    if (results.length) await insert("results", results.map((r) => ({ ...strip(r), run_id: nr.id })));
+  }
+  return np.id as string;
+}

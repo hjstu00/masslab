@@ -33,16 +33,16 @@ let reads: Record<string, { n: number; ms: number }> = {};
 // 탭 닫기·새로고침 직후에 끊긴 요청은 네트워크 오류가 아니다(로그 분석 7번: 오류 160건 중 148건)
 let leavingAt = 0;
 
-export function flush(beacon = false) {
+export function flush(beacon = false): Promise<unknown> | undefined {
   if (Object.keys(reads).length) {
     queue.push(make("op", "db.reads", { src: "db", project: undefined, data: { tables: reads } }));
     reads = {};
   }
-  if (!queue.length) return;
+  if (!queue.length) return Promise.resolve();
   ss.set("ml-seq", String(seq));
   const body = JSON.stringify(queue.splice(0));
   if (beacon && navigator.sendBeacon?.("/api/log", new Blob([body], { type: "application/json" }))) return;
-  origFetch("/api/log", { method: "POST", body, headers: { "content-type": "application/json" }, keepalive: true }).catch(() => { /* 로그 실패는 무시 */ });
+  return origFetch("/api/log", { method: "POST", body, headers: { "content-type": "application/json" }, keepalive: true }).catch(() => { /* 로그 실패는 무시 */ });
 }
 
 const SECRET = /pass|token|secret|apikey|api_key|key$/i;
@@ -101,9 +101,10 @@ const label = (el: Element) => (el.getAttribute("data-log") || el.getAttribute("
 
 /** 한 번만 설치: 클릭·값 변경·제출·오류·보이는 결과 감시, /api/ 요청에 세션 헤더 */
 export function installLogger() {
-  const w = window as unknown as { __mlLog?: boolean };
+  const w = window as unknown as { __mlLog?: boolean; __mlFlush?: () => unknown };
   if (w.__mlLog) return;
   w.__mlLog = true;
+  w.__mlFlush = () => flush(); // 자동 테스트가 페이지를 닫기 전에 불러 기다린다(닫을 때 sendBeacon 이 마지막 묶음을 잃었다)
   const nativeFetch = window.fetch.bind(window);
   origFetch = nativeFetch;
   window.fetch = (input, init) => {

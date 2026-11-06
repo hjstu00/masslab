@@ -282,6 +282,24 @@ try {
     const { replay } = await import("./replay.mjs");
     console.log(replay(LOG_DIR, process.argv[3]).join("\n"));
   }
+  else if (cmd === "replay-ui") { // 세션의 화면 조작을 테스트 계정으로 다시 하고 보인 결과를 비교(M2-44). 같으면 0
+    const key = process.argv[3];
+    if (!key) throw new Error("세션을 주세요: node scripts/runtime.mjs replay-ui <세션> (목록은 replay)");
+    await prepare();
+    const { uiSteps, compareOutcomes } = await import("./replay.mjs");
+    const steps = uiSteps(LOG_DIR, key);
+    if (!steps.length) throw new Error(`'${key}' 세션에서 다시 할 조작을 찾지 못했습니다(로그인 화면 다음 기록이 없음)`);
+    const file = path.join(DATA_DIR, "replay", `${key}.json`), out = file.replace(/\.json$/, ".out.json");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.rmSync(out, { force: true });
+    fs.writeFileSync(file, JSON.stringify({ sid: key, steps }));
+    log(`조작 ${steps.length}개를 다시 합니다`);
+    const code = run("npx", ["playwright", "test", "e2e/replay.spec.ts", "--reporter=line"], RT, { allowFail: true, env: { ...process.env, MASSLAB_REPLAY: file } });
+    const r = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, "utf8")) : {};
+    const c = compareOutcomes(LOG_DIR, key, r.sid);
+    console.log([...(r.failed ?? []).map((f) => `못 한 조작: ${f}`), ...c.lines, r.sid ? `다시 한 타임라인: node scripts/runtime.mjs replay ${r.sid}` : ""].join("\n"));
+    process.exit(code === 0 && c.same && !r.failed?.length ? 0 : 1);
+  }
   else if (cmd === "replay-run") {
     await prepare({ node: false });
     process.exit(run(VENV_PYTHON, ["-X", "utf8", "replay_run.py", ...process.argv.slice(3)], path.join(RT, "engine"), { allowFail: true }));

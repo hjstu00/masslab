@@ -18,6 +18,7 @@ import { fromLonLat, toLonLat } from "ol/proj";
 import { getArea, getLength } from "ol/sphere";
 import { Fill, Stroke, Style, Text } from "ol/style";
 import { useEffect, useRef, useState } from "react";
+import { logEvent } from "@/lib/log";
 
 const SEOUL_CITY_HALL: [number, number] = [126.9779, 37.5663];
 
@@ -45,6 +46,8 @@ export function SiteMap({ ring, roads, restricted, openSpaces, draw, onDraw, onP
   editRef.current = onEditArea;
   const drawRef = useRef(onDraw);
   drawRef.current = onDraw;
+  const labelRef = useRef(label); // 로그용(지도 이름)
+  labelRef.current = label;
   const base = useRef<TileLayer | null>(null);
   const [view, setView] = useState<"map" | "cadastral">("map"); // 지적도: 배경지도를 끄고 필지 경계만 본다
 
@@ -67,7 +70,22 @@ export function SiteMap({ ring, roads, restricted, openSpaces, draw, onDraw, onP
       ],
       view: new View({ center: fromLonLat(SEOUL_CITY_HALL), zoom: 17, maxZoom: 19 }),
     });
-    map.current.on("singleclick", (e) => pickRef.current?.(toLonLat(e.coordinate) as [number, number]));
+    // 로그(M2-44): 클릭은 경위도로, 보기는 움직임이 멈춘 뒤 중심·축척으로 남긴다. 다시 따라 하기(replay-ui)가 화면 크기와 상관없이 같은 곳을 누른다
+    const r7 = (v: number) => Math.round(v * 1e7) / 1e7;
+    map.current.on("singleclick", (e) => {
+      const [lon, lat] = toLonLat(e.coordinate);
+      logEvent("action", "map.click", { data: { map: labelRef.current, lon: r7(lon), lat: r7(lat) } });
+      pickRef.current?.([lon, lat]);
+    });
+    map.current.on("moveend", () => {
+      const v = map.current!.getView(), [lon, lat] = toLonLat(v.getCenter()!);
+      logEvent("view", "map.view", { data: { map: labelRef.current, lon: r7(lon), lat: r7(lat), zoom: Math.round(v.getZoom()! * 100) / 100 } });
+    });
+    // replay-ui 용: 경위도 → 화면 좌표, 보기 옮기기
+    Object.assign(el.current!, { __ml: {
+      pixel: (lon: number, lat: number) => map.current!.getPixelFromCoordinate(fromLonLat([lon, lat])),
+      view: (lon: number, lat: number, zoom: number) => { map.current!.getView().setCenter(fromLonLat([lon, lat])); map.current!.getView().setZoom(zoom); },
+    } });
     return () => map.current?.setTarget(undefined);
   }, []);
 

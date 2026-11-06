@@ -2,6 +2,7 @@
 //
 //   node scripts/runtime.mjs replay <세션|프로젝트 ID|run ID>   이 묶음의 이벤트를 시간 순서대로
 //   node scripts/runtime.mjs replay                            최근 세션 목록
+//   node scripts/runtime.mjs replay-ui <세션>                  그 세션의 화면 조작을 테스트 계정으로 다시 해 보고, 보인 결과를 비교(M2-44)
 //
 // 세션(sid)을 주면 그 탭의 화면·DB·API 기록에, 그 탭이 다룬 프로젝트의 워커 기록을 더한다.
 // 로그 폴더의 모든 날짜·기기 파일(.jsonl)을 읽는다. MASSLAB_LOG_DIR 는 runtime.mjs 가 정한다.
@@ -40,6 +41,8 @@ export function line(e) {
   else if (e.name.startsWith("click:")) text = `클릭 '${e.name.slice(6)}'${d.href ? ` → ${short(d.href)}` : ""}`;
   else if (e.name.startsWith("change:")) text = `값 '${e.name.slice(7)}' = ${JSON.stringify(d.value)}`;
   else if (e.name.startsWith("submit:")) text = `제출 '${e.name.slice(7, 40)}'`;
+  else if (e.name === "map.click") text = `지도 클릭 경위도 (${d.lon}, ${d.lat})`;
+  else if (e.name === "map.view") text = `지도 보기 중심 (${d.lon}, ${d.lat}) 축척 ${d.zoom}`;
   else if (e.name.startsWith("canvas:")) text = `${e.name.includes("지도") ? "지도" : "그림"} 클릭 (${d.x}, ${d.y}) / ${d.w}×${d.h}`;
   else if (e.kind === "outcome") text = `[보임] ${{ status: "상태", results: "결과 목록", law: "법규 검토", banner: "안내", alert: "경고" }[e.name] ?? e.name}: ${d.text}`;
   else if (e.src === "db") text = `${d.table} ${e.name.slice(3)} ${d.aborted ? "(떠나며 끊김) " : ""}${d.status ?? ""}${ms(e)}${d.rows ? ` ${d.rows}행` : ""} ${kv(d.fields)}${d.error ? ` 오류: ${d.error}` : ""}`;
@@ -71,4 +74,33 @@ export function replay(dir, key) {
     out.push(line(e));
   }
   return out;
+}
+
+// ---------- 다시 따라 하기(replay-ui, M2-44) ----------
+// 로그인 화면 다음부터: 로그인은 테스트 계정으로 따로 한다(비밀번호는 기록하지 않음)
+function fromStart(events, sid) {
+  const ui = events.filter((e) => e.sid === sid && e.src === "ui");
+  const i = ui.findIndex((e) => e.name === "view.enter" && !String(e.data?.path ?? "").startsWith("/login"));
+  return i < 0 ? [] : ui.slice(i);
+}
+/** 다시 할 조작: 화면 이동·지도 보기·클릭·값 변경. gap = 앞 조작과의 간격(ms) */
+export function uiSteps(dir, sid) {
+  const keep = fromStart(readEvents(dir), sid).filter((e) => e.kind === "action" || e.name === "view.enter" || e.name === "map.view");
+  return keep.map((e, i) => ({ name: e.name, data: e.data ?? {}, gap: i ? Date.parse(e.ts) - Date.parse(keep[i - 1].ts) : 0 }));
+}
+// 걸린 시간·시각처럼 매번 다른 숫자는 비교에서 뺀다
+const norm = (s) => String(s).replace(/\d+(\.\d+)?\s*(ms|초|분)/g, "N$2").replace(/\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2}(:\d{2})?/g, "T");
+/** 원래 세션과 다시 한 세션에서 보인 결과(outcome) 비교. 원래만 있던 것이 없으면 same */
+export function compareOutcomes(dir, orig, again) {
+  const ev = readEvents(dir);
+  const texts = (sid) => fromStart(ev, sid).filter((e) => e.kind === "outcome").map((e) => `[${e.name}] ${e.data?.text ?? ""}`);
+  const a = texts(orig), b = again ? texts(again) : [];
+  const left = [...b.map(norm)];
+  const missing = a.filter((s) => { const i = left.indexOf(norm(s)); if (i < 0) return true; left.splice(i, 1); return false; });
+  const extra = b.filter((s) => { const i = left.indexOf(norm(s)); if (i < 0) return false; left.splice(i, 1); return true; });
+  return { same: !!again && !missing.length, lines: [
+    `보인 결과: 원래 ${a.length}개, 다시 ${b.length}개${again ? ` (다시 한 세션 ${again})` : " (다시 한 세션을 찾지 못함)"}`,
+    ...missing.map((s) => `  원래만  ${s}`), ...extra.map((s) => `  다시만  ${s}`),
+    missing.length || extra.length ? "" : "  모두 같음",
+  ] };
 }
