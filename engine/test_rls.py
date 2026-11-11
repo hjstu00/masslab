@@ -90,6 +90,8 @@ def main():
         # 일반 사용자는 워커 함수를 부를 수 없다
         st, _ = call("POST", "/rest/v1/rpc/claim_run", {}, a)
         assert st in (401, 403, 404), f"claim_run 이 사용자에게 열려 있다: {st}"
+        st, _ = call("POST", "/rest/v1/rpc/recover_runs", {"p_worker": worker.WORKER}, a)
+        assert st in (401, 403, 404), f"recover_runs 가 사용자에게 열려 있다: {st}"
 
         # 본인 run → 워커 처리 → 결과
         st, _ = call("POST", "/rest/v1/runs", {"project_id": pid, "settings_snapshot": snap}, a)
@@ -98,8 +100,9 @@ def main():
         assert st == 409, f"중복 run 이 막히지 않았다: {st}"
         while worker.handle_one():  # 다른 대기 작업이 있으면 함께 처리된다
             pass
-        st, res = call("GET", f"/rest/v1/runs?select=status,results(far,bcr,shape,metrics,sun_units)&project_id=eq.{pid}", token=a)
+        st, res = call("GET", f"/rest/v1/runs?select=status,worker,attempts,results(far,bcr,shape,metrics,sun_units)&project_id=eq.{pid}", token=a)
         assert res[0]["status"] == "done" and 1 <= len(res[0]["results"]) <= 10, res
+        assert res[0]["worker"] == worker.WORKER and res[0]["attempts"] == 1, "누가 몇 번 받았는지 남아야 한다(0017)"
         assert all(r["far"] <= 250 and r["bcr"] <= 60 and r["metrics"]["parking"] > 0 for r in res[0]["results"])
         # '추천'이면 고르지 않은 동타입도 섞이므로, 고른 두 동타입이 결과에 저장됐는지만 본다
         assert {"slab_I", "tower_Y"} <= {r["shape"] for r in res[0]["results"]}, "동타입·지표가 결과에 저장돼야 한다"
@@ -144,7 +147,21 @@ def main():
         assert call("GET", f"/rest/v1/projects?select=status&id=eq.{pid}", token=a)[1][0]["status"] == "analyzing"
         st, err = start(a, [{"area_m2": 84, "ratio": 100}])
         assert st == 409 and err.get("code") == "23505", f"계산 중에 또 시작됐다: {st} {err}"
-        print(f"ok: RLS 격리, 중복 실행 방지, 워커 결과 {len(res[0]['results'])}개, 알림, 설정 저장·계산 시작 함수")
+
+        # 되살리기(0017): 받아 놓고 못 끝낸 run 은 그 워커 이름으로만 큐로 돌아가고, 두 번 받고도 못 끝냈으면 실패로 닫힌다.
+        # claim_run 은 남의 대기 run 을 집을 수 있어, 관리자 권한으로 '받은 상태'를 직접 만든다
+        me = f"rls-{uuid.uuid4().hex[:8]}"
+        run = lambda: call("GET", f"/rest/v1/runs?select=id,status,attempts,error&project_id=eq.{pid}&order=created_at.desc&limit=1", key=SECRET, token=None)[1][0]
+        took = lambda n: call("PATCH", f"/rest/v1/runs?id=eq.{run()['id']}", {"status": "analyzing", "worker": me, "attempts": n}, key=SECRET)
+        recover = lambda w: call("POST", "/rest/v1/rpc/recover_runs", {"p_worker": w}, key=SECRET)
+        assert run()["status"] == "queued", run()
+        took(1)
+        assert recover("다른 워커") == (200, 0) and run()["status"] == "analyzing", "남의 워커 이름으로 되살아났다"
+        assert recover(me) == (200, 1) and run()["status"] == "queued", run()
+        took(2)
+        assert recover(me) == (200, 0) and run()["status"] == "failed" and "멈췄습니다" in run()["error"], run()
+        assert call("GET", f"/rest/v1/projects?select=status&id=eq.{pid}", token=a)[1][0]["status"] == "failed"
+        print(f"ok: RLS 격리, 중복 실행 방지, 워커 결과 {len(res[0]['results'])}개, 알림, 설정 저장·계산 시작 함수, 못 끝낸 계산 되살리기")
     finally:
         for i in ids:
             call("DELETE", f"/auth/v1/admin/users/{i}", key=SECRET)

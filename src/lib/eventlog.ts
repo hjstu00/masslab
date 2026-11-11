@@ -32,13 +32,14 @@ export function appendEvents(events: LogEvent[]) {
 
 const SECRET = /pass|token|secret|apikey|api_key|key$/i;
 
-/** API 라우트를 감싸 경로·상태 코드·걸린 시간·실패 사유를 남긴다. 세션은 브라우저가 붙인 x-ml-sid 헤더. */
+/** API 라우트를 감싸 경로·상태 코드·걸린 시간·실패 사유를 남긴다. 세션은 브라우저가 붙인 x-ml-sid 헤더.
+ *  자동 테스트 서버(MASSLAB_TEST)에서 헤더 없이 온 요청은 test-api 로 남겨, 로그 분석이 실제 사용과 가를 수 있게 한다 */
 export function withLog(name: string, handler: (req: Request) => Promise<Response>) {
   return async (req: Request) => {
     const t0 = performance.now();
     const u = new URL(req.url);
     const query = Object.fromEntries([...u.searchParams].map(([k, v]) => [k, SECRET.test(k) ? "***" : v.slice(0, 120)]));
-    const base = { src: "api", name, sid: req.headers.get("x-ml-sid")?.slice(0, 40) || undefined };
+    const base = { src: "api", name, sid: req.headers.get("x-ml-sid")?.slice(0, 40) || (process.env.MASSLAB_TEST ? "test-api" : undefined) };
     const data: Record<string, unknown> = { method: req.method, ...(u.search && { query }) };
     try {
       const res = await handler(req);

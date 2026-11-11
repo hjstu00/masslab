@@ -14,6 +14,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
@@ -21,9 +22,9 @@ import { basePython, DATA_DIR, VENV, VENV_PYTHON } from "./python.mjs";
 
 const SRC = path.resolve(import.meta.dirname, "..");
 const RT = process.env.MASSLAB_RUNTIME ?? path.join(DATA_DIR, "runtime");
-// .next-prod: 평소 실행(build 모드)의 빌드 결과. 테스트·개발 서버가 쓰는 .next 와 따로 둬 서로 덮지 않는다
+// .next-prod: 평소 실행(build 모드)의 빌드 결과. 개발 서버(.next)·테스트 서버(.next-test, playwright.config.ts)와 따로 둬 서로 덮지 않는다
 const DIST = ".next-prod";
-const SKIP = new Set(["node_modules", ".next", DIST, ".git", "test-results", "playwright-report", "__pycache__", ".venv", ".DS_Store"]);
+const SKIP = new Set(["node_modules", ".next", DIST, ".next-test", ".git", "test-results", "playwright-report", "__pycache__", ".venv", ".DS_Store"]);
 const win = process.platform === "win32";
 const URL = "http://127.0.0.1:3000"; // 웹 서버(dev·start 모두 -H 127.0.0.1)는 이 PC(127.0.0.1)에만 열린다
 const PID = path.join(DATA_DIR, "masslab.pid"); // 창 없이 띄운 실행기를 stop 으로 끄려고 남긴다
@@ -220,7 +221,26 @@ function build() {
   return true;
 }
 
-const up = async () => { try { return (await fetch(`${URL}/login`)).ok; } catch { return false; } };
+// 5초 제한: 3000 을 쓰는 다른 프로그램이 HTTP 로 답하지 않으면 fetch 가 끝나지 않아 실행기가 여기서 멈췄다
+const up = async () => { try { return (await fetch(`${URL}/login`, { signal: AbortSignal.timeout(5000) })).ok; } catch { return false; } };
+
+/** PID 파일의 번호가 지금도 MASSLAB 실행기이면 그 번호, 아니면 0.
+ *  PC 를 끄거나 작업 관리자로 끄면 PID 파일이 남고 운영체제는 그 번호를 다른 프로그램에 다시 준다. 그래서 명령줄(runtime.mjs)까지 본다 */
+function runningPid() {
+  const pid = fs.existsSync(PID) ? Number(fs.readFileSync(PID, "utf8")) : 0;
+  if (!pid || pid === process.pid) return 0;
+  const r = win
+    ? spawnSync("powershell", ["-NoProfile", "-NonInteractive", "-Command", `(Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}').CommandLine`], { encoding: "utf8", windowsHide: true })
+    : spawnSync("ps", ["-p", String(pid), "-o", "command="], { encoding: "utf8" });
+  return /runtime\.mjs/.test(r.stdout ?? "") ? pid : 0;
+}
+
+/** 3000 포트가 비어 있는지. 다른 프로그램이 쓰고 있으면 웹 서버가 뜨자마자 꺼진다 */
+const portFree = () => new Promise((resolve) => {
+  const s = net.createServer();
+  s.once("error", () => resolve(false));
+  s.listen(3000, "127.0.0.1", () => s.close(() => resolve(true)));
+});
 
 async function start() {
   if (await up()) { // 이미 떠 있으면(실행기를 두 번 누름) 브라우저만 연다
@@ -228,31 +248,67 @@ async function start() {
     openBrowser();
     return;
   }
-  await prepare();
-  // 기본은 build 모드. 'start dev' 는 개발 서버(소스를 고치면 바로 반영). 빌드가 실패해도 개발 서버로 띄운다
-  let dev = process.argv[3] === "dev";
-  if (!dev && !build()) { log("빌드 실패: 개발 모드로 띄웁니다"); dev = true; }
+  const other = runningPid();
+  if (other) { // 설치·빌드 중에 또 누름: 하나 더 띄우지 않고, 먼저 띄운 쪽이 준비되거나 꺼질 때까지 기다린다(브라우저는 그쪽이 연다)
+    log("이미 시작하는 중입니다(설치·빌드가 끝나면 브라우저가 열립니다)");
+    while (!(await up()) && runningPid() === other) await new Promise((r) => setTimeout(r, 2000));
+    return;
+  }
+  if (!(await portFree())) throw new Error("3000 포트를 다른 프로그램이 쓰고 있습니다. 그 프로그램을 끄고 다시 실행하세요.");
+  // 설치·빌드하는 동안에도 stop 으로 끌 수 있게 먼저 남긴다
   fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.writeFileSync(PID, String(process.pid));
+  let dev = process.argv[3] === "dev";
+  try {
+    await prepare();
+    // 기본은 build 모드. 'start dev' 는 개발 서버(소스를 고치면 바로 반영). 빌드가 실패해도 개발 서버로 띄운다
+    if (!dev && !build()) { log("빌드 실패: 개발 모드로 띄웁니다"); dev = true; }
+  } catch (e) {
+    fs.rmSync(PID, { force: true });
+    throw e;
+  }
   const pipe = ["ignore", "pipe", "pipe"];
   const web = spawn(win ? "npm.cmd" : "npm", ["run", dev ? "dev" : "start", "--", "-p", "3000"], { cwd: RT, stdio: pipe, shell: win, windowsHide: true, env: dev ? process.env : PROD_ENV });
-  const worker = spawn(VENV_PYTHON, ["-X", "utf8", "-u", "worker.py"], { cwd: path.join(RT, "engine"), stdio: pipe, windowsHide: true });
   tee(web, "web");
-  tee(worker, "worker");
+  let stopping = false, worker, quick = 0;
+  // 계산 워커가 꺼지면 다시 띄운다. 안 그러면 화면은 '분석 중'인 채로 계산이 큐에 쌓인다.
+  // 10초도 못 버티고 5번 연달아 꺼지면(설치가 깨짐 등) 그만둔다
+  const startWorker = () => {
+    const t0 = Date.now();
+    worker = spawn(VENV_PYTHON, ["-X", "utf8", "-u", "worker.py"], { cwd: path.join(RT, "engine"), stdio: pipe, windowsHide: true });
+    tee(worker, "worker");
+    worker.on("exit", (code) => {
+      if (stopping) return;
+      quick = Date.now() - t0 < 10_000 ? quick + 1 : 0;
+      if (quick >= 5) { log(`계산 워커가 계속 꺼집니다(코드 ${code}). 다시 띄우지 않습니다. 계산이 되지 않으니 위 기록을 확인하세요`); return; }
+      log(`계산 워커가 꺼졌습니다(코드 ${code}). 3초 뒤 다시 띄웁니다`);
+      setTimeout(() => stopping || startWorker(), 3000);
+    });
+  };
+  startWorker();
   const watcher = dev ? watch() : null; // build 모드는 다음 실행 때 동기화·빌드한다
-  const stop = () => {
+  const stop = (code = 0) => {
+    stopping = true;
     fs.rmSync(PID, { force: true });
     watcher?.close();
     killTree(worker);
     killTree(web);
-    process.exit(0);
+    process.exit(code);
   };
-  process.on("SIGINT", stop);
-  process.on("SIGTERM", stop);
-  web.on("exit", stop);
+  process.on("SIGINT", () => stop(0));
+  process.on("SIGTERM", () => stop(0));
+  // 끄라고 하지 않았는데 웹 서버가 꺼지면 실패(코드 1)로 끝낸다: 창 없는 실행기가 안내 창을 띄운다
+  web.on("exit", (code) => {
+    if (!stopping) log(`웹 서버가 꺼졌습니다(코드 ${code}). MASSLAB 을 끝냅니다`);
+    stop(stopping ? 0 : 1);
+  });
   for (let i = 0; i < 120 && !(await up()); i++) await new Promise((r) => setTimeout(r, 1000));
+  if (!(await up())) {
+    log("화면이 2분 안에 응답하지 않았습니다. MASSLAB 을 끝냅니다(위 [web] 기록 확인)");
+    stop(1);
+  }
   log(`준비됨: ${URL}  (끝내려면 Ctrl+C, 창 없이 띄웠으면 MASSLAB 종료)`);
-  openBrowser();
+  if (!process.env.MASSLAB_NO_BROWSER) openBrowser(); // 점검할 때는 브라우저를 열지 않는다
 }
 
 const cmd = process.argv[2] ?? "start";
@@ -270,8 +326,9 @@ try {
   else if (cmd === "test-rls") { await prepare({ node: false }); run(VENV_PYTHON, ["-X", "utf8", "test_rls.py"], path.join(RT, "engine")); }
   else if (cmd === "sync") { await prepare(); }
   else if (cmd === "stop") {
-    const pid = fs.existsSync(PID) ? Number(fs.readFileSync(PID, "utf8")) : 0;
-    if (!pid) { log("실행 중인 MASSLAB 이 없습니다"); process.exit(3); }
+    // 번호만 믿지 않고 그 프로세스가 실행기인지 본다(runningPid). 설치·빌드 중이어도 끌 수 있다
+    const pid = runningPid();
+    if (!pid) { fs.rmSync(PID, { force: true }); log("실행 중인 MASSLAB 이 없습니다"); process.exit(3); }
     fs.writeFileSync(path.join(DATA_DIR, "masslab.stop"), ""); // 창 없는 실행기(.vbs)가 '실패'가 아니라 '끔'으로 알게 한다
     if (win) spawnSync("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
     else try { process.kill(pid, "SIGTERM"); } catch { /* 이미 꺼짐 */ }
@@ -308,5 +365,6 @@ try {
   else { console.error(`모르는 명령: ${cmd}`); process.exit(2); }
 } catch (e) {
   console.error(`[masslab] ${e.message}`);
+  rtLog(`[masslab] 실패(${cmd}): ${e.message}`); // 볼트 로그에도 남긴다: 창 없는 실행은 화면 출력이 기기 로컬 masslab.log 에만 있다
   process.exit(1);
 }

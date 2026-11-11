@@ -424,6 +424,46 @@ def test_eventlog():
     assert "project" not in row, "None 인 칸은 남기지 않는다"
 
 
+def test_worker_finish():
+    """결과 저장: 끊긴 연결은 다시 보내고, DB 가 값을 거절하면(4xx) 다시 보내지 않고 실패로 끝낸다"""
+    import io
+    import urllib.error
+
+    import worker
+    body = {"p_run": "r1", "p_status": "done", "p_error": None, "p_results": [{"idx": 1}]}
+    calls, todo = [], []
+
+    def fake(name, b):
+        calls.append((name, b))
+        ex = todo.pop(0) if todo else None
+        if ex:
+            raise ex
+    refuse = lambda code: urllib.error.HTTPError("u", code, "x", None, io.BytesIO(b'{"message":"invalid input"}'))
+    real_rpc, real_sleep = worker.rpc, worker.time.sleep
+    worker.rpc, worker.time.sleep = fake, lambda s: None
+    try:
+        # 두 번 끊겼다가 세 번째에 저장: 같은 내용을 세 번 보낸다
+        todo[:] = [TimeoutError("timed out"), ConnectionResetError("reset")]
+        assert worker.finish(body) is None and [c[1] for c in calls] == [body] * 3, calls
+        # 400: 한 번만 보내고, 결과 없이 실패로 닫는다. 사유를 돌려준다
+        calls.clear(); todo[:] = [refuse(400)]
+        why = worker.finish(body)
+        assert why and "HTTP 400" in why and "invalid input" in why, why
+        assert len(calls) == 2 and calls[1][1]["p_status"] == "failed" and calls[1][1]["p_results"] == [], calls
+        # 503 은 서버 쪽 일시 오류: 다시 보낸다
+        calls.clear(); todo[:] = [refuse(503)]
+        assert worker.finish(body) is None and len(calls) == 2, calls
+        # 세 번 다 끊기면 예외를 올린다(워커 루프가 '연결 오류'로 남긴다)
+        calls.clear(); todo[:] = [TimeoutError("1"), TimeoutError("2"), TimeoutError("3")]
+        try:
+            worker.finish(body)
+            raise AssertionError("세 번 다 실패했는데 예외가 없다")
+        except TimeoutError:
+            assert len(calls) == 3
+    finally:
+        worker.rpc, worker.time.sleep = real_rpc, real_sleep
+
+
 if __name__ == "__main__":
     import time
     t = time.time()
@@ -443,6 +483,7 @@ if __name__ == "__main__":
     test_custom_plan()
     test_terrain()
     test_eventlog()
+    test_worker_finish()
     out = plan({"site": SITE, "zone": "제2종일반주거지역", "settings": SETTINGS})
     for r in out["results"]:
         print(r["idx"], r["shape"], r["angle"], "deg", sorted(b["floors"] for b in r["buildings"]), "F", r["building_count"], "동", r["far"], "%", r["households"], "세대", r["metrics"]["parking"], "대", r["metrics"]["sun_avg_h"], "h", r["metrics"]["sun_lt2_pct"], "%")

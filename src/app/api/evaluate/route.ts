@@ -21,8 +21,10 @@ async function post(req: Request) {
   const py = process.env.MASSLAB_PYTHON;
   if (!py) return Response.json({ error: "엔진 Python 위치(MASSLAB_PYTHON)를 모릅니다. 실행기(runtime.mjs)로 띄우세요." }, { status: 503 });
 
+  const LIMIT = 60_000;
+  const t0 = Date.now();
   const out = await new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve) => {
-    const p = spawn(py, ["-X", "utf8", "masslab_engine.py", "--app"], { cwd: path.join(process.cwd(), "engine"), timeout: 60_000 });
+    const p = spawn(py, ["-X", "utf8", "masslab_engine.py", "--app"], { cwd: path.join(process.cwd(), "engine"), timeout: LIMIT });
     let stdout = "", stderr = "";
     p.stdout.setEncoding("utf8").on("data", (d) => (stdout += d));
     p.stderr.setEncoding("utf8").on("data", (d) => (stderr += d));
@@ -30,12 +32,16 @@ async function post(req: Request) {
     p.on("error", (e) => resolve({ code: -1, stdout: "", stderr: String(e) }));
     p.stdin.end(body);
   });
-  if (out.code === 2) return Response.json(JSON.parse(out.stdout), { status: 400 }); // 입력 검증 실패: 엔진의 한국어 문구
-  if (out.code !== 0) {
-    console.error("[evaluate]", out.code, out.stderr.slice(-2000));
+  // 엔진이 JSON 이 아닌 것을 내면(경고 글이 섞임 등) 예외 대신 '실패'로 답한다
+  let res: { error?: string; reason?: string; results?: { metrics: Record<string, unknown> }[] } | undefined;
+  try { res = JSON.parse(out.stdout); } catch { res = undefined; }
+  if (out.code === 2 && res) return Response.json(res, { status: 400 }); // 입력 검증 실패: 엔진의 한국어 문구
+  if (out.code !== 0 || !res) {
+    console.error("[evaluate]", out.code, out.stderr.slice(-2000) || out.stdout.slice(0, 500));
+    // 시간 제한에 걸리면 spawn 이 엔진을 끄고 code 는 null 이다
+    if (out.code === null && Date.now() - t0 >= LIMIT) return Response.json({ error: "계산이 1분 안에 끝나지 않았습니다. 층수를 정한 뒤 '이 층수로 다시 평가'를 눌러 계산하세요." }, { status: 504 });
     return Response.json({ error: "엔진 계산에 실패했습니다." }, { status: 500 });
   }
-  const res = JSON.parse(out.stdout);
   const r = res.results?.[0];
   if (!r) return Response.json({ error: res.reason ?? "평가 결과가 없습니다." }, { status: 422 });
   delete r.metrics.sun_units; // 세대별 일조는 크고 화면에 쓰지 않는다
