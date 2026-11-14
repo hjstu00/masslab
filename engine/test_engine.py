@@ -307,7 +307,7 @@ KIT = {
     "anu-min-park": {"name": "최소 주동 + 중앙공원", "firm": "ANU", "rules": {"fewest": True, "openCenter": 0.2, "bcrCap": 20, "angles": "south15"}, "rank": "open"},
     "heerim-front-row": {"name": "전면 1열 조망", "firm": "희림", "rules": {"viewFirst": True, "angles": "view"}, "rank": "view"},
     "da-south": {"name": "100% 정남향", "firm": "디에이", "rules": {"fewest": True, "angles": "south"}, "rank": "far"},
-    "junglim-wide": {"name": "동수 줄이고 동 간 거리 넓힘", "firm": "정림", "rules": {"fewest": True, "spacingScale": 1.3}, "rank": "count"},
+    "junglim-wide": {"name": "동 수 줄이고 동 간 거리 넓힘", "firm": "정림", "rules": {"fewest": True, "spacingScale": 1.3}, "rank": "count"},
     "seoul-skyline": {"name": "경계부 저층 → 중앙 고층", "firm": "서울 신속통합기획", "rules": {"edgeLow": {"from": "view", "steps": [[30, 0.4], [80, 0.75]]}}, "rank": "far"},
     "haeahn-axis": {"name": "통경축 30m + 열린 단지", "firm": "해안", "rules": {"axis": {"width": 30, "dir": "view"}, "edgeLow": {"from": "all", "steps": [[20, 0.6]]}}, "rank": "far"},
 }
@@ -385,6 +385,16 @@ def test_layout_strategies():
     tr = plan({**req, "terrain": {"levels": [0, 0, 6, 6], "adj": None}, "settings": {**st, "custom": [custom], "layout_kit": _kit(["da-south"])}})
     rs = _strat(tr, "da-south")
     assert rs and all("ground" in b for b in rs[0]["buildings"])
+    # 앱 폴더의 최신 키트 파일이 엔진 규칙 검사를 통과하고, 이 시험의 전략과 같다(키트를 고치면 시험도 같이)
+    import glob
+    import json
+    import os
+    from masslab_engine import layout_rules
+    files = sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "layoutkit", "layoutkit_*.json")))
+    if files:  # 런타임 폴더 등 키트가 없는 곳에서는 건너뛴다
+        kit = json.load(open(files[-1], encoding="utf-8"))
+        assert {x["id"]: (x["name"], x["firm"], layout_rules(x["rules"]), x["rank"]) for x in kit["strategies"]} == \
+            {k: (v["name"], v["firm"], layout_rules(v["rules"]), v["rank"]) for k, v in KIT.items()}
     # from_app 이 잘못된 키트를 거절한다
     snap = {"local": BIG, "zone": "제3종일반주거지역", "settings": {
         "bcr": 50, "far": 250, "minFloors": 5, "maxFloors": 25, "floorHeight": 2.8, "setback": 3, "spacingRatio": 0.5, "sideGap": 8,
