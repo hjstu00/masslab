@@ -334,6 +334,13 @@ def test_layout_strategies():
     assert plan({**req, "settings": {**st, "layout_kit": {"strategies": [], "view_edges": []}}}) == base_out
     out = plan({**req, "settings": {**st, "layout_kit": _kit(list(KIT))}})
     assert out["status"] == "done" and len(out["results"]) <= 10
+    # 전략 규칙이 걸리지 않아 기본 안과 똑같아진 안은 한 번만 나온다(전략 이름이 붙은 쪽을 남김)
+    import json as _json
+    layouts = [_json.dumps(r["buildings"]) for r in out["results"]]
+    assert len(layouts) == len(set(layouts)), "같은 배치가 두 번 나왔다"
+    two = plan({**req, "settings": {**st, "layout_kit": _kit(["haeahn-min-view", "seoul-skyline"])}})
+    layouts = [_json.dumps(r["buildings"]) for r in two["results"]]
+    assert len(layouts) == len(set(layouts)), "같은 배치가 두 번 나왔다(전략 2개)"
     assert all("view_target_pct" in r["metrics"] for r in out["results"]), "조망 변이 있으면 모든 결과에 조망 세대 비율"
     north = LineString([(220, 160), (0, 160)])
     best = max(base_out["results"], key=lambda r: r["far"])

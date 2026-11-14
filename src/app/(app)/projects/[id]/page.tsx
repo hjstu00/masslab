@@ -1,5 +1,6 @@
 "use client";
 import { Box, Copy, Download, Pencil, RotateCcw, Settings2, Star, Trash2, Upload } from "lucide-react";
+import { layoutKitText } from "@/components/layoutkit-panel";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -228,6 +229,7 @@ export default function ResultPage() {
               ["건물종류", KINDS[p.settings.buildingKind]], ["인동거리", `${p.settings.spacingRatio}H`],
               ["동타입", [...p.settings.shapes.map((t) => `${SHAPES[t.shape]}(${t.unitsPerFloor}세대)`), ...p.settings.customPlans.map((c) => `${c.name}(${c.unitsPerFloor}세대)`)].join(", ")],
               ["세대타입", p.settings.unitMix.map((m) => `${m.area}㎡ ${m.ratio}%`).join(", ")],
+              ["배치 전략", layoutKitText(p.settings.layoutKit)],
               ["토지이용계획", p.site.keywords.join(" · ") || "-"],
               ["주변 건물(일조)", `${p.site.neighbors.length}동 반영 (실제 높이 ${p.site.neighbors.filter((n) => n.source === "height").length}동)`],
               ["배치제한영역", p.site.restricted.length ? `${p.site.restricted.length}곳` : "없음"],
@@ -261,7 +263,8 @@ export default function ResultPage() {
                 on3D={() => open3D([r.idx])}
                 r={{ idx: r.idx, buildingType: `${KINDS[r.building_type] ?? "공동주택"}${r.shape ? ` · ${shapeName(r)}` : ""}`, far: r.far,
                    units: `${r.households.toLocaleString("ko-KR")}${r.building_type === "officetel" ? "호" : "세대"}`, extra: [["동수·층수", `${r.building_count}동 · ${r.floors}층`],
-                     ["평균 일조시간", r.metrics?.sun_avg_h !== undefined ? `${r.metrics.sun_avg_h.toFixed(1)}시간` : "-"]] }} />
+                     ["평균 일조시간", r.metrics?.sun_avg_h !== undefined ? `${r.metrics.sun_avg_h.toFixed(1)}시간` : "-"],
+                     ...(r.metrics?.strategy ? [["배치 전략", `${r.metrics.strategy.firm} · ${r.metrics.strategy.name}`] as [string, string]] : [])] }} />
             ))}
           </div>
           <ResultGraph results={p.results} />

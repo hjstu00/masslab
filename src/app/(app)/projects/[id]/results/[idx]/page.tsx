@@ -124,6 +124,8 @@ export default function ResultDetailPage() {
     ["일조 2시간 미만 세대", m?.sun_lt2_pct !== undefined ? `${n(m.sun_lt2_pct, 1)}%` : dash],
     ["평균 조망 점수", m?.view_avg !== undefined ? `${n(m.view_avg, 1)}점 / 100` : dash],
     ["동 방향", r.angle === 0 ? "정남향" : `정남에서 ${Math.abs(r.angle)}° ${r.angle > 0 ? "동" : "서"}쪽`],
+    ...(m?.strategy ? [["배치 전략", `${m.strategy.firm} · ${m.strategy.name}`]] as [string, string][] : []),
+    ...(m?.view_target_pct !== undefined ? [["조망 세대 비율", `${n(m.view_target_pct, 1)}%`]] as [string, string][] : []),
     ...(m?.terrain ? [["지반고(대지·인접)", `${n(m.terrain.site)}m · ${n(m.terrain.adj)}m`],
       ["일조 높이 기준면", `정북 ${n(m.terrain.ref_north)}m · 채광 ${n(m.terrain.ref_light)}m`]] as [string, string][] : []),
   ];
@@ -164,6 +166,16 @@ export default function ResultDetailPage() {
               </div>
             ))}
           </dl>
+          {m?.strategy && (
+            <section aria-labelledby="strategy" className="mt-6 space-y-2">
+              <h2 id="strategy" className="text-sm font-semibold">배치 전략: {m.strategy.firm} · {m.strategy.name}</h2>
+              <p className="text-xs text-muted">
+                사례에서 뽑은 규칙으로 MASSLAB 이 만든 배치이며 해당 사무소의 설계가 아닙니다. 정북일조·채광사선·인동간격·용도지역 기준은 기본 계산과 같이 지켰습니다.
+                {m.view_target_pct !== undefined && " 조망 세대 비율은 세대 창 벽이 조망 대상 변 바깥을 보고, 그 방향 직선이 더 높은 동에 막히지 않은 세대의 비율입니다(조망 대상까지 거리는 보지 않음)."}
+              </p>
+              {!!m.strategy_notes?.length && <ul className="list-disc space-y-1 pl-5 text-xs text-warning">{m.strategy_notes.map((t) => <li key={t}>{t}</li>)}</ul>}
+            </section>
+          )}
           {m?.terrain && (
             <section aria-labelledby="terrain" className="mt-6 space-y-2">
               <h2 id="terrain" className="text-sm font-semibold">경사대지</h2>

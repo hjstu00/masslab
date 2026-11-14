@@ -879,9 +879,9 @@ def plan(req: dict) -> dict:
                         out.append(make_cand(t, kind, ang, fl, slabs, lv, fp_one, upf))
         return out, list(dict.fromkeys(notes))
 
-    def pick_strategy(sc, st, notes):
-        """전략 후보에서 최대 2안: fewest 면 최고 용적률 95% 이상 중 동 수 최소(+1), 그 밖은 90% 이상에서 전략 rank 로.
-        두 번째 안은 동타입이 다른 것 먼저."""
+    def rank_strategy(sc, st):
+        """전략 후보를 고를 순서대로: fewest 면 최고 용적률 95% 이상 중 동 수 최소(+1), 그 밖은 90% 이상에서 전략 rank 로.
+        두 번째는 동타입이 다른 것 먼저. 결과에는 앞에서부터 다른 전략·기본 안과 배치가 겹치지 않는 2안을 넣는다."""
         if not sc:
             return []
         rules = st["rules"]
@@ -908,22 +908,16 @@ def plan(req: dict) -> dict:
             pool.sort(key=lambda c: (c["building_count"], -c["far"]))
         else:
             pool.sort(key=lambda c: (-c["far"], c["building_count"]))
-        out = pool[:1]
-        nxt = next((c for c in pool[1:] if c["shape"] != out[0]["shape"]), pool[1] if len(pool) > 1 else None)
-        if nxt is not None:
-            out.append(nxt)
-        for c in out:
-            c["metrics"]["strategy"] = {"id": st["id"], "name": st["name"], "firm": st["firm"]}
-            c["metrics"]["strategy_notes"] = notes
-        return out
+        nxt = next((c for c in pool[1:] if c["shape"] != pool[0]["shape"]), None)
+        return pool[:1] + ([nxt] if nxt is not None else []) + [c for c in pool[1:] if c is not nxt]
 
     cands, _ = generate()
-    strat_picks = []
+    strat_picks = []  # 전략마다 (전략, 메모, 고를 순서의 후보)
     for st in kit.get("strategies") or []:
         sc, notes = generate(st)
-        strat_picks.append(pick_strategy(sc, st, notes))
+        strat_picks.append((st, notes, rank_strategy(sc, st)))
 
-    if not cands and not any(strat_picks):
+    if not cands and not any(lst for _, _, lst in strat_picks):
         return {"status": "needs_check", "reason": "조건을 만족하는 배치가 없습니다. 이격거리·인동거리·건물종류를 바꿔 보세요.", "results": []}
 
     # 동타입·동수·층수 조합마다 용적률이 가장 높은 방향 하나만 남긴다. 방향만 다른 같은 안이 여러 개 나오지 않게 한다.
@@ -937,9 +931,26 @@ def plan(req: dict) -> dict:
     picked = list({r["shape"]: r for r in reversed(ranked)}.values())[:10]
     picked += [r for r in ranked if r not in picked][:10 - len(picked)]
     if strat_picks:
-        # 배치 키트: 전략마다 1안씩 고른 순서대로, 다음에 2안째, 남는 자리에 기본 계산 안
-        merged = [lst[j] for j in range(2) for lst in strat_picks if j < len(lst)][:10]
-        merged += picked[:10 - len(merged)]
+        # 배치 키트: 전략마다 1안씩 고른 순서대로, 다음에 2안째, 남는 자리에 기본 계산 안.
+        # 전략 규칙이 그 대지에서 걸리지 않으면 기본 안과 동 배치가 똑같을 수 있어, 같은 배치는 먼저 들어간 하나만 둔다
+        seen, merged = set(), []
+        for _ in range(2):
+            for st, notes, lst in strat_picks:
+                while lst and len(merged) < 10:
+                    r = lst.pop(0)
+                    key = json.dumps(r["buildings"])
+                    if key in seen:
+                        continue  # 앞 전략과 같은 배치면 이 전략의 다음 후보
+                    seen.add(key)
+                    r["metrics"]["strategy"] = {"id": st["id"], "name": st["name"], "firm": st["firm"]}
+                    r["metrics"]["strategy_notes"] = notes
+                    merged.append(r)
+                    break
+        for r in picked:
+            key = json.dumps(r["buildings"])
+            if key not in seen and len(merged) < 10:
+                seen.add(key)
+                merged.append(r)
         picked = merged
     picked.sort(key=lambda r: (-r["far"], r["building_count"]))
     # 위도: EPSG:5179 의 y 로 근사(원점 위도 38°, 1° ≈ 110.95km). 한반도 밖 시험 좌표는 범위로 묶는다.

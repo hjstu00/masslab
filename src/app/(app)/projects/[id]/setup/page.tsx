@@ -14,6 +14,7 @@ import { adjacentOpenParcels, CAD_CRS, insideRing, OPEN_SPACE_JIMOK, ringArea, s
 import { fetchCadastral } from "@/lib/report";
 import { CadPick } from "@/components/cad-pick";
 import { DesignKitPick } from "@/components/designkit-pick";
+import { LayoutKitPanel, layoutKitText } from "@/components/layoutkit-panel";
 import { PlanThumb } from "@/components/plan-thumb";
 import { largestPolygon, unitPlanFromDxf } from "@/lib/dxf-import";
 import { KINDS, MAX_CUSTOM, SHAPES, type BuildingKind, type CustomPlan, type Settings, type Shape, type Site } from "@/lib/types";
@@ -515,7 +516,7 @@ export default function SetupPage() {
 
         {s && (
           <Tabs defaultValue="basic" className="flex flex-col gap-4">
-            <TabsList label="상세 설정" items={[{ value: "basic", label: "기본설정" }, { value: "limits", label: "건축개요" }, { value: "shape", label: "동타입" }, { value: "mix", label: "세대타입" }]} />
+            <TabsList label="상세 설정" items={[{ value: "basic", label: "기본설정" }, { value: "limits", label: "건축개요" }, { value: "shape", label: "동타입" }, { value: "mix", label: "세대타입" }, { value: "layout", label: "배치 전략" }]} />
             <TabsContent value="basic" className="space-y-3">
               <fieldset className="space-y-2">
                 <legend className="mb-1 text-xs font-medium text-muted">건물종류</legend>
@@ -602,6 +603,9 @@ export default function SetupPage() {
                 }} />
               </div>
             </TabsContent>
+            <TabsContent value="layout">
+              <LayoutKitPanel value={s.layoutKit} edges={edges} onChange={set("layoutKit")} />
+            </TabsContent>
             <TabsContent value="mix" className="space-y-3">
               {s.unitMix.map((m, i) => (
                 <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
@@ -642,6 +646,7 @@ export default function SetupPage() {
                   ["건물종류", KINDS[s.buildingKind] + (s.buildingKind === "auto" ? " (판상·타워형 섞어 시도)" : "")],
                   ["동타입", [...s.shapes.map((t) => `${SHAPES[t.shape]} ${t.unitsPerFloor}세대`), ...s.customPlans.map((c) => `${c.name} ${c.unitsPerFloor}세대`)].join(", ")],
                   ["세대타입", s.unitMix.map((m) => `${m.area}㎡ ${m.ratio}%`).join(", ")],
+                  ["배치 전략", layoutKitText(s.layoutKit)],
                   ["인접도로", `${site.roads.filter((w) => w > 0).length}개 변`],
                   ["배치제한영역", `${site.restricted.length}곳`],
                   ["인접공지영역", `${site.openSpaces.length}곳`],
