@@ -18,7 +18,7 @@ import { PlanThumb } from "@/components/plan-thumb";
 import { largestPolygon, unitPlanFromDxf } from "@/lib/dxf-import";
 import { KINDS, MAX_CUSTOM, SHAPES, type BuildingKind, type CustomPlan, type Settings, type Shape, type Site } from "@/lib/types";
 import { parkingRule } from "@/lib/parking";
-import { inRedevelopmentZone, spacingOrdinance } from "@/lib/law";
+import { inRedevelopmentZone, spacingOrdinance, ZONE_USE } from "@/lib/law";
 import { defaultSettings, ordinanceLimit, ordinanceProvisos, ZONES } from "@/lib/zones";
 
 const SiteMap = dynamic(() => import("@/components/site-map").then((m) => m.SiteMap), {
@@ -172,11 +172,12 @@ export default function SetupPage() {
     bcr: { label: "건폐율", unit: "%", min: 1, max: zoneLimit?.bcr ?? 100 },
     far: { label: "용적률", unit: "%", min: 1, max: zoneLimit?.far ?? 2000, step: 10 },
     minFloors: { label: "최저층수", unit: "층", min: 1, max: s.maxFloors },
-    maxFloors: { label: "최고층수", unit: "층", min: 1, max: 80 },
+    maxFloors: { label: "최고층수", unit: "층", min: 1, max: 80,
+      ...(site && ZONE_USE[site.zone] ? { hint: `${site.zone}: ${ZONE_USE[site.zone].text} (국토계획법 시행령 별표 ${ZONE_USE[site.zone].table}). 추천은 이 한도 안에서만 만듭니다` } : {}) },
     floorHeight: { label: "층고", unit: "m", min: 2.4, max: 6, step: 0.1 },
     setback: { label: "대지안의 공지", unit: "m", min: 0, max: 30, step: 0.5 },
     spacingRatio: { label: "인동거리 계수", unit: "×H", min: 0, max: 2, step: 0.1, hint: `앞뒤 동 간격 = 계수 × 높이. ${site && spacingOrdinance(site.address) ? `${spacingOrdinance(site.address)!.source}: ${spacingOrdinance(site.address)!.ratio}H 이상` : "법정 0.5H 이상 범위에서 건축조례로 정함(이 지역 조례 미확인)"}` },
-    sideGap: { label: "옆 동 간격", unit: "m", min: 0, max: 50, hint: "법정: 측벽끼리 4m, 창 없는 벽과 측벽 8m 이상(시행령 제86조 제3항 제2호 라·마목)" },
+    sideGap: { label: "옆 동 간격", unit: "m", min: 0, max: 50, hint: "법정: 측벽끼리 4m, 창 없는 벽과 측벽 8m 이상(시행령 제86조 제3항 제2호 라·마목). L·T·Y형처럼 옆으로 창이 나는 쪽은 인동거리 계수만큼 띄웁니다" },
     costPerM2: { label: "공사비 단가", unit: "만원/㎡", min: 50, max: 2000, step: 10, hint: "추정공사비 = 연면적 × 단가" },
   };
   const mixTotal = s ? +s.unitMix.reduce((a, m) => a + (m.ratio || 0), 0).toFixed(2) : 0;

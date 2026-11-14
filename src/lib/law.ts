@@ -7,6 +7,30 @@ export type LawCheck = { title: string; status: "ok" | "warn" | "info"; text: st
 
 const seoul = (address: string) => address.startsWith("서울특별시");
 
+/** 용도지역별 공동주택 건축제한(M2-47): 국토계획법 시행령 제71조·별표 2~22(2026. 9. 18 시행, 2026-11-14 원문 확인).
+ *  housing: none = 공동주택 불가, low = 아파트 불가(연립·다세대만), mixed = 주상복합만, ordinance = 조례로 금지할 수 있음.
+ *  floors: 법정 층수 상한(조례로 더 낮출 수 있음). 엔진 engine/masslab_engine.py 의 ZONE_USE 와 같이 고친다. */
+export type ZoneUse = { housing: "none" | "low" | "mixed" | "ordinance"; floors?: number; table: number; text: string };
+export const ZONE_USE: Record<string, ZoneUse> = {
+  제1종전용주거지역: { housing: "low", table: 2, text: "공동주택은 도시·군계획조례가 정하면 연립·다세대주택만 지을 수 있습니다(아파트 불가)." },
+  제1종일반주거지역: { housing: "low", floors: 4, table: 4, text: "4층 이하(단지형 연립·다세대는 1층 필로티 주차 등이면 5층)만, 공동주택 중 아파트는 지을 수 없습니다." },
+  중심상업지역: { housing: "mixed", table: 8, text: "공동주택은 주거 외 용도와 복합해 공동주택 부분이 연면적의 90%(조례로 더 낮게 정할 수 있음) 미만인 것, 전용 60㎡ 이하 도시형 생활주택만 지을 수 있습니다." },
+  일반상업지역: { housing: "ordinance", table: 9, text: "주상복합(공동주택 부분 연면적 90% 미만)이 아닌 공동주택은 도시·군계획조례로 금지할 수 있습니다." },
+  근린상업지역: { housing: "ordinance", table: 10, text: "주상복합(공동주택 부분 연면적 90% 미만)이 아닌 공동주택은 도시·군계획조례로 금지할 수 있습니다." },
+  유통상업지역: { housing: "none", table: 11, text: "공동주택을 지을 수 없습니다." },
+  전용공업지역: { housing: "none", table: 12, text: "공동주택은 조례로 기숙사만 지을 수 있습니다." },
+  일반공업지역: { housing: "none", table: 13, text: "공동주택은 조례로 기숙사만 지을 수 있습니다." },
+  준공업지역: { housing: "ordinance", table: 14, text: "공동주택(기숙사 제외)은 도시·군계획조례로 금지할 수 있습니다." },
+  보전녹지지역: { housing: "none", floors: 4, table: 15, text: "4층 이하만, 공동주택은 지을 수 없습니다." },
+  생산녹지지역: { housing: "low", floors: 4, table: 16, text: "4층 이하만, 공동주택은 조례가 정하면 아파트를 뺀 것만 지을 수 있습니다." },
+  자연녹지지역: { housing: "low", floors: 4, table: 17, text: "4층 이하만, 공동주택은 조례가 정하면 아파트를 뺀 것만 지을 수 있습니다." },
+  보전관리지역: { housing: "none", floors: 4, table: 18, text: "4층 이하만, 공동주택은 지을 수 없습니다." },
+  생산관리지역: { housing: "low", floors: 4, table: 19, text: "4층 이하만, 공동주택은 조례가 정하면 아파트를 뺀 것만 지을 수 있습니다." },
+  계획관리지역: { housing: "low", floors: 4, table: 20, text: "4층을 넘는 건축물과 아파트는 지을 수 없고, 다른 공동주택도 조례로 금지할 수 있습니다." },
+  농림지역: { housing: "none", table: 21, text: "공동주택을 지을 수 없습니다." },
+  자연환경보전지역: { housing: "none", table: 22, text: "공동주택을 지을 수 없습니다." },
+};
+
 /** 건축조례의 인동간격(채광창 벽면 직각방향, 건축물 각 부분 높이의 배수). 원문을 확인한 조례만 넣는다. */
 export function spacingOrdinance(address: string): { ratio: number; source: string } | null {
   // 제35조 제4항 제1호: 0.5배 이상. 제2호: 높은 동의 주된 개구부가 낮은 동을 향하면 낮은 동 높이의 0.5배 이상
@@ -25,8 +49,18 @@ export function lawChecks(p: Project, r: Result): LawCheck[] {
   const site = p.site!, s = p.settings!;
   const hh = r.households;
   const out: LawCheck[] = [];
+
+  // 0. 용도지역 건축제한(M2-47). '추천'은 엔진이 이 한도 안에서만 만들고, 건물종류를 직접 고른 안은 여기서 경고한다
+  const zu = ZONE_USE[site.zone];
+  if (zu) {
+    const housing = r.building_type !== "officetel";
+    const bad = (housing && zu.housing === "none") || (r.building_type === "apartment" && zu.housing === "low") || (!!zu.floors && r.floors > zu.floors);
+    out.push({ title: "용도지역 건축제한", status: bad ? "warn" : "info",
+      text: `${site.zone}: ${zu.text}${bad ? ` 이 안(${r.building_type === "apartment" ? "아파트" : r.building_type === "officetel" ? "오피스텔" : "다세대주택"} ${r.floors}층)은 지구단위계획 완화 같은 근거가 없으면 지을 수 없습니다.` : ""}${zu.housing === "mixed" ? " 계산은 주거만으로 했습니다." : ""}`,
+      basis: `국토의 계획 및 이용에 관한 법률 시행령 제71조·별표 ${zu.table}` });
+  }
   if (r.building_type === "officetel") {
-    return [{ title: "주택 법규", status: "info", text: "오피스텔은 주택법·주택건설기준 규정 대상이 아니어서 진입도로·주민공동시설 검토를 하지 않았습니다.", basis: "건축법 시행령 별표1 업무시설" }];
+    return [...out, { title: "주택 법규", status: "info", text: "오피스텔은 주택법·주택건설기준 규정 대상이 아니어서 진입도로·주민공동시설 검토를 하지 않았습니다. 주차대수는 공동주택과 같은 규정 제27조로 계산했습니다.", basis: "건축법 시행령 별표1 업무시설, 주차장법 시행령 별표1 제5호" }];
   }
 
   // 1. 진입도로

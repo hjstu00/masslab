@@ -24,6 +24,15 @@ MAX_CUSTOM = 6  # 나의 동평면 최대 개수. 동타입 id 는 "custom", "cu
 CUSTOM_IDS = tuple("custom" if i == 0 else f"custom{i + 1}" for i in range(MAX_CUSTOM))
 KINDS = ("auto", "apartment", "multi_family", "officetel")
 COST_PER_M2 = 260  # 공사비 단가 기본값(만원/㎡). 단가를 넣지 않은 예전 실행 입력에 쓴다
+# 용도지역별 공동주택 건축제한(국토의 계획 및 이용에 관한 법률 시행령 제71조·별표 2~22, 2026. 9. 18 시행, 2026-11-14 원문 확인).
+# "none": 공동주택 불가(기숙사·단독주택만), "low": 아파트 불가(연립·다세대만, 녹지·관리지역은 4층 이하도 함께).
+# 앱 src/lib/zones.ts 의 ZONE_USE 와 같이 고친다. 상업·준공업지역의 '조례로 금지할 수 있음'·'주상복합만'은 앱 법규 검토에서 알린다.
+ZONE_USE = {
+    "제1종전용주거지역": "low", "제1종일반주거지역": "low", "생산녹지지역": "low", "자연녹지지역": "low",
+    "생산관리지역": "low", "계획관리지역": "low",
+    "유통상업지역": "none", "전용공업지역": "none", "일반공업지역": "none", "보전녹지지역": "none",
+    "보전관리지역": "none", "농림지역": "none", "자연환경보전지역": "none",
+}
 VIEW_R = 100.0  # 조망: 이 거리 안의 건물만 시야를 가린다고 본다(m)
 
 
@@ -77,6 +86,100 @@ def pack(area, angle, tmpl, pitch, gap):
     return out
 
 
+SIDE_R = 500.0  # 옆 창 벽 앞을 볼 거리(m)
+
+
+def side_windows(p: Polygon, ang: float, depth: float = SLAB_DEPTH) -> list:
+    """창이 나는 벽 중 동 장축의 앞뒤가 아닌 벽: [(a, c, nx, ny)] (바깥 법선 nx, ny).
+    L형의 꺾인 날개, T형 아래 날개, Y형 날개처럼 옆을 향한 세대 창이 여기에 든다(M2-47).
+    앞뒤 벽은 정북일조·채광사선·인동간격 계산이 이미 장축 기준으로 본다.
+    shortcut: 동 깊이(depth)보다 긴 벽은 세대 창이 난다고 보고, 그 이하(일자형 끝의 측벽)는 창이 없다고 본다.
+    평면 도면이 없어 실제 창 위치는 모른다. T형 아래 날개가 한 세대(폭이 깊이보다 짧음)이면 창 없는 벽으로 본다."""
+    r = math.radians(ang)
+    px, py = -math.sin(r), math.cos(r)
+    ring = list(p.exterior.coords)[:-1]
+    ccw = p.exterior.is_ccw
+    out = []
+    for k, a in enumerate(ring):
+        c = ring[(k + 1) % len(ring)]
+        dx, dy = c[0] - a[0], c[1] - a[1]
+        ln = math.hypot(dx, dy)
+        if ln <= depth + 0.1:
+            continue
+        nx, ny = (dy / ln, -dx / ln) if ccw else (-dy / ln, dx / ln)
+        if abs(nx * px + ny * py) > 0.95:
+            continue
+        out.append((a, c, nx, ny))
+    return out
+
+
+def _strip(a, c, nx, ny, r=SIDE_R, trim=0.01):
+    """벽(a→c)을 바깥 법선으로 r 만큼 민 띠. 벽 양 끝을 trim 씩 줄인다: 띠 옆변이 다른 동의 변과 한 줄에 놓이면(같은 격자 배치)
+    겹침 폭이 0 인데도 부동소수 오차로 얇은 조각이 생겨 '마주 봄'으로 잘못 잡히기 때문."""
+    ln = math.dist(a, c)
+    ux, uy = (c[0] - a[0]) / ln, (c[1] - a[1]) / ln
+    a, c = (a[0] + ux * trim, a[1] + uy * trim), (c[0] - ux * trim, c[1] - uy * trim)
+    return Polygon([a, c, (c[0] + nx * r, c[1] + ny * r), (a[0] + nx * r, a[1] + ny * r)])
+
+
+def window_gaps(polys: list, angs: list, depth: float = SLAB_DEPTH) -> list:
+    """옆 창 벽마다 그 벽에서 직각방향(바깥 법선)으로 마주 보는 다른 동까지의 거리: [(i, j, 거리)].
+    벽을 법선 방향으로 민 띠에 걸리는 동의 부분까지 잰다(시행령 제86조 제3항 제2호 가목의 '직각방향')."""
+    if len(polys) < 2:
+        return []
+    tree = shapely.STRtree(np.array(polys, dtype=object))
+    out = []
+    for i, (p, ang) in enumerate(zip(polys, angs)):
+        for a, c, nx, ny in side_windows(p, ang, depth):
+            strip, wall = _strip(a, c, nx, ny), LineString([a, c])
+            for j in tree.query(strip, predicate="intersects"):
+                if j == i:
+                    continue
+                part = strip.intersection(polys[j])
+                if part.area >= 0.01:  # 꼭짓점·변만 닿는 것(면적 0)은 마주 보는 것으로 보지 않는다. 조금이라도 앞에 걸치면 본다
+                    out.append((i, int(j), wall.distance(part)))
+    return out
+
+
+def window_edge(p: Polygon, ang: float, ext, depth: float = SLAB_DEPTH) -> float:
+    """옆 창 벽에서 직각방향으로 인접대지경계선(ext 밖)까지의 가장 짧은 거리. 옆 창 벽이 없으면 inf."""
+    best = math.inf
+    for a, c, nx, ny in side_windows(p, ang, depth):
+        out = _strip(a, c, nx, ny).difference(ext)
+        if not out.is_empty:
+            best = min(best, LineString([a, c]).distance(out))
+    return best
+
+
+def row_gap(tmpl: Polygon, depth: float, need: float, side_gap: float) -> float:
+    """pack 의 옆 동 간격: 같은 줄에 나란히 놓인 같은 동끼리 옆 창 벽 앞 거리가 need(인동거리) 이상이 되는 가장 작은 간격.
+    옆 창 벽이 없으면(일자형) side_gap 그대로. 0.5m 단위로 올린다."""
+    walls = side_windows(tmpl, 0, depth)
+    if need <= 0 or not walls:
+        return side_gap
+    length = tmpl.bounds[2] - tmpl.bounds[0]
+
+    def short(g):
+        for off in (length + g, -(length + g)):
+            q = affinity.translate(tmpl, off, 0)
+            for a, c, nx, ny in walls:
+                part = _strip(a, c, nx, ny).intersection(q)
+                if part.area >= 0.01 and LineString([a, c]).distance(part) < need - 1e-6:
+                    return True
+        return False
+
+    lo, hi = side_gap, side_gap + need + length
+    if not short(lo):
+        return lo
+    for _ in range(30):
+        mid = (lo + hi) / 2
+        if short(mid):
+            lo = mid
+        else:
+            hi = mid
+    return math.ceil(hi * 2) / 2
+
+
 def split_mix(total: int, mix: list) -> list:
     """세대수를 비율대로 나눈다(최대 나머지 방식). 합계가 total 과 같다."""
     raw = [total * m["ratio"] / 100 for m in mix]
@@ -94,9 +197,8 @@ def parking(kind: str, mix: list, gfa: float, rule: dict = SPECIAL_CITY) -> int:
     """법정 최소 주차대수.
     공동주택: 전용면적 합계를 면적당 대수(85㎡ 이하 a85, 초과 a_over ㎡당 1대)로 나눈 값과
     세대당 최소(60㎡ 초과 unit, 이하 unit_small) 중 큰 값. 조례의 설치기준 강화 배율(f, f_small)을 곱한다.
-    오피스텔: 시설면적 150㎡당 1대(주차장법 시행령 별표1)."""
-    if kind == "officetel":
-        return math.ceil(gfa / 150)
+    오피스텔도 같다(M2-47): 주차장법 시행령 별표1 제5호가 '업무시설 중 오피스텔'을 공동주택과 함께 규정 제27조 제1항으로 산정하게 하고,
+    전용면적은 공동주택 방식으로 잰다. 업무시설 일반의 시설면적 150㎡당 1대(제2호)에서는 오피스텔이 빠져 있다. gfa 는 쓰지 않는다."""
     f = lambda m: rule["f_small"] if m["area"] <= 60 else rule["f"]  # noqa: E731
     by_area = sum(m["count"] * m["area"] / (rule["a85"] if m["area"] <= 85 else rule["a_over"]) * f(m) for m in mix)
     by_unit = sum(m["count"] * (rule["unit_small"] if m["area"] <= 60 else rule["unit"]) * f(m) for m in mix)
@@ -433,10 +535,36 @@ def plan(req: dict) -> dict:
         np.minimum.at(gap, i, shapely.distance(arr[i], arr[j]))
         return [int(g / (s["spacing_ratio"] * s["floor_height"]) + 1e-9) if np.isfinite(g) else 10 ** 6 for g in gap]
 
+    def window_caps(polys, angs, depth, lv, kind):
+        """옆 창 벽(L·T·Y 날개 등)이 허용하는 동마다의 최고 층수(M2-47).
+        인동간격: 옆 창 벽에서 직각방향으로 마주 보는 동까지 거리 ≥ 계수 × 두 동 중 높은 쪽 높이(법제처 해석례 19-0609: 양쪽 높이 기준)
+        → 두 동 모두 거리 ÷ (계수 × 층고) 층 이하. 채광사선: 옆 창 벽에서 인접대지경계선까지 거리 × (2 또는 4) ≥ 높이."""
+        caps = [10 ** 6] * len(polys)
+        if s["spacing_ratio"] > 0:
+            for i, j, d in window_gaps(polys, angs, depth):
+                c = int(d / (s["spacing_ratio"] * s["floor_height"]) + 1e-9)
+                caps[i], caps[j] = min(caps[i], c), min(caps[j], c)
+        if light_div and kind != "officetel":
+            for i, (p, ang, l) in enumerate(zip(polys, angs, lv)):
+                d = window_edge(p, ang, ext_half, depth)
+                if math.isfinite(d):
+                    caps[i] = min(caps[i], max(0, int((d * light_div - round(l[2] * 2) / 2) / s["floor_height"] + 1e-9)))
+        return caps
+
     cache = {}
     if req.get("layout"):
         return evaluate(req["layout"], s, site, gross_area, site_area, base, avg_area, max_gfa, buildable, spacing_caps, req.get("neighbors") or [],
-                        level, terrain_metrics, site_g if terrain else 0.0)
+                        level, terrain_metrics, site_g if terrain else 0.0, window_caps)
+    # 용도지역 건축제한(M2-47): '추천'은 법이 허용하는 것만 만든다. 건물종류를 직접 고르면 계산하고 앱 법규 검토가 경고한다
+    # (지구단위계획구역은 건축제한을 완화할 수 있어서 막지 않는다).
+    use = ZONE_USE.get(zone)
+    if use and s["kind"] == "auto":
+        if use == "none":
+            return {"status": "needs_check", "results": [],
+                    "reason": f"{zone}에는 공동주택(아파트·연립·다세대)을 지을 수 없습니다(국토계획법 시행령 제71조·별표). 건물종류를 직접 고르면 계산은 합니다."}
+        # 아파트 = 주택으로 쓰는 층 5개 이상(건축법 시행령 별표1) → 아파트가 안 되면 4층 이하. 녹지·관리지역도 4층 이하.
+        # 다세대는 동당 660㎡ 이하라 층을 낮춰야 들어가는 동이 많아 1층부터 본다(660㎡ 넘는 연립주택은 아직 결과 종류에 없다)
+        s = {**s, "max_floors": min(s["max_floors"], 4), "min_floors": 1}
     cands = []
     # '추천'(건물종류 auto)이면 고르지 않은 판상·타워형도 층당 4세대로 함께 시도해 안을 다양하게 한다(원본도 다른 형태를 섞는다).
     # 복도식은 소형 세대용이라 사용자가 고른 경우에만 쓴다.
@@ -448,6 +576,7 @@ def plan(req: dict) -> dict:
         tmpl = Polygon(t["coords"]).buffer(0) if "coords" in t else footprint(t["shape"], avg_area, upf)
         fp_one = tmpl.area
         depth = tmpl.bounds[3] - tmpl.bounds[1]
+        wdepth = CORRIDOR_DEPTH if t["shape"].startswith("corridor") else SLAB_DEPTH  # 이보다 긴 옆 벽은 창이 난다고 본다
         for floors in range(s["max_floors"], s["min_floors"] - 1, -1):
             kind = kind_for(s["kind"], floors, fp_one * floors)
             if not kind:
@@ -456,9 +585,11 @@ def plan(req: dict) -> dict:
             top = min(4, int(660 // fp_one)) if kind == "multi_family" else s["max_floors"]
             # 인동거리가 0인 지역(일반·중심상업)도 앞뒤 동이 붙지 않게 옆 동 간격만큼은 띄운다.
             pitch = depth + max(s["spacing_ratio"] * floors * s["floor_height"], s["side_gap"])
+            # 옆 창 벽이 있는 동타입은 같은 줄 옆 동과의 간격도 인동거리만큼 띄운다(M2-47)
+            gap = row_gap(tmpl, wdepth, s["spacing_ratio"] * floors * s["floor_height"], s["side_gap"])
             for ang in ANGLES:
                 # 경사대지면 대지 평균 지반고 기준으로 놓아 보고(동마다는 아래 tcap 에서 다시 본다)
-                slabs = pack(buildable(floors, ang, kind, *site_dz)[0], ang, tmpl, pitch, s["side_gap"])
+                slabs = pack(buildable(floors, ang, kind, *site_dz)[0], ang, tmpl, pitch, gap)
                 k = min(len(slabs), int(max_gfa // (fp_one * floors)), int(max_fp // fp_one))
                 if k == 0:
                     continue
@@ -482,6 +613,17 @@ def plan(req: dict) -> dict:
                     start = [floors] * k
                     caps = [min(sc, max(f for f in range(floors, top + 1) if buildable(f, ang, kind)[1].contains(b)))
                             for b, sc in zip(slabs, spacing_caps(slabs, ang))]
+                # 옆 창 벽 방향의 인동간격·채광사선(M2-47): 다른 줄의 동·대지 경계를 향한 옆 창 때문에 층을 낮추고,
+                # 최저층수(아파트는 5층) 아래로 내려가야 하는 동은 뺀다
+                wc = window_caps(slabs, [ang] * k, wdepth, lv, kind)
+                if min(wc) < 10 ** 6:
+                    caps = [min(c, w) for c, w in zip(caps, wc)]
+                    lo = max(s["min_floors"], 5 if kind == "apartment" else 1)
+                    keep = [i for i in range(k) if caps[i] >= lo]
+                    slabs, lv, caps, k = [slabs[i] for i in keep], [lv[i] for i in keep], [caps[i] for i in keep], len(keep)
+                    start = [min(start[i], c) for i, c in zip(keep, caps)]
+                    if k == 0:
+                        continue
                 raised, gfa = list(start), fp_one * sum(start)
                 grew = True
                 while grew:
@@ -558,7 +700,7 @@ def long_axis(p: Polygon) -> int:
 
 
 def evaluate(layout, s, site, gross_area, site_area, base, avg_area, max_gfa, buildable, spacing_caps, neighbors,
-             level=lambda c: (0.0, 0.0, 0.0, 0.0), terrain_metrics=lambda lv: {}, base0=0.0) -> dict:
+             level=lambda c: (0.0, 0.0, 0.0, 0.0), terrain_metrics=lambda lv: {}, base0=0.0, window_caps=None) -> dict:
     """사용자 배치안(CAD 에서 불러온 동 외곽선·층수)을 배치를 바꾸지 않고 평가한다.
     동마다 대지안의 공지·배치제한영역, 정북일조·채광사선(장축 기준), 인동거리를 보고, 전체로 용적률·건폐율·최고층수 한도를 본다.
     동마다 층당 세대수(units)를 주면 그 값을 쓴다(AI 결과의 층수만 고친 경우).
@@ -580,6 +722,11 @@ def evaluate(layout, s, site, gross_area, site_area, base, avg_area, max_gfa, bu
         cap = spacing_caps(polys, ang)[i - 1]
         if f > cap:
             checks.append(f"{i}동: 인동거리 기준으로는 {cap}층까지")
+    if window_caps:
+        # 옆 창 벽(동 깊이 11m 보다 긴 옆 벽에 창이 난다고 본다, M2-47)
+        for i, (f, c) in enumerate(zip(fl, window_caps(polys, [long_axis(p) for p in polys], SLAB_DEPTH, lv, kind)), 1):
+            if f > c:
+                checks.append(f"{i}동: 옆으로 난 창(긴 옆 벽) 방향 인동간격·채광사선 기준으로는 {c}층까지")
     far, bcr = gfa / site_area * 100, fp / site_area * 100
     if far > s["far"] + 1e-6:
         checks.append(f"용적률 {far:.1f}%가 한도 {s['far']}%를 넘음")

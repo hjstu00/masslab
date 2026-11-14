@@ -1,4 +1,4 @@
-import { spacingOrdinance } from "./law";
+import { spacingOrdinance, ZONE_USE } from "./law";
 import ORD from "./ordinances.json";
 import type { Settings } from "./types";
 
@@ -62,16 +62,26 @@ export const ZONES: Record<string, { bcr: number; far: number }> = {
   보전녹지지역: { bcr: 20, far: 80 },
   생산녹지지역: { bcr: 20, far: 100 },
   자연녹지지역: { bcr: 20, far: 100 },
+  // 관리·농림·자연환경보전지역(M2-47, 시행령 제84조 제1항 제17~21호·제85조 제1항 제17~21호, 2026. 9. 18 시행 원문 확인)
+  보전관리지역: { bcr: 20, far: 80 },
+  생산관리지역: { bcr: 20, far: 80 },
+  계획관리지역: { bcr: 40, far: 100 },
+  농림지역: { bcr: 20, far: 80 },
+  자연환경보전지역: { bcr: 20, far: 80 },
 };
+
+/** 아파트(5개 층 이상)가 안 되는 지역: 4층 이하 */
+export const zoneMaxFloors = (zone: string) => (ZONE_USE[zone] && ZONE_USE[zone].housing !== "mixed" && ZONE_USE[zone].housing !== "ordinance" ? 4 : undefined);
 
 export function defaultSettings(zone: string, address = ""): Settings {
   const z = ZONES[zone] ?? ZONES["제2종일반주거지역"];
   const o = ordinanceLimit(address, zone);
+  const cap = zoneMaxFloors(zone);
   return {
     bcr: o?.bcr ?? z.bcr,
     far: o?.far ?? z.far,
-    minFloors: 5,
-    maxFloors: 25,
+    minFloors: cap ? 1 : 5,
+    maxFloors: cap ?? 25,
     floorHeight: 2.8,
     setback: 3,
     // 일반·중심상업지역은 일조·인동간격 규정 적용 제외(건축법 제61조, 해설 자료 기준. 원문 확인 필요).

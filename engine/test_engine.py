@@ -237,6 +237,82 @@ def test_from_app_rejects_bad_input():
         raise AssertionError(f"통과하면 안 되는 입력: {bad}")
 
 
+def _side_walls(p, ang, depth=11.0):
+    """검사용(엔진과 따로 구현): 장축 앞뒤가 아닌, 동 깊이보다 긴 벽 = 옆 창 벽. [(벽 선, 바깥 법선)]"""
+    from shapely.geometry import LineString
+    r = math.radians(ang)
+    px, py = -math.sin(r), math.cos(r)
+    ring = list(p.exterior.coords)[:-1]
+    out = []
+    for k, a in enumerate(ring):
+        c = ring[(k + 1) % len(ring)]
+        dx, dy = c[0] - a[0], c[1] - a[1]
+        ln = math.hypot(dx, dy)
+        n = (dy / ln, -dx / ln) if p.exterior.is_ccw else (-dy / ln, dx / ln)
+        if ln > depth + 0.1 and abs(n[0] * px + n[1] * py) <= 0.95:
+            out.append((LineString([a, c]), n))
+    return out
+
+
+def test_side_windows_keep_spacing_and_daylight():
+    """M2-47: L·T·Y 처럼 옆으로 창이 나는 동은 그 방향에도 인동간격(계수 × 높은 동 높이)과 채광사선(경계까지 H/2)을 지킨다
+    (건축법 시행령 제86조 제3항 제1호·제2호 가목). 2026-11-14 측정에서 L형 9.0m < 25.2m 등 미달이 나왔던 경우."""
+    site_ring = [[0, 0], [220, 0], [220, 160], [0, 160]]
+    site = Polygon(site_ring)
+    for ratio in (0.5, 0.8):
+        for shape, upf in (("slab_L", 4), ("tower_T", 6), ("tower_Y", 6)):
+            st = {**SETTINGS, "spacing_ratio": ratio, "kind": "apartment", "shapes": [{"shape": shape, "units_per_floor": upf}]}
+            out = plan({"site": site_ring, "zone": "제3종일반주거지역", "settings": st})
+            assert out["status"] == "done" and out["results"], (shape, ratio, out.get("reason"))
+            for r in out["results"]:
+                polys = [Polygon(b["coords"]) for b in r["buildings"]]
+                hs = [b["floors"] * 2.8 for b in r["buildings"]]
+                for i, p in enumerate(polys):
+                    for wall, (nx, ny) in _side_walls(p, r["angle"]):
+                        a, c = wall.coords
+                        # 벽 끝을 5cm 씩 줄인다(엔진은 1cm): 결과 좌표의 mm 반올림으로 생기는, 한 줄에 놓인 변의 얇은 조각을 빼려고
+                        ln = math.dist(a, c)
+                        ux, uy = (c[0] - a[0]) / ln * 0.05, (c[1] - a[1]) / ln * 0.05
+                        a, c = (a[0] + ux, a[1] + uy), (c[0] - ux, c[1] - uy)
+                        strip = Polygon([a, c, (c[0] + nx * 500, c[1] + ny * 500), (a[0] + nx * 500, a[1] + ny * 500)])
+                        for j, q in enumerate(polys):
+                            part = strip.intersection(q)
+                            if j != i and part.area >= 0.05:  # 엔진(0.01㎡)보다 크게: 결과 좌표의 mm 반올림에 흔들리지 않게
+                                need = ratio * max(hs[i], hs[j])
+                                assert wall.distance(part) >= need - 1e-2, (shape, ratio, r["idx"], i + 1, j + 1, wall.distance(part), need)
+                        edge = strip.difference(site)
+                        assert edge.is_empty or wall.distance(edge) >= hs[i] / 2 - 1e-2, (shape, "채광", r["idx"], i + 1, wall.distance(edge), hs[i] / 2)
+    # 일자형은 옆 창 벽이 없어 예전과 같다
+    assert not _side_walls(footprint("slab_I", 71.5, 4), 0)
+    # 사용자 배치안 평가: L형 두 동을 옆으로 9m 붙이면 경고
+    L = footprint("slab_L", 71.5, 4)
+    w = L.bounds[2] - L.bounds[0]
+    lay = [{"coords": [[x + 90, y + 30] for x, y in L.exterior.coords[:-1]], "floors": 18},
+           {"coords": [[x + 90 - w - 9, y + 30] for x, y in L.exterior.coords[:-1]], "floors": 18}]
+    ev = plan({"site": site_ring, "zone": "제3종일반주거지역", "settings": {**SETTINGS, "spacing_ratio": 0.5}, "layout": lay})
+    # 가로·세로가 비슷한 ㄱ자는 장축을 세로로 볼 수 있어, 같은 미달이 '인동거리'(앞뒤) 또는 '옆으로 난 창' 경고로 나온다
+    checks = ev["results"][0]["metrics"]["checks"]
+    assert all(any(c.startswith(f"{i}동") and ("인동" in c or "옆으로 난 창" in c) for c in checks) for i in (1, 2)), checks
+
+
+def test_zone_use_limits():
+    """M2-47: 국토계획법 시행령 별표 2~22. '추천'은 1종일반주거·녹지·관리지역에서 4층 이하(다세대)만, 공동주택 불가 지역은 확인필요.
+    2026-11-14 검토 때 1종일반주거에서 22층, 자연녹지에서 12층 아파트가 나왔던 경우."""
+    for zone in ("제1종일반주거지역", "자연녹지지역", "계획관리지역", "제1종전용주거지역"):
+        out = plan({"site": SITE, "zone": zone, "settings": {**SETTINGS, "bcr": 20, "far": 100}})
+        assert out["status"] == "done" and out["results"], (zone, out.get("reason"))
+        assert all(r["floors"] <= 4 and r["building_type"] == "multi_family" for r in out["results"]), \
+            (zone, [(r["building_type"], r["floors"]) for r in out["results"]])
+    out = plan({"site": SITE, "zone": "일반공업지역", "settings": SETTINGS})
+    assert out["status"] == "needs_check" and "공동주택" in out["reason"], out
+    # 건물종류를 직접 고르면 계산한다(지구단위계획 완화 등은 앱 법규 검토가 경고)
+    out = plan({"site": SITE, "zone": "제1종일반주거지역", "settings": {**SETTINGS, "kind": "apartment"}})
+    assert out["status"] == "done" and max(r["floors"] for r in out["results"]) > 4
+    # 제한 없는 지역은 그대로
+    out = plan({"site": SITE, "zone": "제3종일반주거지역", "settings": SETTINGS})
+    assert max(r["floors"] for r in out["results"]) > 4
+
+
 def test_parking_rules():
     # 기대값은 규정 제27조·조례 원문 수치로 손계산(84㎡ 100세대 = 전용 8,400㎡, 59㎡ 100세대 = 5,900㎡)
     big, small = [{"area": 84, "count": 100}], [{"area": 59, "count": 100}]
@@ -247,7 +323,9 @@ def test_parking_rules():
     assert parking("apartment", big, 0, rule(a85=80, a_over=65, unit=1.2, unit_small=1.05)) == 120  # 경산
     assert parking("apartment", small, 0, rule(a85=95, a_over=75, f=1.2, f_small=1.5)) == 105  # 정읍: 0.7 × 1.5 × 100
     assert parking("apartment", [{"area": 120, "count": 10}], 0, rule(a85=85, a_over=70 / 1.2, unit=1.2, unit_small=1)) == 21  # 구리: 1200/70×1.2=20.6
-    assert parking("officetel", big, 1500) == 10
+    # 오피스텔: 주차장법 시행령 별표1 제5호 → 공동주택과 같은 규정 제27조 산정(예전 시설면적 150㎡당 1대 = 10대는 업무시설 일반 기준)
+    assert parking("officetel", big, 1500) == 112
+    assert parking("officetel", [{"area": 30, "count": 720}], 37260) == 504  # 2026-11-14 검토: 30㎡ 720실, 예전 249대
     snap = {"local": SITE, "zone": "제2종일반주거지역", "settings": {
         "bcr": 60, "far": 250, "minFloors": 5, "maxFloors": 25, "floorHeight": 2.8, "setback": 3, "spacingRatio": 0.8, "sideGap": 8,
         "northSunlight": True, "buildingKind": "apartment", "shapes": [{"shape": "slab_I", "unitsPerFloor": 4}], "unitMix": [{"area": 59, "ratio": 100}]}}
@@ -476,6 +554,8 @@ if __name__ == "__main__":
     test_per_building_floors_follow_north_rule()
     test_sunlight()
     test_from_app_rejects_bad_input()
+    test_side_windows_keep_spacing_and_daylight()
+    test_zone_use_limits()
     test_parking_rules()
     test_sunlight_matches_reference()
     test_open_space_moves_boundary()
