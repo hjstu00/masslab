@@ -30,7 +30,7 @@ export async function signIn(email: string, password: string) {
 // DB 시간 제한(statement timeout)에 걸려 500 이 났다(2026-11-03 전체 테스트). 대지를 저장하는 곳은 모두 getProject 로 받은 전체 자료를 쓴다.
 const projectCols = (heavy: boolean) => `id,no,type,status,name,memo,info,favorite,deleted_at,created_at,updated_at,
   sites(pnus,address,zone,ring,local,area_m2,roads,restricted,open_spaces,keywords,terrain${heavy ? ",neighbors,ground" : ""}),
-  design_settings(bcr,far,min_floors,max_floors,floor_height_m,site_setback_m,building_spacing,side_gap_m,cost_per_m2_manwon,custom_plan,north_sunlight,sunlight_south,building_kind),
+  design_settings(bcr,far,min_floors,max_floors,floor_height_m,site_setback_m,building_spacing,side_gap_m,cost_per_m2_manwon,custom_plan,north_sunlight,sunlight_south,building_kind,layout_kit),
   building_types(shape,units_per_floor), unit_mixes(area_m2,ratio),
   runs(status,error,started_at,finished_at,created_at,
     results(id,idx,building_type,shape,far,bcr,far_gfa_m2,footprint_m2,households,building_count,max_floors,max_height_m,layout,metrics))`;
@@ -47,6 +47,7 @@ function toProject(p: Row): Project {
     bcr: Number(d.bcr), far: Number(d.far), minFloors: d.min_floors, maxFloors: d.max_floors,
     floorHeight: Number(d.floor_height_m), setback: Number(d.site_setback_m), spacingRatio: Number(d.building_spacing),
     sideGap: Number(d.side_gap_m), costPerM2: Number(d.cost_per_m2_manwon), customPlans: Array.isArray(d.custom_plan) ? d.custom_plan : d.custom_plan ? [d.custom_plan] : [], northSunlight: d.north_sunlight, sunlightSouth: !!d.sunlight_south, buildingKind: d.building_kind,
+    layoutKit: d.layout_kit?.strategies?.length ? d.layout_kit : null,
     shapes: (p.building_types ?? []).map((t: Row) => ({ shape: t.shape, unitsPerFloor: t.units_per_floor })),
     unitMix: (p.unit_mixes ?? []).map((m: Row) => ({ area: Number(m.area_m2), ratio: Number(m.ratio) })).sort((a: { area: number }, b: { area: number }) => a.area - b.area),
   } : null;
@@ -140,7 +141,7 @@ const settingsArgs = (s: Settings) => ({
   p_settings: {
     bcr: s.bcr, far: s.far, min_floors: s.minFloors, max_floors: s.maxFloors, floor_height_m: s.floorHeight,
     site_setback_m: s.setback, building_spacing: s.spacingRatio, side_gap_m: s.sideGap, cost_per_m2_manwon: s.costPerM2, custom_plan: s.customPlans.length ? s.customPlans : null, north_sunlight: s.northSunlight, sunlight_south: s.sunlightSouth,
-    building_kind: s.buildingKind,
+    building_kind: s.buildingKind, layout_kit: s.layoutKit?.strategies.length ? s.layoutKit : null,
   },
   p_shapes: s.shapes.map((t) => ({ shape: t.shape, units_per_floor: t.unitsPerFloor })),
   p_mix: s.unitMix.map((m) => ({ area_m2: m.area, ratio: m.ratio })),

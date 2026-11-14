@@ -95,5 +95,6 @@ export function defaultSettings(zone: string, address = ""): Settings {
     sunlightSouth: false,
     customPlans: [],
     unitMix: [{ area: 59, ratio: 50 }, { area: 84, ratio: 50 }],
+    layoutKit: null,
   };
 }

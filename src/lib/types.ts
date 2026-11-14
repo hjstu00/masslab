@@ -1,3 +1,4 @@
+import type { LayoutRank, LayoutRules } from "./layoutkit";
 export type ProjectType = "AI" | "DESIGNER" | "PLANNING";
 export type ProjectStatus = "draft" | "analyzing" | "done" | "needs_check" | "failed";
 
@@ -44,7 +45,11 @@ export type Settings = {
   sunlightSouth: boolean; // 정남방향 기준(정비구역 등, 건축법 제61조 제3항). northSunlight 가 켜져 있을 때만 쓴다
   customPlans: CustomPlan[]; // 나의 동평면(CAD·자료함·디자인키트, 최대 MAX_CUSTOM 개). 기본 동타입과 함께 하나씩 배치해 본다
   unitMix: { area: number; ratio: number }[]; // 비율 합계 100
+  // 배치 키트에서 고른 전략(규칙째 저장)과 조망 대상 변 번호(M2-48). 없으면 null(기본 계산만)
+  layoutKit: LayoutKitPick | null;
 };
+export type StoredStrategy = { id: string; name: string; firm: string; rules: LayoutRules; rank: LayoutRank };
+export type LayoutKitPick = { strategies: StoredStrategy[]; viewEdges: number[] };
 
 export type Building = { coords: [number, number][]; floors: number; shape?: Shape; ground?: number }; // ground: 경사대지의 동 지반고(m)
 
@@ -69,6 +74,9 @@ export type Metrics = {
   sun_avg_h?: number; // 동지 08~16시 평균 일조시간(M2-5 부터)
   sun_lt2_pct?: number; // 09~15시 연속 2시간 미만 세대 비율(%)
   view_avg?: number; // 평균 조망 점수(0~100, M2-8 부터)
+  strategy?: { id: string; name: string; firm: string }; // 배치 키트 전략으로 만든 안(M2-48)
+  strategy_notes?: string[]; // 조망 변이 없어 대체값을 쓴 이유 등
+  view_target_pct?: number; // 조망 세대 비율(%): 조망 대상 변을 고른 경우
 };
 
 export type Result = {

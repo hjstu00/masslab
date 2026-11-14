@@ -81,6 +81,15 @@ def main():
         st, _ = save(a, [{"shape": "slab_L", "units_per_floor": 4}, {"shape": "없는 동타입", "units_per_floor": 4}], [{"area_m2": 59, "ratio": 100}])
         assert st >= 400 and shapes() == ["slab_I", "tower_Y"] and mixes() == [{"area_m2": 84, "ratio": 100}], \
             f"중간에 실패했는데 일부만 바뀌었다: {st} {shapes()} {mixes()}"
+        # 배치 키트 선택(0018, M2-48): save_settings 가 layout_kit 을 저장하고, 객체가 아니면 거절한다
+        lk = {"strategies": [{"id": "da-south", "name": "100% 정남향", "firm": "디에이", "rules": {"fewest": True, "angles": "south"}, "rank": "far"}], "viewEdges": [2]}
+        st, _ = call("POST", "/rest/v1/rpc/save_settings", {"p_project": pid, "p_settings": {**kv, "layout_kit": lk},
+                                                            "p_shapes": [{"shape": "slab_I", "units_per_floor": 4}], "p_mix": [{"area_m2": 84, "ratio": 100}]}, a)
+        kit_row = lambda: call("GET", f"/rest/v1/design_settings?select=layout_kit&project_id=eq.{pid}", key=SECRET, token=None)[1]  # noqa: E731
+        assert st in (200, 204) and kit_row() == [{"layout_kit": lk}], (st, kit_row())
+        st, _ = call("POST", "/rest/v1/rpc/save_settings", {"p_project": pid, "p_settings": {**kv, "layout_kit": [1, 2]},
+                                                            "p_shapes": [{"shape": "slab_I", "units_per_floor": 4}], "p_mix": [{"area_m2": 84, "ratio": 100}]}, a)
+        assert st >= 400 and kit_row() == [{"layout_kit": lk}], f"배열 layout_kit 이 저장됐다: {st} {kit_row()}"
 
         snap ={"local": SQUARE, "zone": "제2종일반주거지역", "settings": SETTINGS}
         st, _ = call("POST", "/rest/v1/runs", {"project_id": pid, "settings_snapshot": snap}, b)
