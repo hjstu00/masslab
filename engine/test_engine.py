@@ -254,6 +254,28 @@ def _side_walls(p, ang, depth=11.0):
     return out
 
 
+def _assert_side_windows(r, ratio, site, fh=2.8):
+    """검사용: 옆 창 벽 앞 동까지 ≥ 계수 × 높은 동 높이, 경계까지 ≥ H/2(채광사선, 도로 없는 대지)."""
+    polys = [Polygon(b["coords"]) for b in r["buildings"]]
+    hs = [b["floors"] * fh for b in r["buildings"]]
+    angs = [r["angle"]] * len(polys) if r.get("angle") is not None else [None] * len(polys)
+    for i, p in enumerate(polys):
+        for wall, (nx, ny) in _side_walls(p, angs[i] if angs[i] is not None else 0):
+            a, c = wall.coords
+            # 벽 끝을 5cm 씩 줄인다(엔진은 1cm): 결과 좌표의 mm 반올림으로 생기는, 한 줄에 놓인 변의 얇은 조각을 빼려고
+            ln = math.dist(a, c)
+            ux, uy = (c[0] - a[0]) / ln * 0.05, (c[1] - a[1]) / ln * 0.05
+            a, c = (a[0] + ux, a[1] + uy), (c[0] - ux, c[1] - uy)
+            strip = Polygon([a, c, (c[0] + nx * 500, c[1] + ny * 500), (a[0] + nx * 500, a[1] + ny * 500)])
+            for j, q in enumerate(polys):
+                part = strip.intersection(q)
+                if j != i and part.area >= 0.05:  # 엔진(0.01㎡)보다 크게: 결과 좌표의 mm 반올림에 흔들리지 않게
+                    need = ratio * max(hs[i], hs[j])
+                    assert wall.distance(part) >= need - 1e-2, (r["idx"], r["metrics"].get("strategy"), i + 1, j + 1, wall.distance(part), need)
+            edge = strip.difference(site)
+            assert edge.is_empty or wall.distance(edge) >= hs[i] / 2 - 1e-2, ("채광", r["idx"], i + 1, wall.distance(edge), hs[i] / 2)
+
+
 def test_side_windows_keep_spacing_and_daylight():
     """M2-47: L·T·Y 처럼 옆으로 창이 나는 동은 그 방향에도 인동간격(계수 × 높은 동 높이)과 채광사선(경계까지 H/2)을 지킨다
     (건축법 시행령 제86조 제3항 제1호·제2호 가목). 2026-11-14 측정에서 L형 9.0m < 25.2m 등 미달이 나왔던 경우."""
@@ -265,23 +287,7 @@ def test_side_windows_keep_spacing_and_daylight():
             out = plan({"site": site_ring, "zone": "제3종일반주거지역", "settings": st})
             assert out["status"] == "done" and out["results"], (shape, ratio, out.get("reason"))
             for r in out["results"]:
-                polys = [Polygon(b["coords"]) for b in r["buildings"]]
-                hs = [b["floors"] * 2.8 for b in r["buildings"]]
-                for i, p in enumerate(polys):
-                    for wall, (nx, ny) in _side_walls(p, r["angle"]):
-                        a, c = wall.coords
-                        # 벽 끝을 5cm 씩 줄인다(엔진은 1cm): 결과 좌표의 mm 반올림으로 생기는, 한 줄에 놓인 변의 얇은 조각을 빼려고
-                        ln = math.dist(a, c)
-                        ux, uy = (c[0] - a[0]) / ln * 0.05, (c[1] - a[1]) / ln * 0.05
-                        a, c = (a[0] + ux, a[1] + uy), (c[0] - ux, c[1] - uy)
-                        strip = Polygon([a, c, (c[0] + nx * 500, c[1] + ny * 500), (a[0] + nx * 500, a[1] + ny * 500)])
-                        for j, q in enumerate(polys):
-                            part = strip.intersection(q)
-                            if j != i and part.area >= 0.05:  # 엔진(0.01㎡)보다 크게: 결과 좌표의 mm 반올림에 흔들리지 않게
-                                need = ratio * max(hs[i], hs[j])
-                                assert wall.distance(part) >= need - 1e-2, (shape, ratio, r["idx"], i + 1, j + 1, wall.distance(part), need)
-                        edge = strip.difference(site)
-                        assert edge.is_empty or wall.distance(edge) >= hs[i] / 2 - 1e-2, (shape, "채광", r["idx"], i + 1, wall.distance(edge), hs[i] / 2)
+                _assert_side_windows(r, ratio, site)
     # 일자형은 옆 창 벽이 없어 예전과 같다
     assert not _side_walls(footprint("slab_I", 71.5, 4), 0)
     # 사용자 배치안 평가: L형 두 동을 옆으로 9m 붙이면 경고
@@ -293,6 +299,106 @@ def test_side_windows_keep_spacing_and_daylight():
     # 가로·세로가 비슷한 ㄱ자는 장축을 세로로 볼 수 있어, 같은 미달이 '인동거리'(앞뒤) 또는 '옆으로 난 창' 경고로 나온다
     checks = ev["results"][0]["metrics"]["checks"]
     assert all(any(c.startswith(f"{i}동") and ("인동" in c or "옆으로 난 창" in c) for c in checks) for i in (1, 2)), checks
+
+
+# 배치 키트(M2-48) 시험용 전략: app/layoutkit/layoutkit_20261114.json 과 같은 규칙
+KIT = {
+    "haeahn-min-view": {"name": "최소 주동 + 조망 1열", "firm": "해안", "rules": {"fewest": True, "viewFirst": True, "angles": "south15"}, "rank": "view"},
+    "anu-min-park": {"name": "최소 주동 + 중앙공원", "firm": "ANU", "rules": {"fewest": True, "openCenter": 0.2, "bcrCap": 20, "angles": "south15"}, "rank": "open"},
+    "heerim-front-row": {"name": "전면 1열 조망", "firm": "희림", "rules": {"viewFirst": True, "angles": "view"}, "rank": "view"},
+    "da-south": {"name": "100% 정남향", "firm": "디에이", "rules": {"fewest": True, "angles": "south"}, "rank": "far"},
+    "junglim-wide": {"name": "동수 줄이고 동 간 거리 넓힘", "firm": "정림", "rules": {"fewest": True, "spacingScale": 1.3}, "rank": "count"},
+    "seoul-skyline": {"name": "경계부 저층 → 중앙 고층", "firm": "서울 신속통합기획", "rules": {"edgeLow": {"from": "view", "steps": [[30, 0.4], [80, 0.75]]}}, "rank": "far"},
+    "haeahn-axis": {"name": "통경축 30m + 열린 단지", "firm": "해안", "rules": {"axis": {"width": 30, "dir": "view"}, "edgeLow": {"from": "all", "steps": [[20, 0.6]]}}, "rank": "far"},
+}
+BIG = [[0, 0], [220, 0], [220, 160], [0, 160]]  # 변 0 남, 1 동, 2 북, 3 서
+
+
+def _kit(ids, view_edges=(2,)):
+    return {"strategies": [{"id": i, **KIT[i]} for i in ids], "view_edges": list(view_edges)}
+
+
+def _strat(out, sid):
+    return [r for r in out["results"] if (r["metrics"].get("strategy") or {}).get("id") == sid]
+
+
+def test_layout_strategies():
+    """M2-48 배치 키트: 전략 규칙대로 배치하고, 전략 결과도 법규를 지키며, 전략이 없으면 결과가 그대로다."""
+    from shapely import maximum_inscribed_circle
+    from shapely.geometry import LineString, Point
+    site = Polygon(BIG)
+    st = {**SETTINGS, "spacing_ratio": 0.5, "bcr": 50, "far": 250}
+    req = {"site": BIG, "zone": "제3종일반주거지역", "settings": st}
+    base_out = plan(req)
+    # 전략 없음(빈 키트)은 키트를 안 준 것과 같다
+    assert plan({**req, "settings": {**st, "layout_kit": {"strategies": [], "view_edges": []}}}) == base_out
+    out = plan({**req, "settings": {**st, "layout_kit": _kit(list(KIT))}})
+    assert out["status"] == "done" and len(out["results"]) <= 10
+    assert all("view_target_pct" in r["metrics"] for r in out["results"]), "조망 변이 있으면 모든 결과에 조망 세대 비율"
+    north = LineString([(220, 160), (0, 160)])
+    best = max(base_out["results"], key=lambda r: r["far"])
+    mean_d = lambda r: sum(Polygon(b["coords"]).distance(north) for b in r["buildings"]) / len(r["buildings"])  # noqa: E731
+    for sid in KIT:
+        rs = _strat(out, sid)
+        assert 1 <= len(rs) <= 2, (sid, len(rs))
+        for r in rs:
+            assert r["metrics"]["strategy"]["name"] == KIT[sid]["name"] and r["metrics"]["strategy"]["firm"] == KIT[sid]["firm"]
+            ratio = 0.5 * KIT[sid]["rules"].get("spacingScale", 1)
+            _assert_side_windows(r, ratio, site)
+            for b in r["buildings"]:  # 정북일조: 북쪽 경계까지 10m 이하 1.5m, 초과 H/2
+                h = b["floors"] * 2.8
+                assert 160 - Polygon(b["coords"]).bounds[3] >= (1.5 if h <= 10 else h / 2) - 1e-6, (sid, b["floors"])
+    # 조망 1열: 첫 줄을 조망 변(북) 쪽부터 놓아, 가장 가까운 동이 정북일조 한계(H/2)에 붙는다(줄을 남쪽부터 쌓으면 15m 쯤 남았다)
+    for r in _strat(out, "haeahn-min-view"):
+        near = min(r["buildings"], key=lambda b: Polygon(b["coords"]).distance(north))
+        assert Polygon(near["coords"]).distance(north) <= near["floors"] * 2.8 / 2 + 3, (r["angle"], Polygon(near["coords"]).distance(north))
+    assert min(mean_d(r) for r in _strat(out, "haeahn-min-view")) <= mean_d(best) + 1e-6
+    # 중앙공원: 내접원 중심의 원(대지 × 0.2) 안에 동이 없고 건폐율 20% 이하
+    base_area = site.buffer(-st["setback"], join_style="mitre")
+    c = Point(maximum_inscribed_circle(base_area).coords[0])
+    park = c.buffer(math.sqrt(0.2 * site.area / math.pi))
+    for r in _strat(out, "anu-min-park"):
+        assert r["bcr"] <= 20 + 1e-6 and not any(Polygon(b["coords"]).intersection(park).area > 0.01 for b in r["buildings"])
+    # 통경축(조망 변에 직각 = 남북, 폭 30m, 대지 중심)
+    axis = LineString([(site.centroid.x, -1000), (site.centroid.x, 1000)]).buffer(15, cap_style="flat")
+    for r in _strat(out, "haeahn-axis"):
+        assert not any(Polygon(b["coords"]).intersection(axis).area > 0.01 for b in r["buildings"])
+    # 경계부 저층: 조망 변 30m 안 ≤ 0.4 × 25 = 10층, 80m 안 ≤ 18층
+    for r in _strat(out, "seoul-skyline"):
+        for b in r["buildings"]:
+            d = Polygon(b["coords"]).distance(north)
+            assert b["floors"] <= (10 if d < 30 else 18 if d < 80 else 25), (d, b["floors"])
+    # 동수 줄이기: 기본 최고 용적률 안보다 동이 많지 않다
+    assert min(r["building_count"] for r in _strat(out, "junglim-wide")) <= best["building_count"]
+    # 조망 변 없이 조망 전략: 대체값으로 계산하고 메모를 남긴다
+    nov = plan({**req, "settings": {**st, "layout_kit": _kit(["heerim-front-row"], ())}})
+    rs = _strat(nov, "heerim-front-row")
+    assert rs and any("조망 변" in n for n in rs[0]["metrics"]["strategy_notes"])
+    # 범위 밖 변 번호는 버린다
+    assert plan({**req, "settings": {**st, "layout_kit": _kit(["haeahn-min-view"], (99,))}})["status"] == "done"
+    # 작은 대지: 마당 때문에 전략 안이 없어도 기본 결과는 나온다
+    small = plan({"site": [[0, 0], [40, 0], [40, 30], [0, 30]], "zone": "제3종일반주거지역",
+                  "settings": {**st, "min_floors": 1, "layout_kit": _kit(["anu-min-park"])}})
+    assert small["status"] == "done" and small["results"]
+    # 경사대지 + 나의 동평면과 함께
+    custom = {"shape": "custom", "coords": [[-15, -6], [15, -6], [15, 6], [-15, 6]], "units_per_floor": 4, "name": "시험 동평면"}
+    tr = plan({**req, "terrain": {"levels": [0, 0, 6, 6], "adj": None}, "settings": {**st, "custom": [custom], "layout_kit": _kit(["da-south"])}})
+    rs = _strat(tr, "da-south")
+    assert rs and all("ground" in b for b in rs[0]["buildings"])
+    # from_app 이 잘못된 키트를 거절한다
+    snap = {"local": BIG, "zone": "제3종일반주거지역", "settings": {
+        "bcr": 50, "far": 250, "minFloors": 5, "maxFloors": 25, "floorHeight": 2.8, "setback": 3, "spacingRatio": 0.5, "sideGap": 8,
+        "northSunlight": True, "buildingKind": "auto", "shapes": [{"shape": "slab_I", "unitsPerFloor": 4}], "unitMix": [{"area": 59, "ratio": 100}]}}
+    ok = {"strategies": [{"id": "x", "name": "n", "firm": "f", "rules": {"openCenter": 0.2}, "rank": "far"}], "viewEdges": [2]}
+    assert from_app({**snap, "settings": {**snap["settings"], "layoutKit": ok}})["settings"]["layout_kit"]["view_edges"] == [2]
+    for bad in ({**ok, "strategies": [{**ok["strategies"][0], "rules": {"teleport": True}}]},
+                {**ok, "strategies": [{**ok["strategies"][0], "rules": {"openCenter": 0.9}}]},
+                {**ok, "strategies": [{**ok["strategies"][0], "rank": "best"}]}):
+        try:
+            from_app({**snap, "settings": {**snap["settings"], "layoutKit": bad}})
+        except ValueError:
+            continue
+        raise AssertionError(bad)
 
 
 def test_zone_use_limits():
@@ -556,6 +662,7 @@ if __name__ == "__main__":
     test_from_app_rejects_bad_input()
     test_side_windows_keep_spacing_and_daylight()
     test_zone_use_limits()
+    test_layout_strategies()
     test_parking_rules()
     test_sunlight_matches_reference()
     test_open_space_moves_boundary()

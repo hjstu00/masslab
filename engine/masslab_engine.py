@@ -60,9 +60,10 @@ def footprint(shape: str, unit_area: float, n: int) -> Polygon:
                         for i, k in enumerate(arms)])
 
 
-def pack(area, angle, tmpl, pitch, gap):
+def pack(area, angle, tmpl, pitch, gap, from_top=False):
     """area 안에 tmpl 을 외접 사각형 기준 줄 간격 pitch, 옆 간격 gap 으로 채운다.
-    한 줄의 후보 위치(1m 간격)를 한꺼번에 검사한다. 줄에 하나라도 놓으면 다음 줄은 pitch 위, 못 놓으면 1m 위(좁은 띠도 채우도록)."""
+    한 줄의 후보 위치(1m 간격)를 한꺼번에 검사한다. 줄에 하나라도 놓으면 다음 줄은 pitch 위, 못 놓으면 1m 위(좁은 띠도 채우도록).
+    from_top: 장축에 직각인 +쪽(angle 0 이면 북쪽)부터 아래로 쌓는다(배치 키트 조망 1열, M2-48)."""
     if area.is_empty:
         return []
     c = area.centroid
@@ -74,19 +75,101 @@ def pack(area, angle, tmpl, pitch, gap):
     minx, miny, maxx, maxy = rot.bounds
     xs = np.arange(minx, maxx - length + 1e-9, 1.0)
     out = []
-    y = miny
-    while y + depth <= maxy and len(xs):
+    y = maxy - depth if from_top else miny
+    while (y >= miny if from_top else y + depth <= maxy) and len(xs):
         cand = shapely.polygons(ring[None] + np.stack([xs, np.full_like(xs, y)], 1)[:, None])
         nxt, placed = -math.inf, False
         for i in np.flatnonzero(shapely.contains(rot, cand)):
             if xs[i] >= nxt:
                 out.append(affinity.rotate(cand[i], angle, origin=c))
                 nxt, placed = xs[i] + length + gap, True
-        y += pitch if placed else 1.0
+        step = pitch if placed else 1.0
+        y += -step if from_top else step
     return out
 
 
 SIDE_R = 500.0  # 옆 창 벽 앞을 볼 거리(m)
+# 배치 키트(M2-48): 키트 규칙과 정렬 기준. 앱 src/lib/layoutkit.ts 의 검사와 같은 범위를 쓴다
+LAYOUT_ANGLES = ("south", "south15", "view", "all")
+LAYOUT_RANKS = ("far", "view", "open", "count")
+
+
+def layout_rules(r) -> dict:
+    """배치 키트 전략의 규칙을 검사해 돌려준다. 모르는 키·범위 밖 값은 ValueError."""
+    if not isinstance(r, dict):
+        raise ValueError("배치 키트 규칙이 올바르지 않습니다.")
+    out = {}
+    for k, v in r.items():
+        if k == "angles" and v in LAYOUT_ANGLES:
+            out[k] = v
+        elif k in ("fewest", "viewFirst") and isinstance(v, bool):
+            out[k] = v
+        elif k == "openCenter" and num(v, 0.05, 0.4):
+            out[k] = v
+        elif k == "axis" and isinstance(v, dict) and set(v) <= {"width", "dir"} and num(v.get("width"), 10, 60) and v.get("dir") in ("ns", "ew", "view"):
+            out[k] = {"width": v["width"], "dir": v["dir"]}
+        elif k == "edgeLow" and isinstance(v, dict) and set(v) <= {"from", "steps"} and v.get("from") in ("all", "view") \
+                and isinstance(v.get("steps"), list) and 1 <= len(v["steps"]) <= 4 \
+                and all(isinstance(x, list) and len(x) == 2 and num(x[0], 1, 300) and num(x[1], 0.1, 1) for x in v["steps"]):
+            out[k] = {"from": v["from"], "steps": sorted([list(x) for x in v["steps"]])}
+        elif k == "bcrCap" and num(v, 10, 60):
+            out[k] = v
+        elif k == "spacingScale" and num(v, 1, 2):
+            out[k] = v
+        else:
+            raise ValueError(f"배치 키트 규칙 {k} 의 값이 올바르지 않습니다.")
+    return out
+
+
+def view_target(buildings: list, upf: int, floor_height: float, d, base0: float = 0.0, neighbors: list = ()) -> float:
+    """조망 세대 비율(%, M2-48): 동마다 바깥 법선이 조망 방향 d 와 가장 가까운 벽(±60° 안)을 세대 창 벽으로 보고,
+    그 벽에서 d 방향으로 그은 직선이 창보다 높은 다른 동(주변 건물 포함)에 막히지 않은 세대의 비율.
+    shortcut: 조망 대상(한강 등)까지 거리와 대지 밖 지형은 보지 않는다. 창은 벽을 세대 수로 나눈 가운데에 하나."""
+    ea, eb, eh, eid = [], [], [], []
+    for j, nb in enumerate(neighbors):
+        ring = nb["coords"]
+        for k, a in enumerate(ring):
+            ea.append(a), eb.append(ring[(k + 1) % len(ring)]), eh.append(nb["height"]), eid.append(-1 - j)
+    cols, own, uc, z = [], [], [], []
+    total = 0
+    for i, b in enumerate(buildings):
+        ring = b["coords"]
+        z0 = b.get("ground", base0) - base0
+        ccw = Polygon(ring).exterior.is_ccw
+        best = None
+        for j, a in enumerate(ring):
+            c = ring[(j + 1) % len(ring)]
+            dx, dy = c[0] - a[0], c[1] - a[1]
+            ln = math.hypot(dx, dy)
+            ea.append(a), eb.append(c), eh.append(z0 + b["floors"] * floor_height), eid.append(i)
+            if ln < 3:
+                continue
+            nx, ny = (dy / ln, -dx / ln) if ccw else (-dy / ln, dx / ln)
+            dot = nx * d[0] + ny * d[1]
+            if best is None or dot > best[0]:
+                best = (dot, a, (dx, dy), nx, ny)
+        total += upf * b["floors"]
+        if best is None or best[0] < 0.5:
+            continue
+        _, a, (dx, dy), nx, ny = best
+        for k in range(upf):
+            f = (k + 0.5) / upf
+            cols.append((a[0] + dx * f + nx * 0.1, a[1] + dy * f + ny * 0.1)), own.append(i)
+            for fl in range(b["floors"]):
+                uc.append(len(cols) - 1), z.append(z0 + (fl + 0.5) * floor_height)
+    if not total or not cols:
+        return 0.0
+    P, OWN = np.array(cols), np.array(own)
+    A, B, H, ID = np.array(ea, float), np.array(eb, float), np.array(eh, float), np.array(eid)
+    E = B - A
+    AP = A[None] - P[:, None]
+    den = d[0] * E[:, 1] - d[1] * E[:, 0]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        sd = (AP[..., 0] * E[None, :, 1] - AP[..., 1] * E[None, :, 0]) / den[None]
+        u = (AP[..., 0] * d[1] - AP[..., 1] * d[0]) / den[None]
+        top = np.where((np.abs(den)[None] > 1e-12) & (sd > 0) & (u >= 0) & (u <= 1) & (OWN[:, None] != ID[None]), H[None], -np.inf).max(1)
+    clear = ~(top[np.array(uc)] > np.array(z))
+    return round(float(clear.sum()) / total * 100, 1)
 
 
 def side_windows(p: Polygon, ang: float, depth: float = SLAB_DEPTH) -> list:
@@ -390,6 +473,22 @@ def from_app(snapshot: dict) -> dict:
             raise ValueError("나의 동평면(외곽선 30~5,000㎡, 층당 세대수 1~16)을 확인하세요.")
         s["custom"].append({"shape": CUSTOM_IDS[i], "coords": ring, "units_per_floor": int(cp["unitsPerFloor"]),
                             "name": str(cp.get("name") or "나의 동평면")[:60]})
+    # 배치 키트(M2-48): 고른 전략(규칙째 저장)과 조망 대상 변 번호. 대지 변 수를 넘는 번호는 버린다
+    lk = app.get("layoutKit")
+    if lk is not None:
+        edges = lk.get("viewEdges", []) if isinstance(lk, dict) else None
+        if not isinstance(lk, dict) or not isinstance(lk.get("strategies"), list) or len(lk["strategies"]) > 10 \
+                or not isinstance(edges, list) or len(edges) > 50:
+            raise ValueError("배치 키트 선택이 올바르지 않습니다.")
+        strategies = []
+        for x in lk["strategies"]:
+            if not isinstance(x, dict) or not isinstance(x.get("id"), str) or not x["id"] or x.get("rank") not in LAYOUT_RANKS:
+                raise ValueError("배치 키트 전략(id·rank)이 올바르지 않습니다.")
+            strategies.append({"id": x["id"][:60], "name": str(x.get("name") or x["id"])[:60], "firm": str(x.get("firm") or "")[:30],
+                               "rules": layout_rules(x.get("rules")), "rank": x["rank"]})
+        if strategies:
+            s["layout_kit"] = {"strategies": strategies,
+                               "view_edges": sorted({int(e) for e in edges if num(e, 0, len(local) - 1) and e == int(e)})}
     p = snapshot.get("parking")
     if p is None:
         s["parking"] = SPECIAL_CITY
@@ -489,14 +588,15 @@ def plan(req: dict) -> dict:
         g, spread = ground_along(coords)
         return g, g - ref_n, g - ref_l, spread
 
-    def buildable(f: int, ang: int, kind: str, dn: float = 0.0, dl: float = 0.0):
+    def buildable(f: int, ang: int, kind: str, dn: float = 0.0, dl: float = 0.0, area0=None, tag=None):
         """f층 동이 놓일 수 있는 영역: 대지안의 공지·배치제한 + 정북일조 + 채광사선.
-        dn·dl: 경사대지에서 동 지반고와 정북일조·채광 기준면의 차(m). 0.5m 단위로 묶어 영역을 다시 쓴다."""
+        dn·dl: 경사대지에서 동 지반고와 정북일조·채광 기준면의 차(m). 0.5m 단위로 묶어 영역을 다시 쓴다.
+        area0·tag: 배치 키트 전략(M2-48)이 마당·통경축을 뺀 영역과 그 전략 id(캐시 구분)."""
         hn = f * s["floor_height"] + round(dn * 2) / 2  # 차만 0.5m 로 묶는다: 지반고가 모두 같으면 평지와 결과가 같다
         hl = f * s["floor_height"] + round(dl * 2) / 2
-        key = (hn, hl, ang, kind == "officetel")
+        key = (hn, hl, ang, kind == "officetel", tag)
         if key not in cache:
-            area = base
+            area = base if area0 is None else area0
             ext = ext_full if kind == "officetel" else ext_half
             if residential and s["north_sunlight"]:
                 # 정북일조: 높이 10m 이하 부분 1.5m, 10m 초과 부분 그 높이의 1/2 이상 띄운다(시행령 제86조 제1항, 서울 건축조례 제35조 제1항,
@@ -518,11 +618,12 @@ def plan(req: dict) -> dict:
                 "terrain_notes": [f"{i}동: 둘레 고저차 {l[3]:.1f}m(3m 초과). 법은 3m 이내마다 지표면을 따로 정하나, 여기서는 둘레 전체 가중평균으로 근사"
                                   for i, l in enumerate(lv, 1) if l[3] > 3]}
 
-    def spacing_caps(slabs, ang):
+    def spacing_caps(slabs, ang, ratio=None):
         """동마다 앞뒤(장축에 직각)로 마주 보는 동과의 간격이 허용하는 최고 층수(인동거리 = 계수 × 높이).
         동을 장축에 직각으로 ±1km 민 띠(꼭짓점들의 볼록 껍질)에 걸리는 동 중 가장 가까운 동까지의 거리로 정한다.
         큰 대지에서 동이 많아도 빠르도록 모든 동을 한 번에 공간 색인으로 찾는다."""
-        if s["spacing_ratio"] == 0:
+        ratio = s["spacing_ratio"] if ratio is None else ratio  # 배치 키트 spacingScale(M2-48)
+        if ratio == 0:
             return [10 ** 6] * len(slabs)
         r = math.radians(ang)
         off = np.array([-math.sin(r) * 1000, math.cos(r) * 1000])
@@ -533,16 +634,17 @@ def plan(req: dict) -> dict:
         i, j = i[i != j], j[i != j]
         gap = np.full(len(slabs), np.inf)
         np.minimum.at(gap, i, shapely.distance(arr[i], arr[j]))
-        return [int(g / (s["spacing_ratio"] * s["floor_height"]) + 1e-9) if np.isfinite(g) else 10 ** 6 for g in gap]
+        return [int(g / (ratio * s["floor_height"]) + 1e-9) if np.isfinite(g) else 10 ** 6 for g in gap]
 
-    def window_caps(polys, angs, depth, lv, kind):
+    def window_caps(polys, angs, depth, lv, kind, ratio=None):
         """옆 창 벽(L·T·Y 날개 등)이 허용하는 동마다의 최고 층수(M2-47).
         인동간격: 옆 창 벽에서 직각방향으로 마주 보는 동까지 거리 ≥ 계수 × 두 동 중 높은 쪽 높이(법제처 해석례 19-0609: 양쪽 높이 기준)
         → 두 동 모두 거리 ÷ (계수 × 층고) 층 이하. 채광사선: 옆 창 벽에서 인접대지경계선까지 거리 × (2 또는 4) ≥ 높이."""
         caps = [10 ** 6] * len(polys)
-        if s["spacing_ratio"] > 0:
+        ratio = s["spacing_ratio"] if ratio is None else ratio
+        if ratio > 0:
             for i, j, d in window_gaps(polys, angs, depth):
-                c = int(d / (s["spacing_ratio"] * s["floor_height"]) + 1e-9)
+                c = int(d / (ratio * s["floor_height"]) + 1e-9)
                 caps[i], caps[j] = min(caps[i], c), min(caps[j], c)
         if light_div and kind != "officetel":
             for i, (p, ang, l) in enumerate(zip(polys, angs, lv)):
@@ -565,112 +667,263 @@ def plan(req: dict) -> dict:
         # 아파트 = 주택으로 쓰는 층 5개 이상(건축법 시행령 별표1) → 아파트가 안 되면 4층 이하. 녹지·관리지역도 4층 이하.
         # 다세대는 동당 660㎡ 이하라 층을 낮춰야 들어가는 동이 많아 1층부터 본다(660㎡ 넘는 연립주택은 아직 결과 종류에 없다)
         s = {**s, "max_floors": min(s["max_floors"], 4), "min_floors": 1}
-    cands = []
     # '추천'(건물종류 auto)이면 고르지 않은 판상·타워형도 층당 4세대로 함께 시도해 안을 다양하게 한다(원본도 다른 형태를 섞는다).
     # 복도식은 소형 세대용이라 사용자가 고른 경우에만 쓴다.
     picked_shapes = {t["shape"] for t in s["shapes"]}
     extra = [{"shape": sh, "units_per_floor": 4} for sh in ("slab_I", "slab_L", "tower_T", "tower_Y")
              if s["kind"] == "auto" and sh not in picked_shapes]
-    for t in s["shapes"] + extra + s.get("custom", []):
-        upf = t["units_per_floor"]
-        tmpl = Polygon(t["coords"]).buffer(0) if "coords" in t else footprint(t["shape"], avg_area, upf)
-        fp_one = tmpl.area
-        depth = tmpl.bounds[3] - tmpl.bounds[1]
-        wdepth = CORRIDOR_DEPTH if t["shape"].startswith("corridor") else SLAB_DEPTH  # 이보다 긴 옆 벽은 창이 난다고 본다
-        for floors in range(s["max_floors"], s["min_floors"] - 1, -1):
-            kind = kind_for(s["kind"], floors, fp_one * floors)
-            if not kind:
-                continue
-            # 다세대주택은 4층·동당 660㎡ 를 넘을 수 없으므로 층을 올릴 때도 이 안에서만 올린다.
-            top = min(4, int(660 // fp_one)) if kind == "multi_family" else s["max_floors"]
-            # 인동거리가 0인 지역(일반·중심상업)도 앞뒤 동이 붙지 않게 옆 동 간격만큼은 띄운다.
-            pitch = depth + max(s["spacing_ratio"] * floors * s["floor_height"], s["side_gap"])
-            # 옆 창 벽이 있는 동타입은 같은 줄 옆 동과의 간격도 인동거리만큼 띄운다(M2-47)
-            gap = row_gap(tmpl, wdepth, s["spacing_ratio"] * floors * s["floor_height"], s["side_gap"])
-            for ang in ANGLES:
-                # 경사대지면 대지 평균 지반고 기준으로 놓아 보고(동마다는 아래 tcap 에서 다시 본다)
-                slabs = pack(buildable(floors, ang, kind, *site_dz)[0], ang, tmpl, pitch, gap)
-                k = min(len(slabs), int(max_gfa // (fp_one * floors)), int(max_fp // fp_one))
-                if k == 0:
-                    continue
-                slabs = slabs[:k]
-                # 동별 층수: 그 자리에서 정북일조·채광사선·인동거리가 허용하는 만큼(최고층수·용적률 한도 안에서) 한 층씩 고르게 올린다.
-                # 같은 층수 안도 함께 후보로 둔다(올린 안만 두면 대부분 최고층수로 몰려 안이 다양하지 않다).
-                if terrain:
-                    # 경사대지: 동마다 지반고가 달라 정북일조·채광 한도가 다르다. 위에서부터 그 자리에 맞는 층수를 찾고,
-                    # 시작 층수를 넘으면 낮추며, 최저층수(아파트는 5층) 아래로 내려가야 하는 동은 뺀다.
-                    lv = [level(b.exterior.coords[:-1]) for b in slabs]
-                    tcap = [next((f for f in range(top, 0, -1) if buildable(f, ang, kind, l[1], l[2])[1].contains(b)), 0) for b, l in zip(slabs, lv)]
-                    lo = max(s["min_floors"], 5 if kind == "apartment" else 1)
-                    keep = [i for i in range(k) if tcap[i] >= lo]
-                    slabs, lv, tcap, k = [slabs[i] for i in keep], [lv[i] for i in keep], [tcap[i] for i in keep], len(keep)
-                    if k == 0:
-                        continue
-                    start = [min(floors, c) for c in tcap]
-                    caps = [min(sc, c) for c, sc in zip(tcap, spacing_caps(slabs, ang))]
-                else:
-                    lv = [(0.0, 0.0, 0.0, 0.0)] * k
-                    start = [floors] * k
-                    caps = [min(sc, max(f for f in range(floors, top + 1) if buildable(f, ang, kind)[1].contains(b)))
-                            for b, sc in zip(slabs, spacing_caps(slabs, ang))]
-                # 옆 창 벽 방향의 인동간격·채광사선(M2-47): 다른 줄의 동·대지 경계를 향한 옆 창 때문에 층을 낮추고,
-                # 최저층수(아파트는 5층) 아래로 내려가야 하는 동은 뺀다
-                wc = window_caps(slabs, [ang] * k, wdepth, lv, kind)
-                if min(wc) < 10 ** 6:
-                    caps = [min(c, w) for c, w in zip(caps, wc)]
-                    lo = max(s["min_floors"], 5 if kind == "apartment" else 1)
-                    keep = [i for i in range(k) if caps[i] >= lo]
-                    slabs, lv, caps, k = [slabs[i] for i in keep], [lv[i] for i in keep], [caps[i] for i in keep], len(keep)
-                    start = [min(start[i], c) for i, c in zip(keep, caps)]
-                    if k == 0:
-                        continue
-                raised, gfa = list(start), fp_one * sum(start)
-                grew = True
-                while grew:
-                    grew = False
-                    for i in range(k):
-                        if raised[i] < caps[i] and gfa + fp_one <= max_gfa:
-                            raised[i] += 1
-                            gfa += fp_one
-                            grew = True
-                for fl in {tuple(start), tuple(raised)}:
-                    gfa = fp_one * sum(fl)
-                    fp = fp_one * k
-                    households = upf * sum(fl)
-                    mix = split_mix(households, s["mix"])
-                    cands.append({
-                        "shape": t["shape"],
-                        "building_type": kind,
-                        "angle": ang,
-                        "floors": max(fl),
-                        "height": round(max(fl) * s["floor_height"], 2),
-                        "building_count": k,
-                        "footprint_m2": round(fp, 2),
-                        "gfa_m2": round(gfa, 2),
-                        "far": round(gfa / site_area * 100, 2),
-                        "bcr": round(fp / site_area * 100, 2),
-                        "households": households,
-                        "metrics": {
-                            "site_area_m2": round(gross_area, 2),
-                            "net_site_area_m2": round(site_area, 2),
-                            "parking": parking(kind, mix, gfa, s.get("parking", SPECIAL_CITY)),
-                            "parking_rule": s.get("parking", SPECIAL_CITY)["label"],
-                            "cost_kkrw": round(gfa * s.get("cost_per_m2", COST_PER_M2) * 10),
-                            "cost_per_m2": s.get("cost_per_m2", COST_PER_M2),
-                            "min_floors": min(fl),
-                            "avg_floors": round(sum(fl) / k, 1),
-                            "floor_height": s["floor_height"],
-                            "units_per_floor": upf,
-                            **({"shape_name": t["name"]} if "name" in t else {}),
-                            "mix": mix,
-                            **terrain_metrics(lv),
-                        },
-                        "buildings": [{"coords": [list(map(lambda v: round(v, 3), xy)) for xy in b.exterior.coords[:-1]],
-                                       "floors": f, "shape": t["shape"], **({"ground": round(l[0], 2)} if terrain else {})}
-                                      for b, f, l in zip(slabs, fl, lv)],
-                    })
 
-    if not cands:
+    # 배치 키트(M2-48): 고른 전략과 조망 대상 변. 범위 밖 변 번호는 버린다(대지를 다시 고른 경우)
+    kit = s.get("layout_kit") or {}
+    nr = len(ring)
+    vlines, vdir, vang = [], None, None
+    sx = sy = 0.0
+    for e in sorted({e for e in kit.get("view_edges", []) if 0 <= e < nr}):
+        a, c = ring[e], ring[(e + 1) % nr]
+        dx, dy = c[0] - a[0], c[1] - a[1]
+        ln = math.hypot(dx, dy)
+        if ln < 1e-6:
+            continue
+        vlines.append(LineString([a, c]))
+        nx, ny = (dy / ln, -dx / ln) if Polygon(ring).exterior.is_ccw else (-dy / ln, dx / ln)  # 바깥쪽 법선
+        sx, sy = sx + nx * ln, sy + ny * ln
+    if vlines and math.hypot(sx, sy) > 1e-9:
+        vdir = (sx / math.hypot(sx, sy), sy / math.hypot(sx, sy))  # 조망 방향(조망 변 바깥 법선의 길이 가중 평균)
+        a, c = max(vlines, key=lambda line: line.length).coords
+        vang = (round(math.degrees(math.atan2(c[1] - a[1], c[0] - a[0]))) + 90) % 180 - 90  # 가장 긴 조망 변과 나란한 동 방향
+    vunion = unary_union(vlines) if vlines else None
+
+    def make_cand(t, kind, ang, fl, slabs, lv, fp_one, upf):
+        gfa = fp_one * sum(fl)
+        fp = fp_one * len(slabs)
+        households = upf * sum(fl)
+        mix = split_mix(households, s["mix"])
+        return {
+            "shape": t["shape"],
+            "building_type": kind,
+            "angle": ang,
+            "floors": max(fl),
+            "height": round(max(fl) * s["floor_height"], 2),
+            "building_count": len(slabs),
+            "footprint_m2": round(fp, 2),
+            "gfa_m2": round(gfa, 2),
+            "far": round(gfa / site_area * 100, 2),
+            "bcr": round(fp / site_area * 100, 2),
+            "households": households,
+            "metrics": {
+                "site_area_m2": round(gross_area, 2),
+                "net_site_area_m2": round(site_area, 2),
+                "parking": parking(kind, mix, gfa, s.get("parking", SPECIAL_CITY)),
+                "parking_rule": s.get("parking", SPECIAL_CITY)["label"],
+                "cost_kkrw": round(gfa * s.get("cost_per_m2", COST_PER_M2) * 10),
+                "cost_per_m2": s.get("cost_per_m2", COST_PER_M2),
+                "min_floors": min(fl),
+                "avg_floors": round(sum(fl) / len(slabs), 1),
+                "floor_height": s["floor_height"],
+                "units_per_floor": upf,
+                **({"shape_name": t["name"]} if "name" in t else {}),
+                "mix": mix,
+                **terrain_metrics(lv),
+            },
+            "buildings": [{"coords": [list(map(lambda v: round(v, 3), xy)) for xy in b.exterior.coords[:-1]],
+                           "floors": f, "shape": t["shape"], **({"ground": round(l[0], 2)} if terrain else {})}
+                          for b, f, l in zip(slabs, fl, lv)],
+        }
+
+    def generate(st=None):
+        """후보 배치안들과 전략 메모. st(배치 키트 전략, M2-48)가 없으면 기본 계산 그대로."""
+        rules = st["rules"] if st else {}
+        tag, notes = (st["id"] if st else None), []
+        ratio = s["spacing_ratio"] * rules.get("spacingScale", 1)
+        fp_cap = site_area * min(s["bcr"], rules.get("bcrCap", s["bcr"])) / 100
+        holes, center = [], None
+        if "openCenter" in rules:  # 대지 안 가장 넓은 곳(내접원 중심)에 원형 마당
+            core = base if base.geom_type == "Polygon" else max(getattr(base, "geoms", [base]), key=lambda g: g.area)
+            if not core.is_empty:
+                center = shapely.Point(shapely.maximum_inscribed_circle(core).coords[0])
+                holes.append(center.buffer(math.sqrt(rules["openCenter"] * site_area / math.pi)))
+        if "axis" in rules:  # 대지 중심을 지나는 통경축
+            dr = rules["axis"]["dir"]
+            if dr == "view" and not vdir:
+                notes.append("조망 변 없음: 통경축을 남북 방향으로 계산")
+            ux, uy = vdir if dr == "view" and vdir else (1.0, 0.0) if dr == "ew" else (0.0, 1.0)
+            c0 = site.centroid if site.contains(site.centroid) else site.representative_point()
+            holes.append(LineString([(c0.x - ux * 5000, c0.y - uy * 5000), (c0.x + ux * 5000, c0.y + uy * 5000)])
+                         .buffer(rules["axis"]["width"] / 2, cap_style="flat"))
+        area0 = base.difference(unary_union(holes)) if holes else None
+        mode = rules.get("angles", "all")
+        if mode == "view" and vang is None:
+            notes.append("조망 변 없음: 동 방향을 남향 ±15°로 계산")
+        angles = [0] if mode == "south" else [0, 15, -15] if mode == "south15" or (mode == "view" and vang is None) \
+            else [vang] if mode == "view" else ANGLES
+        if rules.get("viewFirst") and not vlines:
+            notes.append("조망 변 없음: 조망 쪽부터 채우지 않고 기본 자리 순서로 계산")
+        el = rules.get("edgeLow")
+        eref = None
+        if el:
+            if el["from"] == "view" and not vlines:
+                notes.append("조망 변 없음: 경계부 저층을 대지 둘레 전체 기준으로 계산")
+            eref = vunion if el["from"] == "view" and vlines else Polygon(ring).exterior
+        if st and st["rank"] == "view" and not vdir:
+            notes.append("조망 변 없음: 조망 세대 비율 대신 용적률 순으로 고름")
+
+        def edge_caps(slabs):
+            """경계부 저층(edgeLow): 기준 변에서 거리 단계마다 최고층수 × 비율 까지"""
+            return [next((max(1, int(r * s["max_floors"] + 1e-9)) for dist, r in el["steps"] if b.distance(eref) < dist), 10 ** 6)
+                    for b in slabs]
+
+        def order(slabs):
+            if rules.get("viewFirst") and vlines:
+                return sorted(slabs, key=lambda b: b.distance(vunion))
+            if center is not None:
+                return sorted(slabs, key=lambda b: -b.distance(center))
+            return slabs
+
+        def floor_caps(slabs, floors, top, ang, kind, wdepth, extra_fn=None):
+            """동별 (자리, 지반고, 시작 층수, 최고 층수): 정북일조·채광사선·인동거리·옆 창(M2-47)과 extra_fn(경계부 저층).
+            최저층수(아파트는 5층) 아래로 내려가야 하는 동은 뺀다."""
+            k = len(slabs)
+            lo = max(s["min_floors"], 5 if kind == "apartment" else 1)
+            if terrain:
+                # 경사대지: 동마다 지반고가 달라 정북일조·채광 한도가 다르다. 위에서부터 그 자리에 맞는 층수를 찾고,
+                # 시작 층수를 넘으면 낮추며, 최저층수(아파트는 5층) 아래로 내려가야 하는 동은 뺀다.
+                lv = [level(b.exterior.coords[:-1]) for b in slabs]
+                tcap = [next((f for f in range(top, 0, -1) if buildable(f, ang, kind, l[1], l[2], area0, tag)[1].contains(b)), 0)
+                        for b, l in zip(slabs, lv)]
+                keep = [i for i in range(k) if tcap[i] >= lo]
+                slabs, lv, tcap, k = [slabs[i] for i in keep], [lv[i] for i in keep], [tcap[i] for i in keep], len(keep)
+                if k == 0:
+                    return [], [], [], []
+                start = [min(floors, c) for c in tcap]
+                caps = [min(sc, c) for c, sc in zip(tcap, spacing_caps(slabs, ang, ratio))]
+            else:
+                lv = [(0.0, 0.0, 0.0, 0.0)] * k
+                start = [floors] * k
+                caps = [min(sc, max(f for f in range(floors, top + 1) if buildable(f, ang, kind, 0.0, 0.0, area0, tag)[1].contains(b)))
+                        for b, sc in zip(slabs, spacing_caps(slabs, ang, ratio))]
+            # 옆 창 벽 방향의 인동간격·채광사선(M2-47): 다른 줄의 동·대지 경계를 향한 옆 창 때문에 층을 낮추고,
+            # 최저층수(아파트는 5층) 아래로 내려가야 하는 동은 뺀다
+            wc = window_caps(slabs, [ang] * k, wdepth, lv, kind, ratio)
+            if extra_fn:
+                wc = [min(w, e) for w, e in zip(wc, extra_fn(slabs))]
+            if min(wc) < 10 ** 6:
+                caps = [min(c, w) for c, w in zip(caps, wc)]
+                keep = [i for i in range(k) if caps[i] >= lo]
+                slabs, lv, caps = [slabs[i] for i in keep], [lv[i] for i in keep], [caps[i] for i in keep]
+                start = [min(start[i], c) for i, c in zip(keep, caps)]
+            return slabs, lv, start, caps
+
+        out = []
+        levels = list(range(s["max_floors"], s["min_floors"] - 1, -1))
+        if st and len(levels) > 6:
+            # 큰 대지 계산 시간(M2-48: 25만㎡ 전략 7개 124초): 전략은 시작 층수를 최고~최저 사이 6단계로만 본다(동별로는 한도까지 다시 올린다)
+            levels = sorted({levels[round(i * (len(levels) - 1) / 5)] for i in range(6)}, reverse=True)
+        for t in s["shapes"] + extra + s.get("custom", []):
+            upf = t["units_per_floor"]
+            tmpl = Polygon(t["coords"]).buffer(0) if "coords" in t else footprint(t["shape"], avg_area, upf)
+            fp_one = tmpl.area
+            depth = tmpl.bounds[3] - tmpl.bounds[1]
+            wdepth = CORRIDOR_DEPTH if t["shape"].startswith("corridor") else SLAB_DEPTH  # 이보다 긴 옆 벽은 창이 난다고 본다
+            for floors in levels:
+                kind = kind_for(s["kind"], floors, fp_one * floors)
+                if not kind:
+                    continue
+                # 다세대주택은 4층·동당 660㎡ 를 넘을 수 없으므로 층을 올릴 때도 이 안에서만 올린다.
+                top = min(4, int(660 // fp_one)) if kind == "multi_family" else s["max_floors"]
+                # 인동거리가 0인 지역(일반·중심상업)도 앞뒤 동이 붙지 않게 옆 동 간격만큼은 띄운다.
+                pitch = depth + max(ratio * floors * s["floor_height"], s["side_gap"])
+                # 옆 창 벽이 있는 동타입은 같은 줄 옆 동과의 간격도 인동거리만큼 띄운다(M2-47)
+                gap = row_gap(tmpl, wdepth, ratio * floors * s["floor_height"], s["side_gap"])
+                for ang in angles:
+                    # 경사대지면 대지 평균 지반고 기준으로 놓아 보고(동마다는 floor_caps 에서 다시 본다)
+                    # 조망 1열(viewFirst): 조망 변 쪽(장축에 직각인 +쪽이 조망 방향과 같은 편이면 위)부터 줄을 쌓는다
+                    top_first = bool(rules.get("viewFirst") and vdir and (-math.sin(math.radians(ang)) * vdir[0] + math.cos(math.radians(ang)) * vdir[1]) > 0)
+                    slabs = pack(buildable(floors, ang, kind, *site_dz, area0, tag)[0], ang, tmpl, pitch, gap, top_first)
+                    if not st:
+                        k = min(len(slabs), int(max_gfa // (fp_one * floors)), int(fp_cap // fp_one))
+                        if k == 0:
+                            continue
+                        # 동별 층수: 그 자리에서 정북일조·채광사선·인동거리가 허용하는 만큼(최고층수·용적률 한도 안에서) 한 층씩 고르게 올린다.
+                        # 같은 층수 안도 함께 후보로 둔다(올린 안만 두면 대부분 최고층수로 몰려 안이 다양하지 않다).
+                        slabs, lv, start, caps = floor_caps(slabs[:k], floors, top, ang, kind, wdepth)
+                    elif not slabs:  # 전략: 마당·통경축 때문에 놓을 자리가 없음
+                        continue
+                    else:
+                        # 전략: 모든 자리의 상한(경계부 저층 포함)을 보고, 전략 순서대로 용적률·건폐율 한도까지 고른 뒤
+                        # 고른 동만으로 상한을 다시 구한다(빠진 동 때문에 넓어진 간격). 시작 층수는 고를 때 값을 지킨다
+                        slabs, lv, start, caps = floor_caps(order(slabs), floors, top, ang, kind, wdepth, edge_caps if el else None)
+                        chosen, g = [], 0.0
+                        for i, f0 in enumerate(start):
+                            if fp_one * (len(chosen) + 1) > fp_cap + 1e-9 or g + fp_one * f0 > max_gfa + 1e-9:
+                                break
+                            chosen.append(i)
+                            g += fp_one * f0
+                        slabs, lv, start, caps = [slabs[i] for i in chosen], [lv[i] for i in chosen], [start[i] for i in chosen], [caps[i] for i in chosen]
+                        if slabs:
+                            s2, lv2, _, caps2 = floor_caps(slabs, floors, top, ang, kind, wdepth, edge_caps if el else None)
+                            if len(s2) == len(slabs):
+                                lv, caps = lv2, [max(c, d) for c, d in zip(caps, caps2)]
+                    k = len(slabs)
+                    if k == 0:
+                        continue
+                    raised, gfa = list(start), fp_one * sum(start)
+                    grew = True
+                    while grew:
+                        grew = False
+                        for i in range(k):
+                            if raised[i] < caps[i] and gfa + fp_one <= max_gfa:
+                                raised[i] += 1
+                                gfa += fp_one
+                                grew = True
+                    for fl in {tuple(start), tuple(raised)}:
+                        out.append(make_cand(t, kind, ang, fl, slabs, lv, fp_one, upf))
+        return out, list(dict.fromkeys(notes))
+
+    def pick_strategy(sc, st, notes):
+        """전략 후보에서 최대 2안: fewest 면 최고 용적률 95% 이상 중 동 수 최소(+1), 그 밖은 90% 이상에서 전략 rank 로.
+        두 번째 안은 동타입이 다른 것 먼저."""
+        if not sc:
+            return []
+        rules = st["rules"]
+        top_far = max(c["far"] for c in sc)
+        pool = [c for c in sc if c["far"] >= top_far * (0.95 if rules.get("fewest") else 0.9) - 1e-9]
+        if rules.get("fewest"):
+            m = min(c["building_count"] for c in pool)
+            pool = [c for c in pool if c["building_count"] <= m + 1]
+        uniq = {}
+        for c in pool:
+            key = (c["shape"], c["building_count"], c["floors"])
+            if key not in uniq or c["far"] > uniq[key]["far"]:
+                uniq[key] = c
+        pool = list(uniq.values())
+        if st["rank"] == "view" and vdir:
+            pool = sorted(pool, key=lambda c: (-c["far"], c["building_count"]))[:6]
+            for c in pool:
+                c["metrics"]["view_target_pct"] = view_target(c["buildings"], c["metrics"]["units_per_floor"], s["floor_height"], vdir,
+                                                              site_g if terrain else 0.0, req.get("neighbors") or [])
+            pool.sort(key=lambda c: (-c["metrics"]["view_target_pct"], -c["far"]))
+        elif st["rank"] == "open":
+            pool.sort(key=lambda c: (c["bcr"], -c["far"]))
+        elif st["rank"] == "count":
+            pool.sort(key=lambda c: (c["building_count"], -c["far"]))
+        else:
+            pool.sort(key=lambda c: (-c["far"], c["building_count"]))
+        out = pool[:1]
+        nxt = next((c for c in pool[1:] if c["shape"] != out[0]["shape"]), pool[1] if len(pool) > 1 else None)
+        if nxt is not None:
+            out.append(nxt)
+        for c in out:
+            c["metrics"]["strategy"] = {"id": st["id"], "name": st["name"], "firm": st["firm"]}
+            c["metrics"]["strategy_notes"] = notes
+        return out
+
+    cands, _ = generate()
+    strat_picks = []
+    for st in kit.get("strategies") or []:
+        sc, notes = generate(st)
+        strat_picks.append(pick_strategy(sc, st, notes))
+
+    if not cands and not any(strat_picks):
         return {"status": "needs_check", "reason": "조건을 만족하는 배치가 없습니다. 이격거리·인동거리·건물종류를 바꿔 보세요.", "results": []}
 
     # 동타입·동수·층수 조합마다 용적률이 가장 높은 방향 하나만 남긴다. 방향만 다른 같은 안이 여러 개 나오지 않게 한다.
@@ -683,12 +936,20 @@ def plan(req: dict) -> dict:
     # 고른 동타입마다 가장 좋은 안 하나는 꼭 넣고, 나머지는 용적률 순으로 채운다.
     picked = list({r["shape"]: r for r in reversed(ranked)}.values())[:10]
     picked += [r for r in ranked if r not in picked][:10 - len(picked)]
+    if strat_picks:
+        # 배치 키트: 전략마다 1안씩 고른 순서대로, 다음에 2안째, 남는 자리에 기본 계산 안
+        merged = [lst[j] for j in range(2) for lst in strat_picks if j < len(lst)][:10]
+        merged += picked[:10 - len(merged)]
+        picked = merged
     picked.sort(key=lambda r: (-r["far"], r["building_count"]))
     # 위도: EPSG:5179 의 y 로 근사(원점 위도 38°, 1° ≈ 110.95km). 한반도 밖 시험 좌표는 범위로 묶는다.
     lat = min(39.0, max(33.0, 38 + (site.centroid.y - 2_000_000) / 110_950))
     for i, r in enumerate(picked, 1):
         r["idx"] = i
         r["metrics"].update(sunlight(r["buildings"], r["metrics"]["units_per_floor"], s["floor_height"], lat, req.get("neighbors") or [], site_g if terrain else 0.0))
+        if vdir and "view_target_pct" not in r["metrics"]:
+            r["metrics"]["view_target_pct"] = view_target(r["buildings"], r["metrics"]["units_per_floor"], s["floor_height"], vdir,
+                                                          site_g if terrain else 0.0, req.get("neighbors") or [])
     return {"status": "done", "site_area_m2": round(site_area, 2), "results": picked}
 
 
