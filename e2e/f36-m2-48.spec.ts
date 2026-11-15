@@ -56,17 +56,52 @@ test.describe("F36 M2-48: 배치 키트", () => {
     await expectNoA11yViolations(page);
   });
 
-  test("F36-N1 로그인 없이는 401, 로그인하면 키트 파일의 전략 7개(사무소·사례·규칙)를 준다", async ({ page, request }) => {
+  test("F36-N1 로그인 없이는 401, 로그인하면 키트 파일의 전략 16개(사무소·사례·규칙, 2판 M2-49)를 준다", async ({ page, request }) => {
     expect((await request.get("/api/layoutkit")).status()).toBe(401);
     await login(page, state().users[0]);
     const res = await page.request.get("/api/layoutkit");
     expect(res.status()).toBe(200);
     const kit = await res.json();
     expect(kit.file).toMatch(/^layoutkit_\d{8}(_\d{4})?\.json$/);
-    expect(kit.strategies).toHaveLength(7);
-    expect(new Set(kit.strategies.map((s: { firm: string }) => s.firm))).toEqual(new Set(["해안", "ANU", "희림", "디에이", "정림", "서울 신속통합기획"]));
+    expect(kit.strategies).toHaveLength(16);
+    expect(new Set(kit.strategies.map((s: { firm: string }) => s.firm)))
+      .toEqual(new Set(["해안", "ANU", "희림", "디에이", "건원", "나우동인", "정림", "서울 신속통합기획"]));
     const min = kit.strategies.find((s: { id: string }) => s.id === "haeahn-min-view");
     expect(min).toMatchObject({ name: "최소 주동 + 조망 1열", rank: "view", rules: { fewest: true, viewFirst: true, angles: "south15" } });
     expect(min.cases.length).toBeGreaterThan(0);
+    // 2판 규칙: 통경축 목록·짧은 방향·위치, 직사각 마당, 남동·남서, 통경축 옆 낮추기. 1판 객체 축은 목록으로 읽는다
+    const by = (id: string) => kit.strategies.find((s: { id: string }) => s.id === id);
+    expect(by("junglim-south-axes").rules.axis).toEqual([{ width: 13, dir: "short", at: -0.17 }, { width: 10, dir: "short", at: 0.17 }]);
+    expect(by("junglim-big-yard").rules.openCenter).toEqual({ area: 0.26, ratio: 2.9 });
+    expect(by("heerim-south-cross").rules.angles).toBe("south30");
+    expect(by("seoul-axis-low").rules.edgeLow.from).toBe("axis");
+    expect(by("haeahn-axis").rules.axis).toEqual([{ width: 30, dir: "view" }]);
+  });
+
+  test("F36-N2 전략은 10개까지만 고를 수 있다(엔진 한도)", async ({ page }) => {
+    await login(page, state().users[0]);
+    await page.route("**/api/geo/parcel-at**", async (route) => {
+      const res = await route.fetch();
+      const j = await res.json();
+      await route.fulfill({ response: res, json: { ...j, address: "서울특별시 중랑구 신내동 1", zone: "제3종일반주거지역", keywords: [] } });
+    });
+    await page.goto("/");
+    await page.getByRole("banner").getByRole("button", { name: "새 프로젝트" }).click();
+    await page.getByRole("button", { name: "시작", exact: true }).click();
+    await page.waitForURL(/\/setup$/);
+    const map = page.getByRole("application", { name: /지도/ });
+    await expect(map).toBeVisible();
+    await page.waitForTimeout(1500); // 지도 초기화
+    await map.click();
+    await expect(page.getByText("서울특별시 중랑구 신내동 1").first()).toBeVisible();
+    await page.getByRole("tab", { name: "배치 전략" }).click();
+    const boxes = page.getByRole("group", { name: "배치 전략" }).getByRole("checkbox");
+    await expect(boxes).toHaveCount(16);
+    for (let i = 0; i < 10; i++) await boxes.nth(i).check();
+    await expect(page.getByRole("status").filter({ hasText: "10개 골랐습니다" })).toBeVisible();
+    await expect(boxes.nth(10)).toBeDisabled();
+    await expect(boxes.nth(0)).toBeEnabled(); // 고른 것은 뺄 수 있다
+    await boxes.nth(0).uncheck();
+    await expect(boxes.nth(10)).toBeEnabled();
   });
 });

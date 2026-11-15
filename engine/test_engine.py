@@ -301,7 +301,9 @@ def test_side_windows_keep_spacing_and_daylight():
     assert all(any(c.startswith(f"{i}동") and ("인동" in c or "옆으로 난 창" in c) for c in checks) for i in (1, 2)), checks
 
 
-# 배치 키트(M2-48) 시험용 전략: app/layoutkit/layoutkit_20261114.json 과 같은 규칙
+# 배치 키트 시험용 전략: 앱 폴더의 최신 키트(app/layoutkit/layoutkit_20261115.json, 2판 M2-49)와 같은 규칙.
+# KIT1 은 1판(M2-48) 7개, KIT2 는 2판에서 더한 9개
+KIT1 = ["haeahn-min-view", "anu-min-park", "heerim-front-row", "da-south", "junglim-wide", "seoul-skyline", "haeahn-axis"]
 KIT = {
     "haeahn-min-view": {"name": "최소 주동 + 조망 1열", "firm": "해안", "rules": {"fewest": True, "viewFirst": True, "angles": "south15"}, "rank": "view"},
     "anu-min-park": {"name": "최소 주동 + 중앙공원", "firm": "ANU", "rules": {"fewest": True, "openCenter": 0.2, "bcrCap": 20, "angles": "south15"}, "rank": "open"},
@@ -310,8 +312,26 @@ KIT = {
     "junglim-wide": {"name": "동 수 줄이고 동 간 거리 넓힘", "firm": "정림", "rules": {"fewest": True, "spacingScale": 1.3}, "rank": "count"},
     "seoul-skyline": {"name": "경계부 저층 → 중앙 고층", "firm": "서울 신속통합기획", "rules": {"edgeLow": {"from": "view", "steps": [[30, 0.4], [80, 0.75]]}}, "rank": "far"},
     "haeahn-axis": {"name": "통경축 30m + 열린 단지", "firm": "해안", "rules": {"axis": {"width": 30, "dir": "view"}, "edgeLow": {"from": "all", "steps": [[20, 0.6]]}}, "rank": "far"},
+    "heerim-south-cross": {"name": "남향(남동·남서) + 십자 통경축", "firm": "희림",
+                           "rules": {"angles": "south30", "axis": [{"width": 40, "dir": "ns"}, {"width": 30, "dir": "ew"}]}, "rank": "far"},
+    "da-axis-plaza": {"name": "광폭 통경축 + 대형 중앙광장", "firm": "디에이",
+                      "rules": {"angles": "south", "axis": [{"width": 52, "dir": "view"}], "openCenter": 0.3}, "rank": "far"},
+    "kunwon-park-view": {"name": "중앙 공원 비우고 조망 1열", "firm": "건원",
+                         "rules": {"fewest": True, "viewFirst": True, "angles": "south15", "openCenter": 0.25}, "rank": "view"},
+    "kunwon-wind-axis": {"name": "녹지 쪽 바람길 100m + 100% 남향", "firm": "건원", "rules": {"angles": "south", "axis": [{"width": 100, "dir": "view"}]}, "rank": "far"},
+    "nowdongin-ring-park": {"name": "주동 줄이고 원형 중앙광장", "firm": "나우동인", "rules": {"fewest": True, "angles": "south", "openCenter": 0.2}, "rank": "open"},
+    "nowdongin-south-river": {"name": "100% 남향 + 하천 쪽 중저층", "firm": "나우동인",
+                              "rules": {"angles": "south", "edgeLow": {"from": "view", "steps": [[50, 0.5]]}}, "rank": "far"},
+    "junglim-south-axes": {"name": "남향 + 통경축 두 개 + 가장자리 중층", "firm": "정림",
+                           "rules": {"angles": "south", "axis": [{"width": 13, "dir": "short", "at": -0.17}, {"width": 10, "dir": "short", "at": 0.17}],
+                                     "edgeLow": {"from": "all", "steps": [[30, 0.6], [80, 0.78]]}}, "rank": "far"},
+    "junglim-big-yard": {"name": "최소 동 + 직사각 대형 마당", "firm": "정림",
+                         "rules": {"fewest": True, "angles": "south", "openCenter": {"area": 0.26, "ratio": 2.9}}, "rank": "open"},
+    "seoul-axis-low": {"name": "통경축 30m + 축 옆 중저층", "firm": "서울 신속통합기획",
+                       "rules": {"axis": [{"width": 30, "dir": "view"}], "edgeLow": {"from": "axis", "steps": [[20, 0.4], [50, 0.7]]}}, "rank": "far"},
 }
-BIG = [[0, 0], [220, 0], [220, 160], [0, 160]]  # 변 0 남, 1 동, 2 북, 3 서
+KIT2 = [k for k in KIT if k not in KIT1]
+BIG =[[0, 0], [220, 0], [220, 160], [0, 160]]  # 변 0 남, 1 동, 2 북, 3 서
 
 
 def _kit(ids, view_edges=(2,)):
@@ -332,7 +352,7 @@ def test_layout_strategies():
     base_out = plan(req)
     # 전략 없음(빈 키트)은 키트를 안 준 것과 같다
     assert plan({**req, "settings": {**st, "layout_kit": {"strategies": [], "view_edges": []}}}) == base_out
-    out = plan({**req, "settings": {**st, "layout_kit": _kit(list(KIT))}})
+    out = plan({**req, "settings": {**st, "layout_kit": _kit(KIT1)}})
     assert out["status"] == "done" and len(out["results"]) <= 10
     # 전략 규칙이 걸리지 않아 기본 안과 똑같아진 안은 한 번만 나온다(전략 이름이 붙은 쪽을 남김)
     import json as _json
@@ -345,7 +365,7 @@ def test_layout_strategies():
     north = LineString([(220, 160), (0, 160)])
     best = max(base_out["results"], key=lambda r: r["far"])
     mean_d = lambda r: sum(Polygon(b["coords"]).distance(north) for b in r["buildings"]) / len(r["buildings"])  # noqa: E731
-    for sid in KIT:
+    for sid in KIT1:
         rs = _strat(out, sid)
         assert 1 <= len(rs) <= 2, (sid, len(rs))
         for r in rs:
@@ -413,6 +433,99 @@ def test_layout_strategies():
                 {**ok, "strategies": [{**ok["strategies"][0], "rank": "best"}]}):
         try:
             from_app({**snap, "settings": {**snap["settings"], "layoutKit": bad}})
+        except ValueError:
+            continue
+        raise AssertionError(bad)
+
+
+def test_layout_kit_v2():
+    """M2-49 배치 키트 2판: 통경축 여러 개·위치·짧은 방향·100m, 남동·남서(±30°), 직사각 마당, 통경축 옆 낮추기."""
+    import json as _json
+    from shapely import maximum_inscribed_circle
+    from shapely.affinity import translate
+    from shapely.geometry import LineString, Point, box
+    from masslab_engine import layout_rules
+    site = Polygon(BIG)
+    st = {**SETTINGS, "spacing_ratio": 0.5, "bcr": 50, "far": 250}
+    req = {"site": BIG, "zone": "제3종일반주거지역", "settings": st}
+    out = plan({**req, "settings": {**st, "layout_kit": _kit(KIT2)}})  # 조망 변 = 북(변 2), 조망 방향 (0, 1)
+    assert out["status"] == "done" and len(out["results"]) <= 10
+    layouts = [_json.dumps(r["buildings"]) for r in out["results"]]
+    assert len(layouts) == len(set(layouts)), "같은 배치가 두 번 나왔다"
+    cx, cy = site.centroid.x, site.centroid.y
+
+    def strip(x0, y0, ux, uy, w):  # 점 (x0, y0) 을 지나 (ux, uy) 방향인 폭 w 띠
+        return LineString([(x0 - ux * 1000, y0 - uy * 1000), (x0 + ux * 1000, y0 + uy * 1000)]).buffer(w / 2, cap_style="flat")
+
+    def clear(r, hole):
+        return not any(Polygon(b["coords"]).intersection(hole).area > 0.01 for b in r["buildings"])
+
+    base_area = site.buffer(-st["setback"], join_style="mitre")
+    c = Point(maximum_inscribed_circle(base_area).coords[0])
+    disc = lambda a: c.buffer(math.sqrt(a * site.area / math.pi))  # noqa: E731
+    for sid in KIT2:
+        rs = _strat(out, sid)
+        assert 1 <= len(rs) <= 2, (sid, len(rs))
+        for r in rs:
+            assert r["metrics"]["strategy"]["name"] == KIT[sid]["name"] and r["metrics"]["strategy"]["firm"] == KIT[sid]["firm"]
+            _assert_side_windows(r, 0.5, site)
+            for b in r["buildings"]:  # 정북일조
+                h = b["floors"] * 2.8
+                assert 160 - Polygon(b["coords"]).bounds[3] >= (1.5 if h <= 10 else h / 2) - 1e-6, (sid, b["floors"])
+            if KIT[sid]["rules"].get("angles") == "south":
+                assert r["angle"] == 0, (sid, r["angle"])
+    # 희림 십자 통경축: 남북 40m·동서 30m 띠 안에 동이 없고, 방향은 0·±15·±30° 중 하나
+    for r in _strat(out, "heerim-south-cross"):
+        assert r["angle"] in (0, 15, -15, 30, -30) and clear(r, strip(cx, cy, 0, 1, 40)) and clear(r, strip(cx, cy, 1, 0, 30))
+    # 디에이: 조망 방향(남북) 52m 축 + 대지 30% 원형 광장
+    for r in _strat(out, "da-axis-plaza"):
+        assert clear(r, strip(cx, cy, 0, 1, 52)) and clear(r, disc(0.3))
+    # 건원: 25% 원형 공원 / 조망 방향 100m 바람길
+    for r in _strat(out, "kunwon-park-view"):
+        assert clear(r, disc(0.25))
+    for r in _strat(out, "kunwon-wind-axis"):
+        assert clear(r, strip(cx, cy, 0, 1, 100))
+    for r in _strat(out, "nowdongin-ring-park"):
+        assert clear(r, disc(0.2))
+    # 나우동인 하천 쪽 중저층: 조망 변(북) 50m 안은 0.5 × 25 = 12층까지
+    north = LineString([(220, 160), (0, 160)])
+    for r in _strat(out, "nowdongin-south-river"):
+        assert all(b["floors"] <= 12 for b in r["buildings"] if Polygon(b["coords"]).distance(north) < 50)
+    # 정림: 대지 긴 방향 = 동서(220m) → 짧은 방향 축은 남북. at ∓0.17 × 220m 만큼 옮긴 자리(x = 110 ± 37.4)에 13m·10m
+    for r in _strat(out, "junglim-south-axes"):
+        assert clear(r, strip(cx + 0.17 * 220, cy, 0, 1, 13)) and clear(r, strip(cx - 0.17 * 220, cy, 0, 1, 10))
+        for b in r["buildings"]:
+            d = Polygon(b["coords"]).distance(site.exterior)
+            assert b["floors"] <= (15 if d < 30 else 19 if d < 80 else 25), (d, b["floors"])
+    # 정림 직사각 마당: 대지 26%, 가로:세로 2.9:1, 긴 변이 동서
+    h = math.sqrt(0.26 * site.area / 2.9)
+    yard = translate(box(-2.9 * h / 2, -h / 2, 2.9 * h / 2, h / 2), c.x, c.y)
+    for r in _strat(out, "junglim-big-yard"):
+        assert clear(r, yard)
+    # 서울 축 옆 중저층: 남북 30m 축 띠에서 20m 안 10층, 50m 안 17층까지
+    ax = strip(cx, cy, 0, 1, 30).intersection(site)
+    for r in _strat(out, "seoul-axis-low"):
+        assert clear(r, ax)
+        for b in r["buildings"]:
+            d = Polygon(b["coords"]).distance(ax)
+            assert b["floors"] <= (10 if d < 20 else 17 if d < 50 else 25), (d, b["floors"])
+    # 조망 변 없음: 조망 방향 축은 남북으로 대신하고 메모 / 축 없이 축 옆 낮추기면 대지 둘레로 대신하고 메모
+    nov = plan({**req, "settings": {**st, "layout_kit": _kit(["seoul-axis-low"], ())}})
+    rs = _strat(nov, "seoul-axis-low")
+    assert rs and any("통경축을 남북" in n for n in rs[0]["metrics"]["strategy_notes"]) and clear(rs[0], strip(cx, cy, 0, 1, 30))
+    lone = {"strategies": [{"id": "x", "name": "n", "firm": "f", "rules": {"edgeLow": {"from": "axis", "steps": [[20, 0.4]]}}, "rank": "far"}],
+            "view_edges": []}
+    rs = _strat(plan({**req, "settings": {**st, "layout_kit": lone}}), "x")
+    assert rs and any("통경축 없음" in n for n in rs[0]["metrics"]["strategy_notes"])
+    # 규칙 검사: 1판 객체 축·수 마당은 그대로 받아 목록·{area, ratio} 로, 범위 밖 새 값은 거절
+    assert layout_rules({"axis": {"width": 30, "dir": "view"}, "openCenter": 0.2}) == \
+        {"axis": [{"width": 30, "dir": "view", "at": 0}], "openCenter": {"area": 0.2, "ratio": None}}
+    a = {"width": 20, "dir": "ns"}
+    for bad in ({"axis": {"width": 120, "dir": "ns"}}, {"axis": {"width": 20, "dir": "ns", "at": 0.6}}, {"axis": [a] * 5}, {"axis": []},
+                {"axis": {"width": 20, "dir": "diag"}}, {"openCenter": {"area": 0.2, "ratio": 5}}, {"openCenter": {"area": 0.2}},
+                {"edgeLow": {"from": "road", "steps": [[20, 0.5]]}}, {"angles": "south45"}):
+        try:
+            layout_rules(bad)
         except ValueError:
             continue
         raise AssertionError(bad)
@@ -680,6 +793,7 @@ if __name__ == "__main__":
     test_side_windows_keep_spacing_and_daylight()
     test_zone_use_limits()
     test_layout_strategies()
+    test_layout_kit_v2()
     test_parking_rules()
     test_sunlight_matches_reference()
     test_open_space_moves_boundary()

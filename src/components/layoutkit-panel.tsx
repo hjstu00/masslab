@@ -3,6 +3,8 @@ import { fetchLayoutKit, needsView, RANKS, rulesText, type KitStrategy } from "@
 import type { LayoutKitPick } from "@/lib/types";
 import { KIT, useData } from "@/lib/use-store";
 
+const MAX_PICK = 10; // 엔진 from_app 이 받는 전략 수 한도
+
 // 설정 '배치 전략' 탭(M2-48): 앱 폴더의 최신 배치 키트에서 전략을 여러 개 고르고, 조망이 필요한 전략이면 조망 대상 변을 고른다.
 // 고른 전략은 규칙째 설정에 저장한다(키트 파일이 바뀌어도 예전 계산을 다시 낼 수 있게).
 export function LayoutKitPanel({ value, edges, onChange }: {
@@ -21,17 +23,20 @@ export function LayoutKitPanel({ value, edges, onChange }: {
   };
   const toggleEdge = (i: number, on: boolean) => save(picked, on ? [...new Set([...view, i])].sort((a, b) => a - b) : view.filter((e) => e !== i));
   const wantView = picked.some(needsView);
+  const full = picked.length >= MAX_PICK;
 
   return (
     <div className="space-y-3">
       <p className="text-xs text-muted">
-        설계사무소 공개 사례에서 뽑은 배치 규칙입니다. 여러 개를 고르면 전략마다 가장 좋은 안을 최대 2개씩 결과에 넣고, 남는 자리는 기본 계산 안으로 채웁니다. 고르지 않으면 기본 계산만 합니다. ({kit.file})
+        설계사무소 공개 사례에서 뽑은 배치 규칙입니다. 여러 개를 고르면 전략마다 가장 좋은 안을 최대 2개씩 결과에 넣고, 남는 자리는 기본 계산 안으로 채웁니다. 고르지 않으면 기본 계산만 합니다. 한 번에 {MAX_PICK}개까지 고를 수 있습니다. ({kit.file})
       </p>
+      {full && <p className="text-xs text-muted" role="status">전략을 {MAX_PICK}개 골랐습니다. 다른 전략을 고르려면 하나를 빼세요.</p>}
       <fieldset className="space-y-2">
         <legend className="sr-only">배치 전략</legend>
         {kit.strategies.map((k) => (
           <label key={k.id} className="flex gap-2 rounded-md border border-border p-2 text-sm">
-            <input type="checkbox" checked={picked.some((x) => x.id === k.id)} onChange={(e) => toggle(k, e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[var(--ml-accent)]" />
+            <input type="checkbox" checked={picked.some((x) => x.id === k.id)} disabled={full && !picked.some((x) => x.id === k.id)}
+              onChange={(e) => toggle(k, e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[var(--ml-accent)] disabled:opacity-40" />
             <span className="min-w-0 space-y-0.5">
               <span className="block font-medium text-fg">{k.firm} · {k.name}</span>
               <span className="block text-xs text-muted">{rulesText(k.rules)} · {RANKS[k.rank]}</span>

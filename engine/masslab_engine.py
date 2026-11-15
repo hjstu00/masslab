@@ -90,12 +90,22 @@ def pack(area, angle, tmpl, pitch, gap, from_top=False):
 
 SIDE_R = 500.0  # 옆 창 벽 앞을 볼 거리(m)
 # 배치 키트(M2-48): 키트 규칙과 정렬 기준. 앱 src/lib/layoutkit.ts 의 검사와 같은 범위를 쓴다
-LAYOUT_ANGLES = ("south", "south15", "view", "all")
+LAYOUT_ANGLES = ("south", "south15", "south30", "view", "all")
 LAYOUT_RANKS = ("far", "view", "open", "count")
+AXIS_DIRS = ("ns", "ew", "view", "long", "short")  # long·short: 대지 긴 방향·짧은 방향(M2-49)
+
+
+def _axis_rule(a):
+    """통경축 하나: {width 10~100, dir, at -0.45~0.45}. 1판(M2-48) 객체 {width 10~60, dir ns·ew·view} 도 그대로 맞는다."""
+    if isinstance(a, dict) and set(a) <= {"width", "dir", "at"} and num(a.get("width"), 10, 100) and a.get("dir") in AXIS_DIRS \
+            and num(a.get("at", 0), -0.45, 0.45):
+        return {"width": a["width"], "dir": a["dir"], "at": a.get("at", 0)}
+    return None
 
 
 def layout_rules(r) -> dict:
-    """배치 키트 전략의 규칙을 검사해 돌려준다. 모르는 키·범위 밖 값은 ValueError."""
+    """배치 키트 전략의 규칙을 검사해 돌려준다. 모르는 키·범위 밖 값은 ValueError.
+    axis 는 객체 하나 또는 1~4개 목록을 받아 목록으로, openCenter 는 수(원형) 또는 {area, ratio}(직사각)를 {area, ratio} 로 돌려준다."""
     if not isinstance(r, dict):
         raise ValueError("배치 키트 규칙이 올바르지 않습니다.")
     out = {}
@@ -105,10 +115,12 @@ def layout_rules(r) -> dict:
         elif k in ("fewest", "viewFirst") and isinstance(v, bool):
             out[k] = v
         elif k == "openCenter" and num(v, 0.05, 0.4):
-            out[k] = v
-        elif k == "axis" and isinstance(v, dict) and set(v) <= {"width", "dir"} and num(v.get("width"), 10, 60) and v.get("dir") in ("ns", "ew", "view"):
-            out[k] = {"width": v["width"], "dir": v["dir"]}
-        elif k == "edgeLow" and isinstance(v, dict) and set(v) <= {"from", "steps"} and v.get("from") in ("all", "view") \
+            out[k] = {"area": v, "ratio": None}
+        elif k == "openCenter" and isinstance(v, dict) and set(v) == {"area", "ratio"} and num(v["area"], 0.05, 0.4) and num(v["ratio"], 1, 4):
+            out[k] = {"area": v["area"], "ratio": v["ratio"]}
+        elif k == "axis" and (axes := [_axis_rule(a) for a in (v if isinstance(v, list) else [v])]) and len(axes) <= 4 and all(axes):
+            out[k] = axes
+        elif k == "edgeLow" and isinstance(v, dict) and set(v) <= {"from", "steps"} and v.get("from") in ("all", "view", "axis") \
                 and isinstance(v.get("steps"), list) and 1 <= len(v["steps"]) <= 4 \
                 and all(isinstance(x, list) and len(x) == 2 and num(x[0], 1, 300) and num(x[1], 0.1, 1) for x in v["steps"]):
             out[k] = {"from": v["from"], "steps": sorted([list(x) for x in v["steps"]])}
@@ -692,6 +704,8 @@ def plan(req: dict) -> dict:
         a, c = max(vlines, key=lambda line: line.length).coords
         vang = (round(math.degrees(math.atan2(c[1] - a[1], c[0] - a[0]))) + 90) % 180 - 90  # 가장 긴 조망 변과 나란한 동 방향
     vunion = unary_union(vlines) if vlines else None
+    with np.errstate(divide="ignore", invalid="ignore"):  # 축에 나란한 사각형이면 shapely 가 0 나누기 경고를 낸다(값은 맞다)
+        site_long = long_axis(Polygon(ring))  # 대지 긴 방향(도): 통경축 long·short, 직사각 마당(M2-49)
 
     def make_cand(t, kind, ang, fl, slabs, lv, fp_one, upf):
         gfa = fp_one * sum(fl)
@@ -736,26 +750,42 @@ def plan(req: dict) -> dict:
         tag, notes = (st["id"] if st else None), []
         ratio = s["spacing_ratio"] * rules.get("spacingScale", 1)
         fp_cap = site_area * min(s["bcr"], rules.get("bcrCap", s["bcr"])) / 100
-        holes, center = [], None
-        if "openCenter" in rules:  # 대지 안 가장 넓은 곳(내접원 중심)에 원형 마당
+        holes, center, strips = [], None, []
+        oc = rules.get("openCenter")
+        if oc is not None and not isinstance(oc, dict):
+            oc = {"area": oc, "ratio": None}  # layout_rules 를 거치지 않은 1판 값(수)
+        if oc:  # 대지 안 가장 넓은 곳(내접원 중심)에 원형 마당, ratio 가 있으면 긴 변이 대지 긴 방향인 직사각 마당(M2-49)
             core = base if base.geom_type == "Polygon" else max(getattr(base, "geoms", [base]), key=lambda g: g.area)
             if not core.is_empty:
                 center = shapely.Point(shapely.maximum_inscribed_circle(core).coords[0])
-                holes.append(center.buffer(math.sqrt(rules["openCenter"] * site_area / math.pi)))
-        if "axis" in rules:  # 대지 중심을 지나는 통경축
-            dr = rules["axis"]["dir"]
+                if oc.get("ratio"):
+                    h = math.sqrt(oc["area"] * site_area / oc["ratio"])
+                    rect = affinity.rotate(box(-oc["ratio"] * h / 2, -h / 2, oc["ratio"] * h / 2, h / 2), site_long, origin=(0, 0))
+                    holes.append(affinity.translate(rect, center.x, center.y))
+                else:
+                    holes.append(center.buffer(math.sqrt(oc["area"] * site_area / math.pi)))
+        axes = rules.get("axis") or []
+        for ax in axes if isinstance(axes, list) else [axes]:  # 통경축: 대지 중심(at 이면 축에 직각으로 대지 폭 × at 만큼 옮긴 자리)을 지나는 띠
+            dr = ax["dir"]
             if dr == "view" and not vdir:
                 notes.append("조망 변 없음: 통경축을 남북 방향으로 계산")
-            ux, uy = vdir if dr == "view" and vdir else (1.0, 0.0) if dr == "ew" else (0.0, 1.0)
+            lr = math.radians(site_long + (90 if dr == "short" else 0))
+            ux, uy = vdir if dr == "view" and vdir else (1.0, 0.0) if dr == "ew" else (math.cos(lr), math.sin(lr)) if dr in ("long", "short") \
+                else (0.0, 1.0)
             c0 = site.centroid if site.contains(site.centroid) else site.representative_point()
-            holes.append(LineString([(c0.x - ux * 5000, c0.y - uy * 5000), (c0.x + ux * 5000, c0.y + uy * 5000)])
-                         .buffer(rules["axis"]["width"] / 2, cap_style="flat"))
+            nx, ny = -uy, ux
+            proj = [(x - c0.x) * nx + (y - c0.y) * ny for x, y in ring]
+            off = ax.get("at", 0) * (max(proj) - min(proj))
+            cx, cy = c0.x + nx * off, c0.y + ny * off
+            strips.append(LineString([(cx - ux * 5000, cy - uy * 5000), (cx + ux * 5000, cy + uy * 5000)])
+                          .buffer(ax["width"] / 2, cap_style="flat"))
+        holes += strips
         area0 = base.difference(unary_union(holes)) if holes else None
         mode = rules.get("angles", "all")
         if mode == "view" and vang is None:
             notes.append("조망 변 없음: 동 방향을 남향 ±15°로 계산")
         angles = [0] if mode == "south" else [0, 15, -15] if mode == "south15" or (mode == "view" and vang is None) \
-            else [vang] if mode == "view" else ANGLES
+            else [0, 15, -15, 30, -30] if mode == "south30" else [vang] if mode == "view" else ANGLES
         if rules.get("viewFirst") and not vlines:
             notes.append("조망 변 없음: 조망 쪽부터 채우지 않고 기본 자리 순서로 계산")
         el = rules.get("edgeLow")
@@ -763,7 +793,15 @@ def plan(req: dict) -> dict:
         if el:
             if el["from"] == "view" and not vlines:
                 notes.append("조망 변 없음: 경계부 저층을 대지 둘레 전체 기준으로 계산")
-            eref = vunion if el["from"] == "view" and vlines else Polygon(ring).exterior
+            if el["from"] == "axis" and not strips:
+                notes.append("통경축 없음: 축 옆 낮추기를 대지 둘레 전체 기준으로 계산")
+            if el["from"] == "view" and vlines:
+                eref = vunion
+            elif el["from"] == "axis" and strips:
+                inside = unary_union(strips).intersection(site)  # 대지 밖으로 나간 축 부분은 보지 않는다
+                eref = unary_union(strips) if inside.is_empty else inside
+            else:
+                eref = Polygon(ring).exterior
         if st and st["rank"] == "view" and not vdir:
             notes.append("조망 변 없음: 조망 세대 비율 대신 용적률 순으로 고름")
 
