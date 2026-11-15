@@ -1,5 +1,5 @@
 // 브라우저 이벤트 로그: 사용자가 한 것(view·action), DB 쓰기(db), 화면에 보인 결과(outcome)를 모아 2초마다 /api/log 로 보낸다.
-// 서버가 MASSLAB_LOG_DIR/YYYY-MM-DD_<기기>.jsonl 에 워커·API 기록과 함께 쓴다. 계획: 볼트 3. Output/2026-11-06_MASSLAB 로깅 계획.md
+// 서버가 MASSLAB_LOG_DIR/YYYY-MM-DD_<기기>.jsonl 에 워커·API 기록과 함께 쓴다. 계획: 볼트 1. Raw/00_Claude Development/2026-11-06_MASSLAB 로깅 계획.md
 type Kind = "view" | "action" | "op" | "outcome" | "error";
 type Fields = { src?: "ui" | "db"; project?: string; run?: string; dur_ms?: number; ok?: boolean; data?: Record<string, unknown> };
 

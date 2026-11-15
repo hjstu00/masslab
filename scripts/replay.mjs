@@ -1,4 +1,4 @@
-// 이벤트 로그를 한국어 타임라인으로 다시 보기 (계획: 볼트 3. Output/2026-11-06_MASSLAB 로깅 계획.md 6절)
+// 이벤트 로그를 한국어 타임라인으로 다시 보기 (계획: 볼트 1. Raw/00_Claude Development/2026-11-06_MASSLAB 로깅 계획.md 6절)
 //
 //   node scripts/runtime.mjs replay <세션|프로젝트 ID|run ID>   이 묶음의 이벤트를 시간 순서대로
 //   node scripts/runtime.mjs replay                            최근 세션 목록
